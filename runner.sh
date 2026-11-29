@@ -348,6 +348,8 @@ while true; do
   RUNNER_ID="${loop}-$(random_string)"
   vm_run "${RUNNER_ID}"
   vm_delete "${RUNNER_ID}"
+  # Remember the ID for the break file check below.
+  last_id=$RUNNER_ID
   RUNNER_ID=
 
   if [ "$RUNNER_REPEAT" -gt 0 ]; then
@@ -359,13 +361,15 @@ while true; do
   fi
 
   if [ -n "$RUNNER_ENVIRONMENT" ]; then
-    if [ -f "${RUNNER_ENVIRONMENT}/${RUNNER_ID}.brk" ]; then
-      break=$(cat "${RUNNER_ENVIRONMENT}/${RUNNER_ID}.brk")
+    brkfile="${RUNNER_ENVIRONMENT}/${last_id}.brk"
+    if [ -f "$brkfile" ]; then
+      break=$(cat "$brkfile")
+      rm -f "$brkfile"
       if [ "$break" = "$RUNNER_SECRET" ]; then
         verbose "Break file found, stopping runner loop"
         break
       else
-        warn "Break file found at ${RUNNER_ENVIRONMENT}/${RUNNER_ID}.brk, but it does not match the secret"
+        warn "Break file found at $brkfile, but it does not match the secret"
       fi
     fi
   fi
