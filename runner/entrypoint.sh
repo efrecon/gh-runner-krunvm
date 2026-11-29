@@ -517,7 +517,7 @@ if [ -n "$RUNNER_PID" ]; then
           kill "$RUNNER_PID"
           runner_unregister 1
         else
-          warning "Termination found at ${RUNNER_TOKENFILE%.*}.trm, but it does not match the secret"
+          warn "Termination found at ${RUNNER_TOKENFILE%.*}.trm, but it does not match the secret"
         fi
       fi
     fi

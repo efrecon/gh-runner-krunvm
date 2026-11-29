@@ -365,7 +365,7 @@ while true; do
         verbose "Break file found, stopping runner loop"
         break
       else
-        warning "Break file found at ${RUNNER_ENVIRONMENT}/${RUNNER_ID}.brk, but it does not match the secret"
+        warn "Break file found at ${RUNNER_ENVIRONMENT}/${RUNNER_ID}.brk, but it does not match the secret"
       fi
     fi
   fi
