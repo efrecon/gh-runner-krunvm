@@ -1,0 +1,98 @@
+#!/bin/sh
+
+# Smoke tests for runner.sh: run the real loop end-to-end against the fake
+# podman/krun in tests/fixtures/bin. Sourced by tests/run.sh.
+
+# Distinctive PAT, so we can check where it leaks (or not).
+PAT=ghp_smokesecret123
+
+# Run runner.sh with sane defaults for the tests. Output is captured in
+# $TEST_TMP/stdout and $TEST_TMP/stderr. A timeout guards against loops that
+# would never end.
+run_runner() {
+  RUNNER_PAT=${RUNNER_PAT-$PAT} \
+  RUNNER_PRINCIPAL=o/r \
+  RUNNER_RUNTIME=podman \
+    timeout 60 "$REPO_ROOTDIR/runner.sh" -v "$@" \
+      > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr"
+}
+
+# Print the "podman run" lines from the fake podman log
+run_lines() {
+  grep '^run ' "$TEST_TMP/podman.log"
+}
+
+setup_envdir() {
+  mkdir -p "$TEST_TMP/env"
+  RUNNER_ENVIRONMENT=$TEST_TMP/env
+  export RUNNER_ENVIRONMENT
+}
+
+# Regression test: the .brk file written by the VM (with the right secret) must
+# stop the loop after the current runner.
+test_brk_with_secret_stops_loop() {
+  setup_envdir
+  FAKE_VM_MODE=brk run_runner -r 5 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_eq 1 "$(count_lines "$TEST_TMP/podman.runs")" "loop should stop after first runner"
+  assert_contains "$TEST_TMP/stderr" "Break file found, stopping runner loop"
+  assert_eq "" "$(find "$TEST_TMP/env" -name '*.brk' -o -name '*.env')" "no .brk/.env left behind"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVM should be removed"
+}
+
+test_brk_wrong_secret_is_ignored() {
+  setup_envdir
+  FAKE_VM_MODE=brkbad run_runner -r 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_eq 2 "$(count_lines "$TEST_TMP/podman.runs")" "loop should continue"
+  assert_contains "$TEST_TMP/stderr" "does not match the secret"
+}
+
+test_repeat_limit() {
+  setup_envdir
+  run_runner -r 3 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_eq 3 "$(count_lines "$TEST_TMP/podman.runs")"
+  assert_eq 3 "$(sort -u "$TEST_TMP/podman.runs" | grep -c '^GH-runner-0-')" "names should be unique"
+  assert_contains "$TEST_TMP/stderr" "Reached maximum number of iterations (3)"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "all microVMs should be removed"
+}
+
+test_loop_id_used_in_names() {
+  setup_envdir
+  run_runner -r 1 -- 7 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_match "$(cat "$TEST_TMP/podman.runs")" '^GH-runner-7-[a-zA-Z0-9]+$'
+}
+
+test_env_file_isolation() {
+  setup_envdir
+  run_runner -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  line=$(run_lines)
+  assert_contains "$line" "--volume $TEST_TMP/env:/_environment:Z,rw"
+  assert_contains "$line" "-E /_environment/"
+  assert_contains "$line" "-k /_environment/"
+  assert_not_contains "$line" "$PAT" "PAT must not be on the command line"
+  assert_eq "" "$(find "$TEST_TMP/env" -name '*.env')" ".env file should be consumed"
+}
+
+test_no_isolation_passes_flags() {
+  RUNNER_ENVIRONMENT='' run_runner -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  line=$(run_lines)
+  assert_contains "$line" "-T $PAT"
+  assert_contains "$line" "-p o/r"
+  assert_contains "$line" " -e "
+  assert_not_contains "$line" "/_environment"
+}
+
+test_vm_resources() {
+  setup_envdir
+  run_runner -r 1 -c 4 -m 2048 -d 8.8.8.8 -i my/image:tag || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  line=$(run_lines)
+  assert_contains "$line" "--cpus 4 --memory 2048m --dns 8.8.8.8"
+  assert_contains "$line" " my/image:tag "
+  assert_contains "$TEST_TMP/podman.log" "pull my/image:tag"
+}
+
+test_requires_pat() {
+  setup_envdir
+  if RUNNER_PAT='' run_runner -r 1; then fail "runner.sh should fail without PAT"; fi
+  assert_contains "$TEST_TMP/stderr" "You need to specify a PAT"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.runs")"
+}

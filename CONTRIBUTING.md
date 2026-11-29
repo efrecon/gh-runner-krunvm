@@ -49,6 +49,31 @@ for "terminate" -- extension is created in what the VM sees as the
 `/_environment` directory. When such a file is present, the main `entrypoint.sh`
 script inside the VM will kill the GitHub runner process and unregister it.
 
+## Tests
+
+Tests are plain POSIX shell, with no dependencies. Run them with
+`tests/run.sh`, which runs all suites, or `tests/run.sh unit`, or
+`tests/run.sh tests/smoke/runner.sh` for a single file.
+
+- `tests/unit/` tests the helpers in `lib/`.
+- `tests/smoke/` runs the real `runner.sh` and `orchestrator.sh` end to end
+  against a fake `podman` and `krun` from `tests/fixtures/bin`. The fake podman
+  simulates what `entrypoint.sh` does inside the microVM: it consumes the
+  `.env` file and writes the `.tkn` and `.brk` files. Nothing is started, and
+  neither the network nor KVM is needed. Set `FAKE_VM_MODE` to `ok` (the
+  default), `brk` or `brkbad` to choose what the fake VM does.
+
+Each `test_*` function runs in its own subshell, with a fresh `$TEST_TMP`
+directory.
+
+The scripts under test run with whatever `/bin/sh` is. CI runs the tests with
+dash and bash on Ubuntu, and with busybox ash in Alpine. To run them with ash
+locally:
+
+```sh
+podman run --rm -v "$PWD:/src:Z,ro" -w /src alpine:3.20 sh tests/run.sh
+```
+
 ## Changes to the Installation Scripts
 
 The installation of both images is handled by the [`base.sh`](./base/base.sh)
