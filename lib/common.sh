@@ -89,7 +89,7 @@ get_env() (
       # shellcheck disable=SC1090 # We want to source the file. Danger zone!
       . "$1"
 
-      eval printf %s "\$$2" || true
+      eval printf %s "\"\$$2\"" || true
     fi
   fi
 )
@@ -113,15 +113,15 @@ ps_tree() {
   fi
 }
 
+# Print those of the pids passed as arguments that are still running. This uses
+# kill -0 (POSIX) rather than ps -p, which busybox (Alpine) does not support.
+# All callers check processes they own (or run as root).
 running() {
-  # Construct a comma separated list of pids to wait for
-  _pidlist=
   for _pid; do
-    _pidlist="${_pidlist},${_pid}"
+    if kill -0 "$_pid" 2>/dev/null; then
+      printf %s\\n "$_pid"
+    fi
   done
-
-  # Construct the list of those pids that are still running
-  ps -p "${_pidlist#,}" -o pid= 2>/dev/null | awk '{ print $1 }'
 }
 
 waitpid() {

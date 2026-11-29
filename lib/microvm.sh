@@ -292,5 +292,9 @@ microvm_pull() {
 }
 
 microvm_cleanup() {
-  [ -n "$KRUNVM_RUNNER_STORAGE" ] && rm -rf "$KRUNVM_RUNNER_STORAGE"
+  # Use if/then: a bare `[ ] && rm` would return non-zero when there is no
+  # storage (podman runtime), and become the exit code of the calling scripts.
+  if [ -n "$KRUNVM_RUNNER_STORAGE" ]; then
+    rm -rf "$KRUNVM_RUNNER_STORAGE"
+  fi
 }
