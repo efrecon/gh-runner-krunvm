@@ -152,7 +152,7 @@ export RUNNER_PREFIX RUNNER_ENVIRONMENT RUNNER_VERBOSE RUNNER_LOG RUNNER_RUNTIME
 for i in $(seq 1 "$ORCHESTRATOR_RUNNERS"); do
   # Create a separate environment for each runner loop, to further isolate
   # runners from one another.
-  if [ -n "$ORCHESTRATOR_ENVIRONMENT" ]; then
+  if [ -n "${ORCHESTRATOR_ENVIRONMENT:-}" ]; then
     RUNNER_ENVIRONMENT="$ORCHESTRATOR_ENVIRONMENT/${ORCHESTRATOR_PREFIX}-$(printf %.3d\\n "${i}")"
     if ! [ -d "$RUNNER_ENVIRONMENT" ]; then
       mkdir -p "$RUNNER_ENVIRONMENT"
