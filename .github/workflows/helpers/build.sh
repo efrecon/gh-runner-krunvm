@@ -21,7 +21,8 @@ BUILD_REGISTRY=${BUILD_REGISTRY:-"ghcr.io"}
 # repository when running in a GitHub workflow.
 BUILD_NAMESPACE=${BUILD_NAMESPACE:-"${GITHUB_REPOSITORY_OWNER:-}"}
 
-# Prefix of the image names, the distribution is appended to it.
+# Prefix of the image names. Main images are called <prefix>-<distro> and base
+# images <prefix>-base-<distro>.
 BUILD_PREFIX=${BUILD_PREFIX:-"runner-krunvm"}
 
 # Space separated list of distributions that images are built for
@@ -34,7 +35,7 @@ BUILD_FORCE=${BUILD_FORCE:-0}
 . "$BUILD_ROOTDIR/../../../lib/common.sh"
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Decide if images for a version need to be built, i.e. when one is missing"
+KRUNVM_RUNNER_DESCR="Decide if images for a version need to be built, i.e. when a base or main image is missing"
 
 while getopts "d:fl:n:p:r:vh-" opt; do
   case "$opt" in
@@ -46,7 +47,7 @@ while getopts "d:fl:n:p:r:vh-" opt; do
       BUILD_LOG="$OPTARG";;
     n) # Namespace of the images at the registry, e.g. owner of the repository
       BUILD_NAMESPACE="$OPTARG";;
-    p) # Prefix of the image names, the distribution is appended to it
+    p) # Prefix of the image names, base images have -base- after the prefix
       BUILD_PREFIX="$OPTARG";;
     r) # Registry hosting the images
       BUILD_REGISTRY="$OPTARG";;
@@ -76,13 +77,30 @@ output() {
   printf '%s=%s\n' "$1" "$2"
 }
 
-# Succeed when the image passed as an argument exists at the registry. Prefer
-# buildx, and fall back to manifest inspect, which also works with podman
-# emulating the docker CLI (podman has buildx, but not imagetools), e.g. when
-# run locally.
+# Succeed when the image passed as an argument exists at the registry, fail
+# when it is missing. Exit on other errors (network, rate limiting, server
+# errors, etc.), so these do not trigger (and tag) a rebuild. Prefer buildx, and
+# fall back to manifest inspect, which also works with podman emulating the
+# docker CLI (podman has buildx, but not imagetools), e.g. when run locally.
 image_exists() {
-  docker buildx imagetools inspect "$1" >/dev/null 2>&1 ||
-    docker manifest inspect "$1" >/dev/null 2>&1
+  if _err=$(docker buildx imagetools inspect "$1" 2>&1 >/dev/null); then
+    return 0
+  fi
+  case "$_err" in
+    *"unrecognized command"* | *"not a docker command"* | *"unknown command"*)
+      if _err=$(docker manifest inspect "$1" 2>&1 >/dev/null); then
+        return 0
+      fi
+      ;;
+  esac
+  # Missing tags are reported as not found or manifest unknown. GHCR answers
+  # 403/denied for packages that do not exist (yet), e.g. on the first run in a
+  # fork.
+  case "$(to_lower "$_err")" in
+    *"not found"* | *"manifest unknown"* | *"name unknown"* | *denied* | *403*)
+      return 1;;
+  esac
+  error "Cannot check if $1 exists: $_err"
 }
 
 build=false
@@ -98,15 +116,17 @@ else
   fi
   check_command docker
 
-  # Build as soon as one of the images is missing.
+  # Build as soon as one of the images, base or main, is missing.
   for distro in $BUILD_DISTROS; do
-    image=${BUILD_REGISTRY}/${BUILD_NAMESPACE}/${BUILD_PREFIX}-${distro}:${BUILD_VERSION}
-    if image_exists "$image"; then
-      info "$image already exists"
-    else
-      info "$image is missing"
-      build=true
-    fi
+    for name in "${BUILD_PREFIX}-base-${distro}" "${BUILD_PREFIX}-${distro}"; do
+      image=${BUILD_REGISTRY}/${BUILD_NAMESPACE}/${name}:${BUILD_VERSION}
+      if image_exists "$image"; then
+        info "$image already exists"
+      else
+        info "$image is missing"
+        build=true
+      fi
+    done
   done
 fi
 
