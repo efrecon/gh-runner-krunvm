@@ -114,7 +114,7 @@ of the host: avoid it unless you trust all jobs.
   [msb]: https://github.com/superradcompany/microsandbox
   [microsandbox]: https://github.com/superradcompany/microsandbox
 
-  [built]: ./.github/workflows/ci.yml
+  [built]: ./.github/workflows/images.yml
   [requirements]: https://github.com/containers/krunvm#installation
   [issue]: https://github.com/efrecon/gh-runner-krunvm/issues/22
 
@@ -200,11 +200,19 @@ The OCI image is built in two parts:
 + The [main](./Dockerfile) installs the runner binaries and scripts and creates
   a directory structure that is used by the rest of the project.
 
-Images are tagged with the version of the GitHub runner they contain, e.g.
-`v2.338.2`, and `latest` points to the latest runner release. They are built
-nightly, as soon as a new runner version is released. `runner.sh` uses
-`ghcr.io/efrecon/runner-krunvm-ubuntu:latest` by default, use `-i` to pick
-another image or a fixed version.
+Images contain the latest release of the GitHub runner. They are built at every
+change to the `main` branch, at night as soon as a new runner version is
+released, and every week to pick up security updates of the OS. They are
+tagged with:
+
++ `latest` (and `main`): the latest build, i.e. latest runner and latest code.
+  `runner.sh` uses `ghcr.io/efrecon/runner-krunvm-ubuntu:latest` by default.
++ The version of the runner, e.g. `v2.338.2`: the latest build with that
+  runner version.
++ The version of the runner and the short commit of this project, e.g.
+  `v2.338.2-1a2b3c4`: an image that never changes, to pin an exact image.
+
+Use `-i` to pick another image or tag.
 
 As Docker-in-Docker does not work in krunvm microVMs, the base image installs
 podman and associated binaries. This should be transparent to the workflows as

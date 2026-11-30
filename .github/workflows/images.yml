@@ -1,16 +1,31 @@
-name: nightly
+name: images
 
-# Once a day, at night, check the latest release of actions/runner and, when no
-# images exist for it yet, build images tagged with its version (e.g. v2.338.2)
-# and latest, so latest always points to the latest release. Run on demand with
-# force to rebuild even if the images already exist:
-#   gh workflow run nightly.yml -f force=true
-# or with version to build a specific release instead of the latest one. Such
-# images are only tagged latest when version is the latest release:
-#   gh workflow run nightly.yml -f version=v2.338.2
+# Build the base and main images, with the latest release of actions/runner
+# installed, and tag them with:
+#   - the runner version, e.g. v2.338.2, which moves with the code;
+#   - the runner version and the short commit, e.g. v2.338.2-1a2b3c4, which
+#     never moves, to pin an exact image;
+#   - latest and main, only from the main branch and for the latest runner
+#     release.
+#
+# Images are built:
+#   - on every push to main, so latest follows the code;
+#   - every night, when a new runner version has been released, i.e. when no
+#     images exist for it yet;
+#   - every week, even if nothing changed, to pick up OS security updates;
+#   - on demand. Use force to build even if images exist:
+#       gh workflow run images.yml -f force=true
+#     or version to build a specific runner release instead of the latest one:
+#       gh workflow run images.yml -f version=v2.338.2
 on:
+  push:
+    branches:
+      - main
   schedule:
+    # Nightly: build when a new runner version has been released.
     - cron: '23 2 * * *'
+    # Weekly: always build. Keep in sync with FORCE_SCHEDULE below.
+    - cron: '47 3 * * 0'
   workflow_dispatch:
     inputs:
       version:
@@ -24,9 +39,9 @@ on:
         required: false
         default: false
 
-# Never run two builds at once, e.g. a scheduled and a dispatched run: they
-# would race to push the same tags, latest included. Queue instead of cancel, so
-# a run is never interrupted half-way through pushing.
+# Never run two builds at once, e.g. a push and a scheduled run: they would race
+# to push the same tags, latest included. Queue instead of cancel, so a run is
+# never interrupted half-way through pushing.
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -34,6 +49,8 @@ concurrency:
 env:
   REGISTRY: ghcr.io
   RUNNER_PROJECT: actions/runner
+  # Scheduled run that always builds, must match one of the crons above.
+  FORCE_SCHEDULE: '47 3 * * 0'
 
 jobs:
   version:
@@ -43,7 +60,10 @@ jobs:
       packages: read
     outputs:
       version: ${{ steps.latest.outputs.version }}
-      latest: ${{ steps.latest.outputs.latest }}
+      revision: ${{ steps.revision.outputs.revision }}
+      # Move latest and main only from the main branch, and for the latest
+      # runner release, e.g. not from a dispatch on a feature branch.
+      latest: ${{ steps.latest.outputs.latest == 'true' && github.ref == 'refs/heads/main' }}
       namespace: ${{ steps.namespace.outputs.namespace }}
       build: ${{ steps.exists.outputs.build }}
     steps:
@@ -58,6 +78,11 @@ jobs:
           NAMESPACE: ${{ github.repository_owner }}
         run: |
           printf 'namespace=%s\n' "$(printf %s "$NAMESPACE" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+      -
+        name: Short commit
+        id: revision
+        run: |
+          printf 'revision=%.7s\n' "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
       -
         # Whatever version is built, latest is only set when it is the latest
         # release.
@@ -75,12 +100,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       -
+        # Pushes, the weekly run and forced dispatches always build. Otherwise,
+        # only build when images for the runner version are missing.
         name: Check for existing images
         id: exists
         env:
           VERSION: ${{ steps.latest.outputs.version }}
           NAMESPACE: ${{ steps.namespace.outputs.namespace }}
-          BUILD_FORCE: ${{ inputs.force || false }}
+          BUILD_FORCE: ${{ github.event_name == 'push' || github.event.schedule == env.FORCE_SCHEDULE || inputs.force || false }}
         run: |
           .github/workflows/helpers/build.sh -v -r "$REGISTRY" -n "$NAMESPACE" "$VERSION"
 
@@ -100,7 +127,9 @@ jobs:
       file: Dockerfile.base.${{ matrix.os }}
       tags: |
         type=raw,value=${{ needs.version.outputs.version }}
+        type=raw,value=${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}
         type=raw,value=latest,enable=${{ needs.version.outputs.latest }}
+        type=raw,value=main,enable=${{ needs.version.outputs.latest }}
     secrets:
       username: ${{ github.actor }}
       password: ${{ secrets.GITHUB_TOKEN }}
@@ -121,9 +150,13 @@ jobs:
       file: Dockerfile
       tags: |
         type=raw,value=${{ needs.version.outputs.version }}
+        type=raw,value=${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}
         type=raw,value=latest,enable=${{ needs.version.outputs.latest }}
+        type=raw,value=main,enable=${{ needs.version.outputs.latest }}
+      # Build on top of the exact base image built above, through its
+      # immutable tag.
       build-args: |
-        VERSION=${{ needs.version.outputs.version }}
+        VERSION=${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}
         DISTRO=${{ matrix.os }}
         BASE_NAMESPACE=${{ needs.version.outputs.namespace }}
         INSTALL_VERSION=${{ needs.version.outputs.version }}
