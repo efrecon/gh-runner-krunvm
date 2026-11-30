@@ -15,9 +15,11 @@ $(printf %s\\n "$PATH"|tr ':' '\n')
 EOF
 }
 
+# Lowercase the argument, or stdin when called without arguments. Test the
+# number of arguments, not emptiness: to_lower "" must not block on stdin.
 # shellcheck disable=SC2120 # Take none or one argument
 to_lower() {
-  if [ -z "${1:-}" ]; then
+  if [ "$#" = 0 ]; then
     tr '[:upper:]' '[:lower:]'
   else
     printf %s\\n "$1" | to_lower
@@ -84,6 +86,10 @@ check_command() {
 # Get the value of a variable in an env file. The function enforces sourcing in
 # a separate process to avoid leaking out the sources variables.
 get_env() (
+  # Only accept valid variable names, since the name is passed to eval.
+  case "${2:-}" in
+    "" | [0-9]* | *[!A-Za-z0-9_]*) return 1;;
+  esac
   if [ "$#" -ge 2 ]; then
     if [ -f "$1" ]; then
       # shellcheck disable=SC1090 # We want to source the file. Danger zone!
@@ -113,15 +119,27 @@ ps_tree() {
   fi
 }
 
-# Print those of the pids passed as arguments that are still running. This uses
-# kill -0 (POSIX) rather than ps -p, which busybox (Alpine) does not support.
-# All callers check processes they own (or run as root).
+# Print those of the pids passed as arguments that are still running. Prefer ps
+# -p, which sees all processes whatever their owner. Fall back to kill -0 when ps
+# does not support -p (busybox, e.g. Alpine): kill -0 also fails (EPERM) on
+# running processes owned by other users.
 running() {
-  for _pid; do
-    if kill -0 "$_pid" 2>/dev/null; then
-      printf %s\\n "$_pid"
+  if ps -o pid= -p "$$" >/dev/null 2>&1; then
+    # Construct a comma separated list of pids to check
+    _pidlist=
+    for _pid; do
+      _pidlist="${_pidlist},${_pid}"
+    done
+    if [ -n "$_pidlist" ]; then
+      ps -o pid= -p "${_pidlist#,}" 2>/dev/null | awk '{ print $1 }'
     fi
-  done
+  else
+    for _pid; do
+      if kill -0 "$_pid" 2>/dev/null; then
+        printf %s\\n "$_pid"
+      fi
+    done
+  fi
 }
 
 waitpid() {

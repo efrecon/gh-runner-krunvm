@@ -8,13 +8,18 @@ PAT=ghp_smokesecret123
 
 # Run runner.sh with sane defaults for the tests. Output is captured in
 # $TEST_TMP/stdout and $TEST_TMP/stderr. A timeout guards against loops that
-# would never end.
+# would never end. Variables are passed explicitly through env: whether
+# assignments in front of a function call (e.g. FAKE_VM_MODE=brk run_runner)
+# are exported is unspecified in POSIX.
 run_runner() {
-  RUNNER_PAT=${RUNNER_PAT-$PAT} \
-  RUNNER_PRINCIPAL=o/r \
-  RUNNER_RUNTIME=podman \
-    timeout 60 "$REPO_ROOTDIR/runner.sh" -v "$@" \
-      > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr"
+  with_timeout 60 env \
+    RUNNER_PAT="${RUNNER_PAT-$PAT}" \
+    RUNNER_PRINCIPAL=o/r \
+    RUNNER_RUNTIME=podman \
+    RUNNER_ENVIRONMENT="${RUNNER_ENVIRONMENT:-}" \
+    FAKE_VM_MODE="${FAKE_VM_MODE:-ok}" \
+      "$REPO_ROOTDIR/runner.sh" -v "$@" \
+        > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr"
 }
 
 # Print the "podman run" lines from the fake podman log

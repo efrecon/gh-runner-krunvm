@@ -52,7 +52,8 @@ script inside the VM will kill the GitHub runner process and unregister it.
 ## Tests
 
 Tests are plain POSIX shell, with no dependencies. Run them with
-`tests/run.sh`, which runs all suites, or `tests/run.sh unit`, or
+`tests/run.sh`, which runs all suites, or `tests/run.sh unit` (or
+`tests/run.sh tests/unit`), or
 `tests/run.sh tests/smoke/runner.sh` for a single file.
 
 - `tests/unit/` tests the helpers in `lib/`.

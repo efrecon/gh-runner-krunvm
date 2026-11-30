@@ -1,7 +1,11 @@
 name: tests
 
+# Run on PRs, and on main once merged, but not twice for every push to a branch
+# with an open PR.
 on:
   push:
+    branches:
+      - main
   pull_request:
 
 jobs:

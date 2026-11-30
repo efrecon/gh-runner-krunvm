@@ -97,6 +97,47 @@ assert_fails() {
   fi
 }
 
+# Print a process and all its descendants, parents first. Same as ps_tree in
+# lib/common.sh, but kept here so the harness does not depend on lib/.
+proc_tree() {
+  printf %s\\n "$1"
+  for _child in $(ps -A -o pid,ppid | awk -v pid="$1" '$2 == pid { print $1 }'); do
+    proc_tree "$_child"
+  done
+}
+
+# with_timeout <seconds> <cmd> [args...]: portable replacement for coreutils
+# timeout. Run the command in the background and, if it is still running after
+# <seconds>, kill it with its whole process tree (e.g. runner loops started by
+# the orchestrator, fake podman calls). Returns the status of the command.
+with_timeout() {
+  _wt_secs=$1; shift
+  "$@" &
+  _wt_pid=$!
+  (
+    _wt_elapsed=0
+    while [ "$_wt_elapsed" -lt "$_wt_secs" ]; do
+      sleep 1
+      kill -0 "$_wt_pid" 2>/dev/null || exit 0
+      _wt_elapsed=$((_wt_elapsed+1))
+    done
+    printf 'TIMEOUT after %ss: %s\n' "$_wt_secs" "$*" >&2
+    # Collect the whole tree first, since killing parents re-parents children.
+    _wt_tree=$(proc_tree "$_wt_pid")
+    # shellcheck disable=SC2086 # We want to expand the list of pids
+    kill -TERM $_wt_tree 2>/dev/null || true
+    sleep 2
+    # shellcheck disable=SC2086 # We want to expand the list of pids
+    kill -KILL $_wt_tree 2>/dev/null || true
+  ) &
+  _wt_watchdog=$!
+  _wt_status=0
+  wait "$_wt_pid" || _wt_status=$?
+  kill "$_wt_watchdog" 2>/dev/null || true
+  wait "$_wt_watchdog" 2>/dev/null || true
+  return "$_wt_status"
+}
+
 # Number of lines in a file, 0 when the file does not exist.
 count_lines() {
   if [ -f "$1" ]; then

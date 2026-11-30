@@ -22,6 +22,13 @@ test_to_lower_argument_and_stdin() {
   assert_eq "abc" "$(printf 'ABC\n' | to_lower)"
 }
 
+# An empty argument must not read stdin: feed stdin with content that would
+# show up in the result if it did.
+test_to_lower_empty_argument_ignores_stdin() {
+  assert_eq "" "$(printf 'FROM STDIN\n' | to_lower "")"
+  if printf 'TRUE\n' | is_true ""; then fail "is_true \"\" should not read stdin"; fi
+}
+
 test_random_string_default_length() {
   assert_eq 7 "$(random_string | wc -c | tr -d ' ')"
 }
@@ -85,6 +92,18 @@ test_get_env_reads_single_variable() {
   assert_eq "" "${B:-}" "get_env should not leak variables"
 }
 
+test_get_env_rejects_invalid_names() {
+  printf 'A=one\n' > "$TEST_TMP/vars.env"
+  for name in "" "1A" "A;touch $TEST_TMP/pwned" 'A"; touch pwned; "' "A-B" "A B"; do
+    if get_env "$TEST_TMP/vars.env" "$name" > "$TEST_TMP/value"; then
+      fail "get_env should reject variable name '$name'"
+    fi
+    assert_eq "" "$(cat "$TEST_TMP/value")"
+  done
+  assert_no_file "$TEST_TMP/pwned" "get_env must not execute code"
+  assert_no_file "$TEST_TMP/pwned\""
+}
+
 test_tac_reverses_lines() {
   assert_eq "3 2 1" "$(printf '1\n2\n3\n' | tac | tr '\n' ' ' | sed 's/ $//')"
 }
@@ -119,6 +138,47 @@ test_running_and_waitpid() {
   waitpid "$alive"
   assert_eq "" "$(running "$alive")" "waitpid should return once the process is gone"
   [ $(( $(date +%s) - start )) -ge 1 ] || fail "waitpid returned before the process ended"
+}
+
+# Force the kill -0 fallback (busybox ps), by shadowing ps with a function that
+# rejects -p, as busybox does.
+test_running_without_ps_p() {
+  ps() {
+    for _a; do [ "$_a" = "-p" ] && return 1; done
+    command ps "$@"
+  }
+  sleep 2 &
+  alive=$!
+  sh -c 'exit 0' &
+  dead=$!
+  wait "$dead"
+  assert_eq "$alive" "$(running "$alive" "$dead")"
+  assert_eq "" "$(running "$dead")"
+  assert_eq "" "$(running)"
+  kill "$alive"
+}
+
+# With ps -p, processes are seen whatever their owner (kill -0 would fail with
+# EPERM on processes of other users). PID 1 always exists.
+test_running_sees_other_users_processes() {
+  if ! ps -o pid= -p "$$" >/dev/null 2>&1; then
+    return 0; # ps -p not supported here (busybox), covered by the fallback test
+  fi
+  assert_eq 1 "$(running 1)"
+  assert_eq "" "$(running)"
+}
+
+test_with_timeout() {
+  assert_succeeds with_timeout 5 true
+  if with_timeout 5 sh -c 'exit 3'; then fail "status should be propagated"; fi
+  start=$(date +%s)
+  # A command with a child process: both must be killed.
+  if with_timeout 1 sh -c "sleep 30 & echo \$! > $TEST_TMP/child; wait" 2>"$TEST_TMP/err"; then
+    fail "timed out command should fail"
+  fi
+  [ $(( $(date +%s) - start )) -lt 10 ] || fail "with_timeout did not kill in time"
+  assert_contains "$TEST_TMP/err" "TIMEOUT after 1s"
+  assert_eq "" "$(running "$(cat "$TEST_TMP/child")")" "child should be killed too"
 }
 
 test_error_exits() {

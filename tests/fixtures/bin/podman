@@ -36,7 +36,7 @@ case "$cmd" in
   pull|wait|stop)
     ;;
   ps)
-    [ -f "$STATE" ] && cat "$STATE"
+    if [ -f "$STATE" ]; then cat "$STATE"; fi
     ;;
   rm)
     [ "${1:-}" = "-f" ] && shift

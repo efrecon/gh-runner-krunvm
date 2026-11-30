@@ -7,11 +7,12 @@
 # is redirected so we can check that the isolation directory is cleaned up.
 run_orchestrator() {
   mkdir -p "$TEST_TMP/tmp"
-  TMPDIR=$TEST_TMP/tmp \
-  RUNNER_PAT=ghp_smokesecret123 \
-  RUNNER_PRINCIPAL=o/r \
-    timeout 60 "$REPO_ROOTDIR/orchestrator.sh" -v "$@" \
-      > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr"
+  with_timeout 60 env \
+    TMPDIR="$TEST_TMP/tmp" \
+    RUNNER_PAT=ghp_smokesecret123 \
+    RUNNER_PRINCIPAL=o/r \
+      "$REPO_ROOTDIR/orchestrator.sh" -v "$@" \
+        > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr"
 }
 
 test_two_loops_isolated() {
