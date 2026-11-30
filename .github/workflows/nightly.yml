@@ -1,0 +1,114 @@
+name: nightly
+
+# Once a day, at night, check the latest release of actions/runner and, when no
+# images exist for it yet, build images tagged with its version (e.g. v2.338.2)
+# and latest, so latest always points to the latest release. Run on demand with
+# force to rebuild even if the images already exist:
+#   gh workflow run nightly.yml -f force=true
+# or with version to build a specific release instead of the latest one. Such
+# images are only tagged latest when version is the latest release:
+#   gh workflow run nightly.yml -f version=v2.338.2
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of actions/runner to build, e.g. v2.338.2. Empty for the latest release
+        type: string
+        required: false
+        default: ''
+      force:
+        description: Build even if images for the runner version exist
+        type: boolean
+        required: false
+        default: false
+
+env:
+  REGISTRY: ghcr.io
+  RUNNER_PROJECT: actions/runner
+
+jobs:
+  version:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      version: ${{ steps.latest.outputs.version }}
+      latest: ${{ steps.latest.outputs.latest }}
+      build: ${{ steps.exists.outputs.build }}
+    steps:
+      -
+        name: Checkout
+        uses: actions/checkout@v7
+      -
+        # Whatever version is built, latest is only set when it is the latest
+        # release.
+        name: Resolve runner version
+        id: latest
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          .github/workflows/helpers/version.sh -v -p "$RUNNER_PROJECT" "$REQUESTED"
+      -
+        name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      -
+        name: Check for existing images
+        id: exists
+        env:
+          VERSION: ${{ steps.latest.outputs.version }}
+          BUILD_FORCE: ${{ inputs.force || false }}
+        run: |
+          .github/workflows/helpers/build.sh -v -r "$REGISTRY" "$VERSION"
+
+  build-base:
+    needs:
+      - version
+    if: needs.version.outputs.build == 'true'
+    uses: ./.github/workflows/_build.yml
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        os: [ubuntu, fedora]
+    with:
+      image: ${{ github.repository_owner }}/runner-krunvm-base-${{ matrix.os }}
+      file: Dockerfile.base.${{ matrix.os }}
+      tags: |
+        type=raw,value=${{ needs.version.outputs.version }}
+        type=raw,value=latest,enable=${{ needs.version.outputs.latest }}
+    secrets:
+      username: ${{ github.actor }}
+      password: ${{ secrets.GITHUB_TOKEN }}
+
+  build-main:
+    needs:
+      - version
+      - build-base
+    uses: ./.github/workflows/_build.yml
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        os: [ubuntu, fedora]
+    with:
+      image: ${{ github.repository_owner }}/runner-krunvm-${{ matrix.os }}
+      file: Dockerfile
+      tags: |
+        type=raw,value=${{ needs.version.outputs.version }}
+        type=raw,value=latest,enable=${{ needs.version.outputs.latest }}
+      build-args: |
+        VERSION=${{ needs.version.outputs.version }}
+        DISTRO=${{ matrix.os }}
+        INSTALL_VERSION=${{ needs.version.outputs.version }}
+    secrets:
+      username: ${{ github.actor }}
+      password: ${{ secrets.GITHUB_TOKEN }}
