@@ -131,6 +131,8 @@ while getopts "eE:g:G:i:k:l:L:n:p:s:S:t:T:u:Uvh-" opt; do
       RUNNER_PRINCIPAL="$OPTARG";;
     s) # Scope of the runner, one of repo, org or enterprise
       RUNNER_SCOPE="$OPTARG";;
+    S) # Secret used to verify loop end (break and termination) requests
+      RUNNER_SECRET="$OPTARG";;
     t) # Runner token
       RUNNER_TOKEN="$OPTARG";;
     T) # Authorization token at the GitHub API to acquire runner token with
