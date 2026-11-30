@@ -1,0 +1,45 @@
+#!/bin/sh
+
+# Fake msb (microsandbox), used by the unit tests in place of the real one. It
+# lives in its own directory, so that it is only found when a test explicitly
+# adds it to the PATH. It records all calls and starts nothing. All state is
+# kept under $TEST_TMP:
+#   msb.log    one line per call, with all arguments
+#   msb.state  names of "existing" sandboxes (as listed by msb list -q)
+
+FAKE_DIR=${TEST_TMP:?"TEST_TMP must be set"}
+LOG=$FAKE_DIR/msb.log
+STATE=$FAKE_DIR/msb.state
+
+printf '%s\n' "$*" >> "$LOG"
+
+cmd=${1:-}
+[ "$#" -gt 0 ] && shift
+
+case "$cmd" in
+  pull|wait|stop)
+    ;;
+  list)
+    if [ -f "$STATE" ]; then cat "$STATE"; fi
+    ;;
+  remove)
+    [ "${1:-}" = "-f" ] && shift
+    if [ -f "$STATE" ]; then
+      grep -vxF -- "$1" "$STATE" > "$STATE.tmp" || true
+      mv -f "$STATE.tmp" "$STATE"
+    fi
+    ;;
+  run)
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --name) printf '%s\n' "$2" >> "$STATE"; shift 2;;
+        --) break;;
+        *) shift;;
+      esac
+    done
+    ;;
+  *)
+    printf 'fake msb: unsupported command %s\n' "$cmd" >&2
+    exit 2
+    ;;
+esac

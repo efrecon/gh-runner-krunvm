@@ -58,7 +58,10 @@ Tests are plain POSIX shell, with no dependencies. Run them with
 
 - `tests/unit/` tests the helpers in `lib/`.
 - `tests/smoke/` runs the real `runner.sh` and `orchestrator.sh` end to end
-  against a fake `podman` and `krun` from `tests/fixtures/bin`. The fake podman
+  against a fake `podman` and `krun` from `tests/fixtures/bin`. The smoke tests
+  pin the `podman+krun` runtime, so that a real `msb` on the host is never
+  picked. A fake `msb`, in `tests/fixtures/msb`, is only put first in the PATH
+  by the unit tests of the `msb` runtime. The fake podman
   simulates what `entrypoint.sh` does inside the microVM: it consumes the
   `.env` file and writes the `.tkn` and `.brk` files. Nothing is started, and
   neither the network nor KVM is needed. What the fake VM does depends on
@@ -100,6 +103,12 @@ driven by the `RUNNER_ENTRYPOINT` variable in [`runner.sh`](./runner.sh).
 
 During development, many images might be created. To clean them away, you can
 run one of the following commands.
+
+When using the `msb` runtime (removes images not used by any sandbox):
+
+```bash
+msb image prune
+```
 
 When using the `krunvm` runtime:
 

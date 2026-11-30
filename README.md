@@ -72,7 +72,8 @@ starting with `RUNNER_` will affect the behaviour of each [runner] (loop).
   critical software tools.
 + Good compatibility with the regular GitHub [runners]: same user ID, member of
   the `docker` group, password-less `sudo`, etc.
-+ Supports both [krunvm] or the [krun][crun] runtime under [podman].
++ Supports [msb] ([microsandbox]), [krunvm] or the [krun][crun] runtime under
+  [podman]. When no runtime is specified, `msb` is preferred when available.
 + In theory, the main [ubuntu] and [fedora] images should be able to be used in
   more traditional container-based solutions -- perhaps [sysbox]? Reports and/or
   changes are welcome.
@@ -95,11 +96,21 @@ for installation on older versions).
 
 + `curl`
 + `jq`
-+ A compatible runtime, i.e. either:
++ A compatible runtime, i.e. either (in order of preference when
+  auto-detecting):
+  + [`msb`][microsandbox], the microsandbox CLI.
   + `krun` and [`podman`][podman].
   + `krunvm`, its [requirements] and `buildah`
 
-Note: When opting for `krunvm`, you do not need `podman`.
+Note: When opting for `msb` or `krunvm`, you do not need `podman`.
+
+By default, `msb` only lets sandboxes reach the public internet. To keep the
+same network reachability as the other runtimes, runners are started with
+`--net all`. Set the `KRUNVM_RUNNER_MSB_NET` environment variable to another
+`msb run --net` profile, e.g. `public`, to restrict them.
+
+  [msb]: https://github.com/superradcompany/microsandbox
+  [microsandbox]: https://github.com/superradcompany/microsandbox
 
   [built]: ./.github/workflows/ci.yml
   [requirements]: https://github.com/containers/krunvm#installation

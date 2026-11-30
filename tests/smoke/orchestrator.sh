@@ -11,6 +11,7 @@ run_orchestrator() {
     TMPDIR="$TEST_TMP/tmp" \
     RUNNER_PAT=ghp_smokesecret123 \
     RUNNER_PRINCIPAL=o/r \
+    ORCHESTRATOR_RUNTIME=podman \
       "$REPO_ROOTDIR/orchestrator.sh" -v "$@" \
         > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr"
 }
