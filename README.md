@@ -116,6 +116,32 @@ same network reachability as the other runtimes, runners are started with
   [requirements]: https://github.com/containers/krunvm#installation
   [issue]: https://github.com/efrecon/gh-runner-krunvm/issues/22
 
+## Breaking Changes
+
+### `msb` is the preferred runtime
+
+When no runtime is given (no `-R` option, the default), the scripts now pick
+[`msb`][microsandbox] first, before `podman+krun` and `krunvm`. Hosts that have
+`msb` installed, even for other purposes, switch to it on upgrade. The log
+says which runtime was selected: look for `Automatically selected msb`.
+
+To keep the previous behaviour, pass the runtime explicitly, e.g. `-R podman`
+to [`orchestrator.sh`](./orchestrator.sh) or [`runner.sh`](./runner.sh), or set
+`ORCHESTRATOR_RUNTIME=podman` or `RUNNER_RUNTIME=podman`.
+
+To migrate to `msb`, check the following:
+
++ **Network**: `msb` filters the network of the sandboxes. The profile is set
+  by `KRUNVM_RUNNER_MSB_NET`, see [Requirements](#requirements). Jobs that
+  reach internal hosts, e.g. private registries, may need a wider profile.
++ **Mounts**: `-M` mounts are passed to `msb run --volume`. The SELinux
+  relabelling options `z` and `Z` are not supported by `msb` and are dropped;
+  `ro` and `rw` are kept.
++ **Images**: `msb` keeps its own image cache. The first run pulls the runner
+  image again. Clean it with `msb image prune` rather than through `podman`.
++ **Stopping**: when a sandbox does not stop within
+  `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`), it is killed.
+
 ## GitHub Token
 
 The [runner] script requires a token to register the runners at the principal.
