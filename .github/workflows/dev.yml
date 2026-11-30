@@ -17,7 +17,7 @@ jobs:
         name: Lowercase namespace
         id: lower
         env:
-          NAMESPACE: ${{ github.actor }}
+          NAMESPACE: ${{ github.repository_owner }}
         run: |
           printf 'namespace=%s\n' "$(printf %s "$NAMESPACE" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
