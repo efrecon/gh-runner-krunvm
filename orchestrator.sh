@@ -77,7 +77,7 @@ while getopts "s:Il:n:p:R:vh-" opt; do
       ORCHESTRATOR_RUNNERS="$OPTARG";;
     p) # Prefix to use for the VM name
       ORCHESTRATOR_PREFIX="$OPTARG";;
-    R) # Runtime to use when managing microVMs, podman+krun or krunvm. Empty==first available
+    R) # Runtime to use when managing microVMs, msb, podman+krun or krunvm. Empty==first available
       ORCHESTRATOR_RUNTIME="$OPTARG";;
     v) # Increase verbosity, will otherwise log on errors/warnings only
       ORCHESTRATOR_VERBOSE=$((ORCHESTRATOR_VERBOSE+1));;

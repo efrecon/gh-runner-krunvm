@@ -1,11 +1,22 @@
 #!/bin/sh
 
-# This implements an API to manage microVMs using krunvm and podman.
+# This implements an API to manage microVMs using msb (microsandbox), krunvm
+# and podman.
 
 
-# Runtime to use for microVMs: podman+krun, krunvm. When empty, it will be
-# automatically selected.
+# Runtime to use for microVMs: msb, podman+krun, krunvm. When empty, it will be
+# automatically selected, in that order of preference.
 : "${KRUNVM_RUNNER_RUNTIME:=""}"
+
+# Network profile passed to `msb run --net` when using the msb runtime. The
+# default, public, only lets (possibly untrusted) jobs reach the public
+# internet. Use e.g. public,private to also reach LAN hosts, or all to also
+# reach the host itself.
+: "${KRUNVM_RUNNER_MSB_NET:="public"}"
+
+# Seconds to wait for a sandbox to stop gracefully before killing it, when
+# using the msb runtime. Same as the podman default.
+: "${KRUNVM_RUNNER_MSB_STOP_TIMEOUT:="10"}"
 
 # Directory used for VM->PID mapping when using krunvm
 : "${KRUNVM_RUNNER_STORAGE:=""}"
@@ -26,14 +37,16 @@ _podman_runtime() {
 # Automatically select a microVM runtime based on the available commands. Set
 # the KRUNVM_RUNNER_RUNTIME variable.
 _microvm_runtime_auto() {
-  if check_command -s -- krun; then
+  if check_command -s -- msb; then
+    KRUNVM_RUNNER_RUNTIME="msb"
+  elif check_command -s -- krun; then
     check_command podman
     KRUNVM_RUNNER_RUNTIME="podman+krun"
   elif check_command -s -- krunvm; then
     check_command buildah
     KRUNVM_RUNNER_RUNTIME="krunvm"
   else
-    error "No suitable runtime found. Please install 'krun' or 'krunvm'"
+    error "No suitable runtime found. Please install 'msb', 'krun' or 'krunvm'"
   fi
   info "Automatically selected $KRUNVM_RUNNER_RUNTIME to handle microVMs"
 }
@@ -54,6 +67,9 @@ microvm_runtime() {
 
   # Check if the runtime is valid.
   case "$KRUNVM_RUNNER_RUNTIME" in
+    msb)
+      check_command msb
+      ;;
     podman*)
       check_command podman
       check_command "$(_podman_runtime)"
@@ -79,10 +95,44 @@ microvm_list() {
     podman*)
       podman ps -a --format "{{.Names}}"
       ;;
+    msb)
+      msb list -q
+      ;;
     krunvm)
       run_krunvm list
       ;;
   esac
+}
+
+
+# Translate a podman-style mount specification, SRC:DEST[:OPTIONS], into one
+# acceptable by msb. msb accepts ro and rw, but rejects the SELinux relabelling
+# options z and Z, which are dropped. msb reads a SRC that is not a path as a
+# named volume: relative SRCs that exist on the host are made absolute.
+_msb_volume() {
+  _src=${1%%:*}
+  _rest=${1#*:}
+  case "$_src" in
+    /*) ;;
+    *)
+      if [ -e "$_src" ]; then
+        _src="$(pwd -P)/${_src#./}"
+      else
+        warn "Mount source '$_src' is not a host path, msb will use it as a named volume"
+      fi
+      ;;
+  esac
+  _dst=${_rest%%:*}
+  _opts=
+  if [ "$_rest" != "$_dst" ]; then
+    for _opt in $(printf %s\\n "${_rest#*:}" | tr ',' ' '); do
+      case "$_opt" in
+        z|Z) debug "Dropping unsupported mount option '$_opt' for msb";;
+        *) _opts="${_opts:+"${_opts},"}$_opt";;
+      esac
+    done
+  fi
+  printf %s:%s%s\\n "$_src" "$_dst" "${_opts:+":$_opts"}"
 }
 
 
@@ -149,6 +199,39 @@ microvm_run() {
   [ -z "$KRUNVM_RUNNER_NAME" ] && error "No name specified for microVM"
 
   case "$KRUNVM_RUNNER_RUNTIME" in
+    msb)
+      _image=$1
+      shift
+      # Note: reset arguments! Image and entrypoint arguments come last, the
+      # arguments after -- are passed to the overridden entrypoint.
+      set -- \
+        --name "$KRUNVM_RUNNER_NAME" \
+        --no-stdin \
+        --dns-nameserver "$KRUNVM_RUNNER_DNS" \
+        --net "$KRUNVM_RUNNER_MSB_NET" \
+        --entrypoint "$KRUNVM_RUNNER_ENTRYPOINT" \
+        "$_image" \
+        -- \
+        "$@"
+      if [ "$KRUNVM_RUNNER_MEM" != "0" ]; then
+        set -- --memory "${KRUNVM_RUNNER_MEM}M" "$@"
+      fi
+      if [ "$KRUNVM_RUNNER_CPUS" != "0" ]; then
+        set -- --cpus "$KRUNVM_RUNNER_CPUS" "$@"
+      fi
+      if [ -n "$KRUNVM_RUNNER_VOLS" ]; then
+        while IFS= read -r mount || [ -n "$mount" ]; do
+          if [ -n "$mount" ]; then
+            set -- --volume "$(_msb_volume "$mount")" "$@"
+          fi
+        done <<EOF
+$(printf %s\\n "$KRUNVM_RUNNER_VOLS")
+EOF
+      fi
+      verbose "Starting sandbox '${KRUNVM_RUNNER_NAME}' with entrypoint $KRUNVM_RUNNER_ENTRYPOINT"
+      trace "Running: msb run $*"
+      msb run "$@"
+      ;;
     podman*)
       set -- \
         --runtime "$(_podman_runtime)" \
@@ -207,6 +290,8 @@ microvm_wait() {
   fi
 
   case "$KRUNVM_RUNNER_RUNTIME" in
+    msb)
+      msb wait "$1";;
     podman*)
       podman wait "$1";;
     krunvm)
@@ -233,6 +318,13 @@ microvm_stop() {
   fi
 
   case "$KRUNVM_RUNNER_RUNTIME" in
+    msb)
+      # Without a timeout, msb stop waits forever. Give the sandbox the same
+      # grace period as podman, then kill it.
+      if ! msb stop -t "$KRUNVM_RUNNER_MSB_STOP_TIMEOUT" "$1"; then
+        warn "Sandbox '$1' did not stop within ${KRUNVM_RUNNER_MSB_STOP_TIMEOUT}s, killing it"
+        msb stop -f "$1"
+      fi;;
     podman*)
       # TODO: Specify how long to wait between TERM and KILL?
       podman stop "$1";;
@@ -259,6 +351,9 @@ microvm_delete() {
   fi
 
   case "$KRUNVM_RUNNER_RUNTIME" in
+    msb)
+      verbose "Removing sandbox '$1'"
+      msb remove -f "$1";;
     podman*)
       verbose "Removing container '$1'"
       podman rm -f "$1";;
@@ -281,6 +376,11 @@ microvm_pull() {
 
   verbose "Pulling image(s) '$*'"
   case "$KRUNVM_RUNNER_RUNTIME" in
+    msb)
+      # msb pull takes a single reference. Fail on the first error, as podman.
+      for _img; do
+        msb pull "$_img" || return
+      done;;
     podman*)
       podman pull "$@";;
     krunvm)

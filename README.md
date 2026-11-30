@@ -72,7 +72,8 @@ starting with `RUNNER_` will affect the behaviour of each [runner] (loop).
   critical software tools.
 + Good compatibility with the regular GitHub [runners]: same user ID, member of
   the `docker` group, password-less `sudo`, etc.
-+ Supports both [krunvm] or the [krun][crun] runtime under [podman].
++ Supports [msb] ([microsandbox]), [krunvm] or the [krun][crun] runtime under
+  [podman]. When no runtime is specified, `msb` is preferred when available.
 + In theory, the main [ubuntu] and [fedora] images should be able to be used in
   more traditional container-based solutions -- perhaps [sysbox]? Reports and/or
   changes are welcome.
@@ -95,15 +96,56 @@ for installation on older versions).
 
 + `curl`
 + `jq`
-+ A compatible runtime, i.e. either:
++ A compatible runtime, i.e. either (in order of preference when
+  auto-detecting):
+  + [`msb`][microsandbox], the microsandbox CLI.
   + `krun` and [`podman`][podman].
   + `krunvm`, its [requirements] and `buildah`
 
-Note: When opting for `krunvm`, you do not need `podman`.
+Note: When opting for `msb` or `krunvm`, you do not need `podman`.
+
+With `msb`, runners are started with `--net public`: jobs, which may be
+untrusted, can only reach the public internet, not hosts on private networks
+nor the host itself. Set the `KRUNVM_RUNNER_MSB_NET` environment variable to
+another `msb run --net` profile to widen this, e.g. `public,private` to also
+reach LAN hosts such as internal registries. `all` also exposes the services
+of the host: avoid it unless you trust all jobs.
+
+  [msb]: https://github.com/superradcompany/microsandbox
+  [microsandbox]: https://github.com/superradcompany/microsandbox
 
   [built]: ./.github/workflows/ci.yml
   [requirements]: https://github.com/containers/krunvm#installation
   [issue]: https://github.com/efrecon/gh-runner-krunvm/issues/22
+
+## Breaking Changes
+
+### `msb` is the preferred runtime
+
+When no runtime is given (no `-R` option, the default), the scripts now pick
+[`msb`][microsandbox] first, before `podman+krun` and `krunvm`. Hosts that have
+`msb` installed, even for other purposes, switch to it on upgrade. The log
+says which runtime was selected: look for `Automatically selected msb`.
+
+To keep the previous behaviour, pass the runtime explicitly, e.g. `-R podman`
+to [`orchestrator.sh`](./orchestrator.sh) or [`runner.sh`](./runner.sh), or set
+`ORCHESTRATOR_RUNTIME=podman` or `RUNNER_RUNTIME=podman`.
+
+To migrate to `msb`, check the following:
+
++ **Network**: contrary to `podman+krun` and `krunvm`, jobs can only reach the
+  public internet by default. Jobs that reach internal hosts, e.g. private
+  registries, need a wider profile in `KRUNVM_RUNNER_MSB_NET`, see
+  [Requirements](#requirements).
++ **Mounts**: `-M` mounts are passed to `msb run --volume`. The SELinux
+  relabelling options `z` and `Z` are not supported by `msb` and are dropped;
+  `ro` and `rw` are kept. Relative host directories that exist are made
+  absolute. Any other source that is not an absolute path, e.g. `cache` when
+  there is no `./cache`, is a named `msb` volume, and a warning is logged.
++ **Images**: `msb` keeps its own image cache. The first run pulls the runner
+  image again. Clean it with `msb image prune` rather than through `podman`.
++ **Stopping**: when a sandbox does not stop within
+  `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`), it is killed.
 
 ## GitHub Token
 
