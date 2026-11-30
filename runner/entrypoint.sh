@@ -8,7 +8,7 @@ set -eu
 # links resolved.
 RUNNER_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
-# shellcheck source=../lib/common.sh
+# shellcheck source=lib/common.sh
 . "$RUNNER_ROOTDIR/../lib/common.sh"
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
