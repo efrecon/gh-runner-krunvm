@@ -9,6 +9,10 @@ on:
 jobs:
   keepalive:
     runs-on: ubuntu-latest
+    # The action commits a liveness marker with the GitHub token when the
+    # default branch has seen no activity for a while.
+    permissions:
+      contents: write
     steps:
       - name: keepalive
         uses: efrecon/gh-action-keepalive@main
