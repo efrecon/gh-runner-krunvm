@@ -98,6 +98,7 @@ rm -f "${INSTALL_DIR}/${INSTALL_VERSION}.tgz"
 
 # Install the dependencies (this is distro specific and aware)
 "${INSTALL_DIR}/runner-${INSTALL_VERSION}/bin/installdependencies.sh"
+clean_packages
 
 # Create the directories for the environment. Ensure ownership if a user was
 # set.

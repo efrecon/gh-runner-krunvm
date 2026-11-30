@@ -239,5 +239,6 @@ install_base
 [ "$BASE_DOCKER" = "1" ] && install_docker
 install_gh
 install_yq
+clean_packages
 
 create_user
