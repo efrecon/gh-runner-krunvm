@@ -8,9 +8,11 @@
 # automatically selected, in that order of preference.
 : "${KRUNVM_RUNNER_RUNTIME:=""}"
 
-# Network profile passed to `msb run --net` when using the msb runtime. msb
-# defaults to public internet only; "all" matches the other runtimes.
-: "${KRUNVM_RUNNER_MSB_NET:="all"}"
+# Network profile passed to `msb run --net` when using the msb runtime. The
+# default, public, only lets (possibly untrusted) jobs reach the public
+# internet. Use e.g. public,private to also reach LAN hosts, or all to also
+# reach the host itself.
+: "${KRUNVM_RUNNER_MSB_NET:="public"}"
 
 # Seconds to wait for a sandbox to stop gracefully before killing it, when
 # using the msb runtime. Same as the podman default.

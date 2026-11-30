@@ -104,10 +104,12 @@ for installation on older versions).
 
 Note: When opting for `msb` or `krunvm`, you do not need `podman`.
 
-By default, `msb` only lets sandboxes reach the public internet. To keep the
-same network reachability as the other runtimes, runners are started with
-`--net all`. Set the `KRUNVM_RUNNER_MSB_NET` environment variable to another
-`msb run --net` profile, e.g. `public`, to restrict them.
+With `msb`, runners are started with `--net public`: jobs, which may be
+untrusted, can only reach the public internet, not hosts on private networks
+nor the host itself. Set the `KRUNVM_RUNNER_MSB_NET` environment variable to
+another `msb run --net` profile to widen this, e.g. `public,private` to also
+reach LAN hosts such as internal registries. `all` also exposes the services
+of the host: avoid it unless you trust all jobs.
 
   [msb]: https://github.com/superradcompany/microsandbox
   [microsandbox]: https://github.com/superradcompany/microsandbox
@@ -131,9 +133,10 @@ to [`orchestrator.sh`](./orchestrator.sh) or [`runner.sh`](./runner.sh), or set
 
 To migrate to `msb`, check the following:
 
-+ **Network**: `msb` filters the network of the sandboxes. The profile is set
-  by `KRUNVM_RUNNER_MSB_NET`, see [Requirements](#requirements). Jobs that
-  reach internal hosts, e.g. private registries, may need a wider profile.
++ **Network**: contrary to `podman+krun` and `krunvm`, jobs can only reach the
+  public internet by default. Jobs that reach internal hosts, e.g. private
+  registries, need a wider profile in `KRUNVM_RUNNER_MSB_NET`, see
+  [Requirements](#requirements).
 + **Mounts**: `-M` mounts are passed to `msb run --volume`. The SELinux
   relabelling options `z` and `Z` are not supported by `msb` and are dropped;
   `ro` and `rw` are kept.

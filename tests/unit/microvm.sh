@@ -47,7 +47,7 @@ test_run_builds_msb_command() {
   assert_contains "$log" "run "
   assert_contains "$log" "--volume /a:/b "
   assert_contains "$log" "--volume /c:/d:ro "
-  assert_contains "$log" "--cpus 2 --memory 512M --name vm --no-stdin --dns-nameserver 9.9.9.9 --net all --entrypoint /ep img -- -x y"
+  assert_contains "$log" "--cpus 2 --memory 512M --name vm --no-stdin --dns-nameserver 9.9.9.9 --net public --entrypoint /ep img -- -x y"
   assert_eq "vm" "$(cat "$TEST_TMP/msb.state")"
 }
 
@@ -71,10 +71,10 @@ test_run_msb_omits_zero_resources() {
   use_fake_msb
   microvm_runtime msb
   # shellcheck disable=SC2034 # Used in lib/microvm.sh
-  KRUNVM_RUNNER_MSB_NET=public
+  KRUNVM_RUNNER_MSB_NET=all
   microvm_run -n vm -e /ep -- img
   log=$TEST_TMP/msb.log
-  assert_contains "$log" "run --name vm --no-stdin --dns-nameserver 1.1.1.1 --net public --entrypoint /ep img --"
+  assert_contains "$log" "run --name vm --no-stdin --dns-nameserver 1.1.1.1 --net all --entrypoint /ep img --"
   assert_not_contains "$log" "--cpus"
   assert_not_contains "$log" "--memory"
 }
