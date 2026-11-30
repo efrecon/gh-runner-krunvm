@@ -76,6 +76,11 @@ info "Latest version of ${VERSION_PROJECT}: $newest"
 # Use the requested version, when one, once it is known to exist.
 if [ -n "$VERSION_REQUESTED" ]; then
   version=v${VERSION_REQUESTED#v}
+  # In globs, * matches anything, so first reject anything else than digits
+  # and dots after the v, then require three dot-separated numbers.
+  case "${version#v}" in
+    *[!0-9.]* | *..* | .* | *. | *.*.*.*) error "Invalid version: '$VERSION_REQUESTED', expected e.g. v2.338.2";;
+  esac
   case "$version" in
     v[0-9]*.[0-9]*.[0-9]*) ;;
     *) error "Invalid version: '$VERSION_REQUESTED', expected e.g. v2.338.2";;
