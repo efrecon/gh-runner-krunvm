@@ -103,6 +103,26 @@ microvm_list() {
 }
 
 
+# Translate a podman-style mount specification, SRC:DEST[:OPTIONS], into one
+# acceptable by msb. msb accepts ro and rw, but rejects the SELinux relabelling
+# options z and Z, which are dropped.
+_msb_volume() {
+  _src=${1%%:*}
+  _rest=${1#*:}
+  _dst=${_rest%%:*}
+  _opts=
+  if [ "$_rest" != "$_dst" ]; then
+    for _opt in $(printf %s\\n "${_rest#*:}" | tr ',' ' '); do
+      case "$_opt" in
+        z|Z) debug "Dropping unsupported mount option '$_opt' for msb";;
+        *) _opts="${_opts:+"${_opts},"}$_opt";;
+      esac
+    done
+  fi
+  printf %s:%s%s\\n "$_src" "$_dst" "${_opts:+":$_opts"}"
+}
+
+
 _krunvm_create() {
   KRUNVM_RUNNER_IMAGE=$1
   verbose "Creating microVM '${KRUNVM_RUNNER_NAME}', $KRUNVM_RUNNER_CPUS vCPUs, ${KRUNVM_RUNNER_MEM}M memory"
@@ -189,7 +209,7 @@ microvm_run() {
       if [ -n "$KRUNVM_RUNNER_VOLS" ]; then
         while IFS= read -r mount || [ -n "$mount" ]; do
           if [ -n "$mount" ]; then
-            set -- --volume "$mount" "$@"
+            set -- --volume "$(_msb_volume "$mount")" "$@"
           fi
         done <<EOF
 $(printf %s\\n "$KRUNVM_RUNNER_VOLS")

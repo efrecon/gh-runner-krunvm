@@ -51,6 +51,22 @@ test_run_builds_msb_command() {
   assert_eq "vm" "$(cat "$TEST_TMP/msb.state")"
 }
 
+test_msb_volume_drops_selinux_options() {
+  assert_eq "/a:/b" "$(_msb_volume /a:/b)"
+  assert_eq "/a:/b:ro" "$(_msb_volume /a:/b:ro)"
+  assert_eq "/a:/b:rw" "$(_msb_volume /a:/b:Z,rw)"
+  assert_eq "/a:/b:ro" "$(_msb_volume /a:/b:z,ro)"
+  assert_eq "/a:/b" "$(_msb_volume /a:/b:Z)"
+}
+
+test_run_msb_translates_volumes() {
+  use_fake_msb
+  microvm_runtime msb
+  microvm_run -n vm -e /ep -v /cache:/cache:Z,rw -- img
+  assert_contains "$TEST_TMP/msb.log" "--volume /cache:/cache:rw "
+  assert_not_contains "$TEST_TMP/msb.log" "Z"
+}
+
 test_run_msb_omits_zero_resources() {
   use_fake_msb
   microvm_runtime msb
