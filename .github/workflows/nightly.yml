@@ -24,6 +24,13 @@ on:
         required: false
         default: false
 
+# Never run two builds at once, e.g. a scheduled and a dispatched run: they
+# would race to push the same tags, latest included. Queue instead of cancel, so
+# a run is never interrupted half-way through pushing.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
   RUNNER_PROJECT: actions/runner
