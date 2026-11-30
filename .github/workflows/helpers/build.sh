@@ -97,7 +97,12 @@ image_exists() {
   # 403/denied for packages that do not exist (yet), e.g. on the first run in a
   # fork.
   case "$(to_lower "$_err")" in
-    *"not found"* | *"manifest unknown"* | *"name unknown"* | *denied* | *403*)
+    *"not found"* | *"manifest unknown"* | *"name unknown"*)
+      return 1;;
+    *denied* | *403*)
+      # Also what a token that cannot read the package gets. Make it visible,
+      # as it would otherwise trigger a rebuild at every run.
+      warn "Access denied to $1, considering it missing. Check package visibility and token permissions if it exists."
       return 1;;
   esac
   error "Cannot check if $1 exists: $_err"
