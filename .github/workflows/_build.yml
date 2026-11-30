@@ -98,7 +98,10 @@ jobs:
           printf 'run-id=%s\n' "$(random_string)" >> $GITHUB_OUTPUT
 
   build:
-    runs-on: ${{ inputs.runs-on }}
+    # Build each platform natively: arm64 on the matching GitHub-hosted ARM
+    # runner (e.g. ubuntu-24.04-arm), everything else on the runner given as
+    # input. No QEMU emulation needed.
+    runs-on: ${{ matrix.platform == 'linux/arm64' && format('{0}-arm', inputs.runs-on) || inputs.runs-on }}
     needs:
       - prepare
     strategy:
@@ -122,9 +125,6 @@ jobs:
         with:
           images: ${{ env.REGISTRY_IMAGE }}
       -
-        name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-      -
         name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
       -
@@ -140,7 +140,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          platforms: ${{ inputs.platforms }}
+          platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ env.REGISTRY_IMAGE }},push-by-digest=true,name-canonical=true,push=true
           file: ${{ inputs.file }}
