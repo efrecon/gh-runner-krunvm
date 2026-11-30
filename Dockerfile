@@ -15,5 +15,7 @@ COPY lib/*.sh ${INSTALL_NAMESPACE}/lib/
 RUN chmod a+x ${INSTALL_NAMESPACE}/bin/*.sh \
     && "${INSTALL_NAMESPACE}/bin/install.sh" -v
 
-ENTRYPOINT ["${INSTALL_NAMESPACE}/bin/entrypoint.sh"]
+# Exec form does not substitute variables, so the path is written out. It must
+# match the default of INSTALL_NAMESPACE, as used by runner.sh.
+ENTRYPOINT ["/opt/gh-runner-krunvm/bin/entrypoint.sh"]
 CMD ["./bin/Runner.Listener", "run", "--startuptype", "service"]
