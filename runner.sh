@@ -352,7 +352,11 @@ while true; do
         verbose "Running $RUNNER_IMAGE as $image"
       fi
       RUNNER_IMAGE_RUN=$image
-      resolved=$now
+      # Only wait for the next refresh period when resolution succeeded, i.e.
+      # retry before next runner when falling back to the (cached) tag.
+      case "$image" in
+        *@sha256:*) resolved=$now;;
+      esac
     fi
   fi
 

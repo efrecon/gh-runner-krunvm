@@ -117,3 +117,13 @@ test_msb_refresh_zero_resolves_every_runner() {
   RUNNER_RUNTIME=msb RUNNER_REFRESH=0 run_runner -i ghcr.io/o/i:latest -r 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
   assert_eq 2 "$(grep -c '^-sSI' "$TEST_TMP/curl.log")" "resolved before every runner"
 }
+
+# A failed resolution falls back to the tag, and is retried before next runner.
+test_msb_failed_resolution_is_retried() {
+  PATH="$TESTS_ROOTDIR/fixtures/msb:$TESTS_ROOTDIR/fixtures/curl:$PATH"
+  FAKE_CURL_MODE=fail
+  export FAKE_CURL_MODE
+  RUNNER_RUNTIME=msb run_runner -i ghcr.io/o/i:latest -r 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_contains "$TEST_TMP/msb.log" "pull ghcr.io/o/i:latest"
+  assert_eq 2 "$(grep -c '^-sSI' "$TEST_TMP/curl.log")" "resolution retried before every runner"
+}
