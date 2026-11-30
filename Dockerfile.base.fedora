@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG FEDORA_VERSION=39
+ARG FEDORA_VERSION=45
 FROM fedora:${FEDORA_VERSION}
 
 ARG INSTALL_NAMESPACE=/opt/gh-runner-krunvm
