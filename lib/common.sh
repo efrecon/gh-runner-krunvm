@@ -5,7 +5,7 @@
 find_exec() {
   while IFS= read -r dir; do
     if [ -n "${dir}" ] && [ -d "${dir}" ]; then
-      if [ -x "${dir%/}/$1" ] && [ "${dir%/}/$1" != "$(abspath "$0")" ]; then
+      if [ -x "${dir%/}/$1" ] && [ "${dir%/}/$1" != "$(readlink -f "$0")" ]; then
         printf %s\\n "${dir%/}/$1"
         break
       fi
