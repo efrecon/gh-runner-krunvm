@@ -8,6 +8,9 @@ on:
 jobs:
   build-base:
     uses: ./.github/workflows/_build.yml
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
         os: [ubuntu, fedora]
@@ -23,6 +26,9 @@ jobs:
     needs:
       - build-base
     uses: ./.github/workflows/_build.yml
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
         os: [ubuntu, fedora]
