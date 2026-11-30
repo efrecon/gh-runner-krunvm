@@ -148,9 +148,11 @@ To migrate to `msb`, check the following:
   tag is resolved to the digest it points to at the registry, and runners are
   started from `image@sha256:...`, so a new version is only downloaded when
   the tag has moved. The tag is resolved again every `RUNNER_REFRESH` seconds
-  (default `3600`, `0` for before every runner). Older digests stay in the
-  cache until `msb image prune`. When the registry cannot be queried, e.g. a
-  private image, the tag is used as is.
+  (default `3600`, `0` for before every runner). When the tag has moved, older
+  digests of the image are removed from the cache, except the
+  `RUNNER_KEEP` (default `2`, `0` to keep all) most recently pulled ones, and
+  the ones still in use. When the registry cannot be queried, e.g. a private
+  image, the tag is used as is.
 + **Stopping**: when a sandbox does not stop within
   `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`), it is killed.
 

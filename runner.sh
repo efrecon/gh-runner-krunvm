@@ -48,6 +48,11 @@ RUNNER_IMAGE=${RUNNER_IMAGE:-"ghcr.io/efrecon/runner-krunvm-ubuntu:latest"}
 # registry, when using msb. 0 to resolve before every runner.
 RUNNER_REFRESH=${RUNNER_REFRESH:-"3600"}
 
+# Number of images (digests) of the repository to keep in the msb cache, when
+# the image tag has moved. Older ones are removed, unless still in use. 0 to
+# keep all.
+RUNNER_KEEP=${RUNNER_KEEP:-"2"}
+
 # Memory to allocate to the VM (in MB). Regular runners use more than the
 # default.
 RUNNER_MEMORY=${RUNNER_MEMORY:-"1024"}
@@ -202,6 +207,7 @@ RUNNER_VM_ENVDIR="_environment"
 check_positive_number "$RUNNER_CPUS" "Number of vCPUs"
 check_positive_number "$RUNNER_MEMORY" "Memory (in MB)"
 check_number "$RUNNER_REFRESH" "Image refresh period (in seconds)"
+check_number "$RUNNER_KEEP" "Number of images to keep"
 
 # Decide which runner.sh implementation (this is the "entrypoint" of the
 # microVM) to use: the one from the mount point, or the built-in one.
@@ -341,6 +347,8 @@ iteration=0
 # Image (reference) to run, and when it was last resolved, see RUNNER_REFRESH.
 RUNNER_IMAGE_RUN=$RUNNER_IMAGE
 resolved=
+# Image for which old images were last removed, see RUNNER_KEEP.
+pruned=
 while true; do
   # msb never refreshes a cached tag: run the image by its digest, resolved
   # from time to time, so new versions of the tag get downloaded.
@@ -363,6 +371,12 @@ while true; do
   # Prefetch, since this might take time and we want to be ready to count away
   # download time from the termination setting.
   microvm_pull "$RUNNER_IMAGE_RUN"
+
+  # Once a new image has been pulled, remove old ones, keeping the latest.
+  if [ "$RUNNER_IMAGE_RUN" != "$pruned" ]; then
+    microvm_prune "$RUNNER_IMAGE_RUN" "$RUNNER_KEEP"
+    pruned=$RUNNER_IMAGE_RUN
+  fi
 
   # Terminate in xx seconds. This is mostly used for demo purposes, but might
   # help keeping the machines "warm" and actualised (as per the pull above).

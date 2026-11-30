@@ -17,6 +17,7 @@ run_runner() {
     RUNNER_PRINCIPAL=o/r \
     RUNNER_RUNTIME="${RUNNER_RUNTIME:-podman}" \
     RUNNER_REFRESH="${RUNNER_REFRESH:-3600}" \
+    RUNNER_KEEP="${RUNNER_KEEP:-2}" \
     RUNNER_ENVIRONMENT="${RUNNER_ENVIRONMENT:-}" \
     FAKE_VM_MODE="${FAKE_VM_MODE:-ok}" \
       "$REPO_ROOTDIR/runner.sh" -v "$@" \
@@ -126,4 +127,14 @@ test_msb_failed_resolution_is_retried() {
   RUNNER_RUNTIME=msb run_runner -i ghcr.io/o/i:latest -r 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
   assert_contains "$TEST_TMP/msb.log" "pull ghcr.io/o/i:latest"
   assert_eq 2 "$(grep -c '^-sSI' "$TEST_TMP/curl.log")" "resolution retried before every runner"
+}
+
+# Once the image has been pulled by digest, older digests are removed.
+test_msb_prunes_old_images() {
+  PATH="$TESTS_ROOTDIR/fixtures/msb:$TESTS_ROOTDIR/fixtures/curl:$PATH"
+  printf '2026-01-01T00:00:01.000+00:00 ghcr.io/o/i@sha256:old\n' > "$TEST_TMP/msb.images"
+  RUNNER_RUNTIME=msb RUNNER_KEEP=1 run_runner -i ghcr.io/o/i:latest -r 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:feedface"
+  assert_not_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:old"
+  assert_eq 1 "$(grep -c '^image remove' "$TEST_TMP/msb.log")" "pruned once, for the new image only"
 }

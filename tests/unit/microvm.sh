@@ -240,3 +240,60 @@ test_resolve_through_proxy() {
   assert_eq "ghcr.io/o/i:latest" "$(microvm_resolve ghcr.io/o/i:latest 2> "$TEST_TMP/err")"
   assert_contains "$TEST_TMP/err" "HTTP status: '404'"
 }
+
+# Seed the fake msb cache with images of ghcr.io/o/i pinned by digest (d1
+# oldest to d4 newest), a tag of the same repository and another repository.
+seed_msb_images() {
+  cat > "$TEST_TMP/msb.images" <<EOI
+2026-01-01T00:00:01.000+00:00 ghcr.io/o/i@sha256:d1
+2026-01-01T00:00:02.000+00:00 ghcr.io/o/i@sha256:d2
+2026-01-01T00:00:03.000+00:00 ghcr.io/o/i@sha256:d3
+2026-01-01T00:00:04.000+00:00 ghcr.io/o/i@sha256:d4
+2026-01-01T00:00:00.000+00:00 ghcr.io/o/i:main
+2026-01-01T00:00:00.000+00:00 ghcr.io/o/other@sha256:x1
+EOI
+}
+
+test_prune_keeps_latest() {
+  use_fake_msb
+  microvm_runtime msb
+  seed_msb_images
+  microvm_prune ghcr.io/o/i@sha256:d4 2
+  assert_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:d4"
+  assert_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:d3"
+  assert_not_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:d2"
+  assert_not_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:d1"
+  assert_contains "$TEST_TMP/msb.images" "ghcr.io/o/i:main" "tags are not pruned"
+  assert_contains "$TEST_TMP/msb.images" "ghcr.io/o/other@sha256:x1" "other repositories are not pruned"
+}
+
+test_prune_always_keeps_current() {
+  use_fake_msb
+  microvm_runtime msb
+  seed_msb_images
+  microvm_prune ghcr.io/o/i@sha256:d1 1
+  assert_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:d1"
+  assert_eq 0 "$(grep -c 'o/i@sha256:d[234]' "$TEST_TMP/msb.images")" "all others removed"
+}
+
+test_prune_skips_images_in_use() {
+  use_fake_msb
+  microvm_runtime msb
+  seed_msb_images
+  echo "ghcr.io/o/i@sha256:d1" > "$TEST_TMP/msb.inuse"
+  microvm_prune ghcr.io/o/i@sha256:d4 1
+  assert_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:d1" "image in use is kept"
+  assert_not_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:d2"
+}
+
+test_prune_disabled_or_not_applicable() {
+  use_fake_msb
+  microvm_runtime msb
+  seed_msb_images
+  microvm_prune ghcr.io/o/i@sha256:d4 0
+  microvm_prune ghcr.io/o/i:latest 1
+  assert_eq 6 "$(count_lines "$TEST_TMP/msb.images")" "nothing removed"
+  microvm_runtime podman
+  microvm_prune ghcr.io/o/i@sha256:d4 1
+  assert_not_contains "$TEST_TMP/podman.log" "image"
+}

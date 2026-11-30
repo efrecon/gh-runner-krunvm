@@ -506,6 +506,50 @@ microvm_resolve() {
   esac
 }
 
+# Remove old images of the repository of the digest-pinned reference passed as
+# the first argument. Only images pinned by digest (as per microvm_resolve) are
+# considered, and the number passed as the second argument most recently pulled
+# are kept, the reference itself always included. 0 keeps everything. Images
+# still used by sandboxes are kept: msb refuses to remove them, and this is
+# retried at next prune. Only for msb, other runtimes keep one image per tag.
+microvm_prune() {
+  [ -z "$KRUNVM_RUNNER_RUNTIME" ] && microvm_runtime
+  [ "$KRUNVM_RUNNER_RUNTIME" = "msb" ] || return 0
+  case "$1" in
+    *@sha256:*) ;;
+    *) return 0;;
+  esac
+  [ "${2:-0}" -gt 0 ] || return 0
+
+  _name=${1%@*}
+  _kept=1
+  # Print the pull time and reference of all cached images, newest first, and
+  # remove the ones of the same repository beyond the ones to keep.
+  msb image list --format json |
+    awk '
+      /"created_at"/ { c = $0; sub(/^[^:]*:[[:space:]]*"/, "", c); sub(/".*/, "", c) }
+      /"reference"/  { r = $0; sub(/^[^:]*:[[:space:]]*"/, "", r); sub(/".*/, "", r) }
+      /}/            { if (r != "") print c, r; c = ""; r = "" }
+    ' |
+    sort -r |
+    while read -r _ _ref; do
+      case "$_ref" in
+        "$1") continue;;
+        "${_name}@sha256:"*) ;;
+        *) continue;;
+      esac
+      if [ "$_kept" -lt "$2" ]; then
+        _kept=$((_kept+1))
+        continue
+      fi
+      if msb image remove -q "$_ref" >/dev/null 2>&1; then
+        verbose "Removed old image $_ref"
+      else
+        debug "Could not remove old image $_ref, probably still in use"
+      fi
+    done
+}
+
 microvm_cleanup() {
   # Use if/then: a bare `[ ] && rm` would return non-zero when there is no
   # storage (podman runtime), and become the exit code of the calling scripts.

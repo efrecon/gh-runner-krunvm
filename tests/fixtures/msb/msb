@@ -6,10 +6,15 @@
 # kept under $TEST_TMP:
 #   msb.log    one line per call, with all arguments
 #   msb.state  names of "existing" sandboxes (as listed by msb list -q)
+#   msb.images one line per cached image: <pull time> <reference>, pulls add
+#              to it, with an increasing pull time
+#   msb.inuse  references of images used by sandboxes, cannot be removed
 
 FAKE_DIR=${TEST_TMP:?"TEST_TMP must be set"}
 LOG=$FAKE_DIR/msb.log
 STATE=$FAKE_DIR/msb.state
+IMAGES=$FAKE_DIR/msb.images
+INUSE=$FAKE_DIR/msb.inuse
 
 printf '%s\n' "$*" >> "$LOG"
 
@@ -20,6 +25,41 @@ case "$cmd" in
   pull)
     case "${1:-}" in
       bad/*) printf 'fake msb: cannot pull %s\n' "$1" >&2; exit 1;;
+    esac
+    if ! { [ -f "$IMAGES" ] && grep -q " ${1}\$" "$IMAGES"; }; then
+      n=$(($( { cat "$IMAGES" 2>/dev/null || true; } | wc -l) + 10))
+      printf '2026-01-01T00:00:%s.000+00:00 %s\n' "$n" "$1" >> "$IMAGES"
+    fi
+    ;;
+  image)
+    sub=${1:-}
+    [ "$#" -gt 0 ] && shift
+    case "$sub" in
+      list)
+        # Same layout as the JSON output of the real msb, one field per line.
+        printf '[\n'
+        if [ -f "$IMAGES" ]; then
+          while read -r created ref; do
+            printf '  {\n    "created_at": "%s",\n    "reference": "%s"\n  },\n' "$created" "$ref"
+          done < "$IMAGES"
+        fi
+        printf ']\n'
+        ;;
+      remove)
+        [ "${1:-}" = "-q" ] && shift
+        if [ -f "$INUSE" ] && grep -qxF -- "$1" "$INUSE"; then
+          printf 'fake msb: image %s is in use\n' "$1" >&2
+          exit 1
+        fi
+        if [ -f "$IMAGES" ]; then
+          awk -v ref="$1" '$2 != ref' "$IMAGES" > "$IMAGES.tmp"
+          mv -f "$IMAGES.tmp" "$IMAGES"
+        fi
+        ;;
+      *)
+        printf 'fake msb: unsupported image command %s\n' "$sub" >&2
+        exit 2
+        ;;
     esac
     ;;
   wait)
