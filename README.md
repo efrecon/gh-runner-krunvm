@@ -144,6 +144,13 @@ To migrate to `msb`, check the following:
   there is no `./cache`, is a named `msb` volume, and a warning is logged.
 + **Images**: `msb` keeps its own image cache. The first run pulls the runner
   image again. Clean it with `msb image prune` rather than through `podman`.
+  `msb` never refreshes a tag it already has in its cache. Instead, the image
+  tag is resolved to the digest it points to at the registry, and runners are
+  started from `image@sha256:...`, so a new version is only downloaded when
+  the tag has moved. The tag is resolved again every `RUNNER_REFRESH` seconds
+  (default `3600`, `0` for before every runner). Older digests stay in the
+  cache until `msb image prune`. When the registry cannot be queried, e.g. a
+  private image, the tag is used as is.
 + **Stopping**: when a sandbox does not stop within
   `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`), it is killed.
 
@@ -192,6 +199,12 @@ The OCI image is built in two parts:
   installed packages. The base images have much less.
 + The [main](./Dockerfile) installs the runner binaries and scripts and creates
   a directory structure that is used by the rest of the project.
+
+Images are tagged with the version of the GitHub runner they contain, e.g.
+`v2.338.2`, and `latest` points to the latest runner release. They are built
+nightly, as soon as a new runner version is released. `runner.sh` uses
+`ghcr.io/efrecon/runner-krunvm-ubuntu:latest` by default, use `-i` to pick
+another image or a fixed version.
 
 As Docker-in-Docker does not work in krunvm microVMs, the base image installs
 podman and associated binaries. This should be transparent to the workflows as

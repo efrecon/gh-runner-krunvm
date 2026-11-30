@@ -42,7 +42,11 @@ RUNNER_VERBOSE=${RUNNER_VERBOSE:-0}
 RUNNER_LOG=${RUNNER_LOG:-2}
 
 # Name of the OCI image (fully-qualified) to use. You need to have access.
-RUNNER_IMAGE=${RUNNER_IMAGE:-"ghcr.io/efrecon/runner-krunvm-ubuntu:main"}
+RUNNER_IMAGE=${RUNNER_IMAGE:-"ghcr.io/efrecon/runner-krunvm-ubuntu:latest"}
+
+# Seconds between resolutions of the image tag to the digest it points to at the
+# registry, when using msb. 0 to resolve before every runner.
+RUNNER_REFRESH=${RUNNER_REFRESH:-"3600"}
 
 # Memory to allocate to the VM (in MB). Regular runners use more than the
 # default.
@@ -197,6 +201,7 @@ RUNNER_VM_ENVDIR="_environment"
 [ -z "$RUNNER_PAT" ] && error "You need to specify a PAT to acquire the runner token with"
 check_positive_number "$RUNNER_CPUS" "Number of vCPUs"
 check_positive_number "$RUNNER_MEMORY" "Memory (in MB)"
+check_number "$RUNNER_REFRESH" "Image refresh period (in seconds)"
 
 # Decide which runner.sh implementation (this is the "entrypoint" of the
 # microVM) to use: the one from the mount point, or the built-in one.
@@ -257,7 +262,7 @@ EOF
   fi
 
   # Add image to create from
-  set -- -- "$RUNNER_IMAGE" "$@"
+  set -- -- "$RUNNER_IMAGE_RUN" "$@"
 
   # Create the VM used for orchestration. Add -v (volumes) options for all
   # necessary mappings, i.e. inheritance of "live" code, environment isolation
@@ -333,10 +338,27 @@ trap cleanup EXIT
 
 
 iteration=0
+# Image (reference) to run, and when it was last resolved, see RUNNER_REFRESH.
+RUNNER_IMAGE_RUN=$RUNNER_IMAGE
+resolved=
 while true; do
+  # msb never refreshes a cached tag: run the image by its digest, resolved
+  # from time to time, so new versions of the tag get downloaded.
+  if [ "$KRUNVM_RUNNER_RUNTIME" = "msb" ]; then
+    now=$(date +%s)
+    if [ -z "$resolved" ] || [ "$((now - resolved))" -ge "$RUNNER_REFRESH" ]; then
+      image=$(microvm_resolve "$RUNNER_IMAGE")
+      if [ "$image" != "$RUNNER_IMAGE_RUN" ]; then
+        verbose "Running $RUNNER_IMAGE as $image"
+      fi
+      RUNNER_IMAGE_RUN=$image
+      resolved=$now
+    fi
+  fi
+
   # Prefetch, since this might take time and we want to be ready to count away
   # download time from the termination setting.
-  microvm_pull "$RUNNER_IMAGE"
+  microvm_pull "$RUNNER_IMAGE_RUN"
 
   # Terminate in xx seconds. This is mostly used for demo purposes, but might
   # help keeping the machines "warm" and actualised (as per the pull above).

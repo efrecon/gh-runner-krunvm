@@ -1,0 +1,54 @@
+#!/bin/sh
+
+# Fake curl, used by the unit tests to resolve image digests without a registry.
+# It lives in its own directory, so that it is only found when a test explicitly
+# adds it to the PATH. It records all calls in $TEST_TMP/curl.log, one line per
+# call. HEAD requests (-I) answer as a registry would for a manifest, other
+# requests as a token endpoint. FAKE_CURL_MODE selects the behaviour:
+#   ok    200 with a digest (default)
+#   auth  401 with a Bearer challenge, unless an Authorization header is given
+#   404   tag not found
+#   fail  network failure, curl exits with an error
+
+FAKE_DIR=${TEST_TMP:?"TEST_TMP must be set"}
+printf '%s\n' "$*" >> "$FAKE_DIR/curl.log"
+
+mode=${FAKE_CURL_MODE:-ok}
+digest=${FAKE_CURL_DIGEST:-"sha256:feedface"}
+
+head=0
+auth=0
+for arg; do
+  case "$arg" in
+    -*I*) head=1;;
+    "Authorization: Bearer "*) auth=1;;
+  esac
+done
+
+if [ "$mode" = "fail" ]; then
+  printf 'curl: (6) Could not resolve host\n' >&2
+  exit 6
+fi
+
+# Token endpoint
+if [ "$head" = "0" ]; then
+  printf '{"token":"faketoken","access_token":"faketoken"}\n'
+  exit 0
+fi
+
+if [ "$mode" = "auth" ] && [ "$auth" = "0" ]; then
+  printf 'HTTP/2 401\r\n'
+  printf 'www-authenticate: Bearer realm="https://auth.example/token",service="registry.example",scope="repository:o/i:pull"\r\n'
+  printf '\r\n'
+  exit 0
+fi
+
+if [ "$mode" = "404" ]; then
+  printf 'HTTP/2 404\r\n\r\n'
+  exit 0
+fi
+
+printf 'HTTP/2 200\r\n'
+printf 'content-type: application/vnd.oci.image.index.v1+json\r\n'
+printf 'Docker-Content-Digest: %s\r\n' "$digest"
+printf '\r\n'

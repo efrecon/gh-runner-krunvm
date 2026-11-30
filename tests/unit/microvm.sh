@@ -174,3 +174,56 @@ test_msb_volume_resolves_relative_paths() {
   assert_eq "missing:/opt/x" "$(_msb_volume missing:/opt/x 2> "$TEST_TMP/err")"
   assert_contains "$TEST_TMP/err" "named volume"
 }
+
+# Prepend the fake curl to the PATH
+use_fake_curl() {
+  PATH="$TESTS_ROOTDIR/fixtures/curl:$PATH"
+}
+
+test_resolve_pinned_is_unchanged() {
+  use_fake_curl
+  assert_eq "o/i@sha256:abc" "$(microvm_resolve o/i@sha256:abc)"
+  assert_eq 0 "$(count_lines "$TEST_TMP/curl.log")" "no registry request"
+}
+
+test_resolve_tag_to_digest() {
+  use_fake_curl
+  assert_eq "ghcr.io/o/i@sha256:feedface" "$(microvm_resolve ghcr.io/o/i:latest)"
+  assert_contains "$TEST_TMP/curl.log" "https://ghcr.io/v2/o/i/manifests/latest"
+  assert_contains "$TEST_TMP/curl.log" "application/vnd.oci.image.index.v1+json"
+}
+
+test_resolve_default_tag_and_port() {
+  use_fake_curl
+  assert_eq "localhost:5000/o/i@sha256:feedface" "$(microvm_resolve localhost:5000/o/i)"
+  assert_contains "$TEST_TMP/curl.log" "https://localhost:5000/v2/o/i/manifests/latest"
+}
+
+test_resolve_docker_hub_names() {
+  use_fake_curl
+  assert_eq "alpine@sha256:feedface" "$(microvm_resolve alpine:3.22)"
+  assert_contains "$TEST_TMP/curl.log" "https://registry-1.docker.io/v2/library/alpine/manifests/3.22"
+  assert_eq "docker.io/library/alpine@sha256:feedface" "$(microvm_resolve docker.io/library/alpine)"
+  assert_contains "$TEST_TMP/curl.log" "https://registry-1.docker.io/v2/library/alpine/manifests/latest"
+  assert_eq "o/i@sha256:feedface" "$(microvm_resolve o/i:v1)"
+  assert_contains "$TEST_TMP/curl.log" "https://registry-1.docker.io/v2/o/i/manifests/v1"
+}
+
+test_resolve_with_anonymous_token() {
+  use_fake_curl
+  FAKE_CURL_MODE=auth
+  export FAKE_CURL_MODE
+  assert_eq "ghcr.io/o/i@sha256:feedface" "$(microvm_resolve ghcr.io/o/i:latest)"
+  assert_contains "$TEST_TMP/curl.log" "https://auth.example/token?service=registry.example&scope=repository:o/i:pull"
+  assert_contains "$TEST_TMP/curl.log" "Authorization: Bearer faketoken"
+}
+
+test_resolve_falls_back_on_errors() {
+  use_fake_curl
+  for FAKE_CURL_MODE in 404 fail; do
+    export FAKE_CURL_MODE
+    assert_eq "ghcr.io/o/i:latest" "$(microvm_resolve ghcr.io/o/i:latest 2> "$TEST_TMP/err")" \
+      "unchanged reference on $FAKE_CURL_MODE"
+    assert_contains "$TEST_TMP/err" "Cannot resolve digest"
+  done
+}

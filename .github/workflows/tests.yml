@@ -21,7 +21,7 @@ jobs:
           shellcheck -x \
             orchestrator.sh runner.sh lib/*.sh \
             base/*.sh runner/*.sh .github/workflows/helpers/*.sh \
-            tests/*.sh tests/unit/*.sh tests/smoke/*.sh tests/fixtures/bin/*
+            tests/*.sh tests/unit/*.sh tests/smoke/*.sh tests/fixtures/*/*
       # /bin/sh is dash on Ubuntu, so the scripts under test run with dash.
       - name: Unit and smoke tests (dash)
         run: dash tests/run.sh

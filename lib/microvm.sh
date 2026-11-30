@@ -391,6 +391,113 @@ microvm_pull() {
   esac
 }
 
+# Print the HTTP status code of the headers passed as an argument, i.e. the
+# second field of their first line.
+_microvm_http_status() {
+  printf %s\\n "$1" | head -n 1 | tr -d '\r' | cut -d ' ' -f 2
+}
+
+# Print the value of the header named as the second argument, case-insensitive,
+# from the headers passed as the first argument.
+_microvm_http_header() {
+  printf %s\\n "$1" |
+    tr -d '\r' |
+    grep -i "^${2}:" |
+    head -n 1 |
+    sed 's/^[^:]*:[[:space:]]*//'
+}
+
+# Print the reference to the image passed as an argument, pinned to the digest
+# that its tag currently points to at the registry, e.g.
+# ghcr.io/owner/image:latest becomes ghcr.io/owner/image@sha256:... Print the
+# reference unchanged, with a warning, when the digest cannot be resolved, e.g.
+# private images or unreachable registry. References that already are pinned
+# are printed unchanged. This lets runtimes that never refresh a cached tag,
+# i.e. msb, pick up new versions of an image.
+microvm_resolve() {
+  if [ "$#" -lt 1 ]; then
+    error "No image name specified"
+  fi
+
+  case "$1" in
+    *@*) printf %s\\n "$1"; return 0;;
+  esac
+
+  # Split the reference into name and tag. The tag is after the last colon of
+  # the last path component, other colons separate the port of the registry.
+  _name=$1
+  _tag=latest
+  case "${1##*/}" in
+    *:*) _tag=${1##*:}; _name=${1%:*};;
+  esac
+
+  # The registry is the first path component, when it looks like a host.
+  # Otherwise, this is an image at the Docker Hub.
+  _registry=docker.io
+  _repo=$_name
+  case "$_name" in
+    */*)
+      case "${_name%%/*}" in
+        *.* | *:* | localhost)
+          _registry=${_name%%/*}
+          _repo=${_name#*/}
+          ;;
+      esac
+      ;;
+  esac
+  if [ "$_registry" = "docker.io" ]; then
+    _registry=registry-1.docker.io
+    case "$_repo" in
+      */*) ;;
+      *) _repo=library/$_repo;;
+    esac
+  fi
+
+  # HEAD the manifest of the tag. Accept multi-platform indices first, so the
+  # digest is the same for all platforms and the runtime picks its own.
+  _url="https://${_registry}/v2/${_repo}/manifests/${_tag}"
+  _accept="application/vnd.oci.image.index.v1+json"
+  _accept="${_accept},application/vnd.docker.distribution.manifest.list.v2+json"
+  _accept="${_accept},application/vnd.oci.image.manifest.v1+json"
+  _accept="${_accept},application/vnd.docker.distribution.manifest.v2+json"
+  debug "Resolving digest of $1 at $_url"
+  _headers=$(curl -sSI -H "Accept: $_accept" "$_url" 2>/dev/null) || _headers=""
+
+  # Most registries require a (anonymous) token, even for public images. Get one
+  # from the realm and service advertised in the 401 answer, and try again.
+  if [ "$(_microvm_http_status "$_headers")" = "401" ]; then
+    _auth=$(_microvm_http_header "$_headers" "www-authenticate")
+    _realm=$(printf %s\\n "$_auth" | sed -n 's/.*realm="\([^"]*\)".*/\1/p')
+    _service=$(printf %s\\n "$_auth" | sed -n 's/.*service="\([^"]*\)".*/\1/p')
+    _scope=$(printf %s\\n "$_auth" | sed -n 's/.*scope="\([^"]*\)".*/\1/p')
+    [ -z "$_scope" ] && _scope="repository:${_repo}:pull"
+    _token=
+    if [ -n "$_realm" ]; then
+      _token=$(curl -fsS "${_realm}?service=${_service}&scope=${_scope}" 2>/dev/null |
+                sed -n 's/.*"token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p') || _token=""
+    fi
+    if [ -n "$_token" ]; then
+      _headers=$(curl -sSI \
+                  -H "Accept: $_accept" \
+                  -H "Authorization: Bearer $_token" \
+                  "$_url" 2>/dev/null) || _headers=""
+    fi
+  fi
+
+  _status=$(_microvm_http_status "$_headers")
+  _digest=$(_microvm_http_header "$_headers" "docker-content-digest")
+  case "$_status:$_digest" in
+    200:sha256:*)
+      debug "$1 resolves to $_digest"
+      printf '%s@%s\n' "$_name" "$_digest"
+      ;;
+    *)
+      warn "Cannot resolve digest of $1 (HTTP status: '${_status:-none}'), using it as is"
+      printf %s\\n "$1"
+      ;;
+  esac
+}
+
 microvm_cleanup() {
   # Use if/then: a bare `[ ] && rm` would return non-zero when there is no
   # storage (podman runtime), and become the exit code of the calling scripts.
