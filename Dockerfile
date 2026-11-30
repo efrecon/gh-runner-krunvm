@@ -1,7 +1,10 @@
 # syntax=docker/dockerfile:1
+# Registry and namespace of the base image, so forks can build on their own.
+ARG BASE_REGISTRY=ghcr.io
+ARG BASE_NAMESPACE=efrecon
 ARG VERSION=main
 ARG DISTRO=fedora
-FROM ghcr.io/efrecon/runner-krunvm-base-${DISTRO}:${VERSION}
+FROM ${BASE_REGISTRY}/${BASE_NAMESPACE}/runner-krunvm-base-${DISTRO}:${VERSION}
 
 ARG INSTALL_VERSION=latest
 ARG INSTALL_NAMESPACE=/opt/gh-runner-krunvm

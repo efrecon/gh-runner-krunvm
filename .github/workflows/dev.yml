@@ -39,6 +39,7 @@ jobs:
       build-args: |
         VERSION=${{ needs.build-base.outputs.version }}
         DISTRO=${{ matrix.os }}
+        BASE_NAMESPACE=${{ github.actor }}
     secrets:
       username: ${{ github.actor }}
       password: ${{ secrets.GITHUB_TOKEN }}
