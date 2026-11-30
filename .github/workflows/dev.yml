@@ -6,13 +6,33 @@ on:
       - feature/*
 
 jobs:
+  # Image references must be lowercase, while GitHub logins need not be.
+  namespace:
+    runs-on: ubuntu-26.04
+    permissions: {}
+    outputs:
+      namespace: ${{ steps.lower.outputs.namespace }}
+    steps:
+      -
+        name: Lowercase namespace
+        id: lower
+        env:
+          NAMESPACE: ${{ github.repository_owner }}
+        run: |
+          printf 'namespace=%s\n' "$(printf %s "$NAMESPACE" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
   build-base:
+    needs:
+      - namespace
     uses: ./.github/workflows/_build.yml
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
         os: [ubuntu, fedora]
     with:
-      image: ${{ github.actor }}/runner-krunvm-base-${{ matrix.os }}
+      image: ${{ needs.namespace.outputs.namespace }}/runner-krunvm-base-${{ matrix.os }}
       file: Dockerfile.base.${{ matrix.os }}
       platforms: linux/amd64
     secrets:
@@ -21,18 +41,23 @@ jobs:
 
   build-main:
     needs:
+      - namespace
       - build-base
     uses: ./.github/workflows/_build.yml
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
         os: [ubuntu, fedora]
     with:
-      image: ${{ github.actor }}/runner-krunvm-${{ matrix.os }}
+      image: ${{ needs.namespace.outputs.namespace }}/runner-krunvm-${{ matrix.os }}
       file: Dockerfile
       platforms: linux/amd64
       build-args: |
         VERSION=${{ needs.build-base.outputs.version }}
         DISTRO=${{ matrix.os }}
+        BASE_NAMESPACE=${{ needs.namespace.outputs.namespace }}
     secrets:
       username: ${{ github.actor }}
       password: ${{ secrets.GITHUB_TOKEN }}

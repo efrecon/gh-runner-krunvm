@@ -15,7 +15,9 @@ run_runner() {
   with_timeout 60 env \
     RUNNER_PAT="${RUNNER_PAT-$PAT}" \
     RUNNER_PRINCIPAL=o/r \
-    RUNNER_RUNTIME=podman \
+    RUNNER_RUNTIME="${RUNNER_RUNTIME:-podman}" \
+    RUNNER_REFRESH="${RUNNER_REFRESH:-3600}" \
+    RUNNER_KEEP="${RUNNER_KEEP:-2}" \
     RUNNER_ENVIRONMENT="${RUNNER_ENVIRONMENT:-}" \
     FAKE_VM_MODE="${FAKE_VM_MODE:-ok}" \
       "$REPO_ROOTDIR/runner.sh" -v "$@" \
@@ -100,4 +102,39 @@ test_requires_pat() {
   if RUNNER_PAT='' run_runner -r 1; then fail "runner.sh should fail without PAT"; fi
   assert_contains "$TEST_TMP/stderr" "You need to specify a PAT"
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.runs")"
+}
+
+# With msb, the image is run by digest, resolved once per refresh period.
+test_msb_runs_image_by_digest() {
+  PATH="$TESTS_ROOTDIR/fixtures/msb:$TESTS_ROOTDIR/fixtures/curl:$PATH"
+  RUNNER_RUNTIME=msb run_runner -i ghcr.io/o/i:latest -r 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_contains "$TEST_TMP/msb.log" "pull ghcr.io/o/i@sha256:feedface"
+  assert_eq 2 "$(grep '^run ' "$TEST_TMP/msb.log" | grep -c 'ghcr.io/o/i@sha256:feedface')" "both runners by digest"
+  assert_eq 1 "$(grep -c '^-sSI' "$TEST_TMP/curl.log")" "resolved once within the refresh period"
+}
+
+test_msb_refresh_zero_resolves_every_runner() {
+  PATH="$TESTS_ROOTDIR/fixtures/msb:$TESTS_ROOTDIR/fixtures/curl:$PATH"
+  RUNNER_RUNTIME=msb RUNNER_REFRESH=0 run_runner -i ghcr.io/o/i:latest -r 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_eq 2 "$(grep -c '^-sSI' "$TEST_TMP/curl.log")" "resolved before every runner"
+}
+
+# A failed resolution falls back to the tag, and is retried before next runner.
+test_msb_failed_resolution_is_retried() {
+  PATH="$TESTS_ROOTDIR/fixtures/msb:$TESTS_ROOTDIR/fixtures/curl:$PATH"
+  FAKE_CURL_MODE=fail
+  export FAKE_CURL_MODE
+  RUNNER_RUNTIME=msb run_runner -i ghcr.io/o/i:latest -r 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_contains "$TEST_TMP/msb.log" "pull ghcr.io/o/i:latest"
+  assert_eq 2 "$(grep -c '^-sSI' "$TEST_TMP/curl.log")" "resolution retried before every runner"
+}
+
+# Once the image has been pulled by digest, older digests are removed.
+test_msb_prunes_old_images() {
+  PATH="$TESTS_ROOTDIR/fixtures/msb:$TESTS_ROOTDIR/fixtures/curl:$PATH"
+  printf '2026-01-01T00:00:01.000+00:00 ghcr.io/o/i@sha256:old\n' > "$TEST_TMP/msb.images"
+  RUNNER_RUNTIME=msb RUNNER_KEEP=1 run_runner -i ghcr.io/o/i:latest -r 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:feedface"
+  assert_not_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:old"
+  assert_eq 1 "$(grep -c '^image remove' "$TEST_TMP/msb.log")" "pruned once, for the new image only"
 }

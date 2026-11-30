@@ -114,7 +114,7 @@ of the host: avoid it unless you trust all jobs.
   [msb]: https://github.com/superradcompany/microsandbox
   [microsandbox]: https://github.com/superradcompany/microsandbox
 
-  [built]: ./.github/workflows/ci.yml
+  [built]: ./.github/workflows/images.yml
   [requirements]: https://github.com/containers/krunvm#installation
   [issue]: https://github.com/efrecon/gh-runner-krunvm/issues/22
 
@@ -144,6 +144,15 @@ To migrate to `msb`, check the following:
   there is no `./cache`, is a named `msb` volume, and a warning is logged.
 + **Images**: `msb` keeps its own image cache. The first run pulls the runner
   image again. Clean it with `msb image prune` rather than through `podman`.
+  `msb` never refreshes a tag it already has in its cache. Instead, the image
+  tag is resolved to the digest it points to at the registry, and runners are
+  started from `image@sha256:...`, so a new version is only downloaded when
+  the tag has moved. The tag is resolved again every `RUNNER_REFRESH` seconds
+  (default `3600`, `0` for before every runner). When the tag has moved, older
+  digests of the image are removed from the cache, except the
+  `RUNNER_KEEP` (default `2`, `0` to keep all) most recently pulled ones, and
+  the ones still in use. When the registry cannot be queried, e.g. a private
+  image, the tag is used as is.
 + **Stopping**: when a sandbox does not stop within
   `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`), it is killed.
 
@@ -192,6 +201,25 @@ The OCI image is built in two parts:
   installed packages. The base images have much less.
 + The [main](./Dockerfile) installs the runner binaries and scripts and creates
   a directory structure that is used by the rest of the project.
+
+Images contain the latest release of the GitHub runner. They are built at every
+change to the `main` branch, at night as soon as a new runner version is
+released, and every week to pick up security updates of the OS. They are
+tagged with:
+
++ `latest` (and `main`): the latest build, i.e. latest runner and latest code.
+  `runner.sh` uses `ghcr.io/efrecon/runner-krunvm-ubuntu:latest` by default.
++ The version of the runner, e.g. `v2.338.2`: the latest build with that
+  runner version.
++ The version of the runner and the short commit of this project, e.g.
+  `v2.338.2-1a2b3c4`: the latest build of that commit with that runner version.
+  This tag still moves when the same commit is built again, e.g. by the weekly
+  build for OS security updates.
+
+Use `-i` to pick another image or tag. Tags move: to pin an exact image, use its
+digest instead, e.g.
+`ghcr.io/efrecon/runner-krunvm-ubuntu@sha256:<digest>`. Find the digest of a tag
+with `docker buildx imagetools inspect` or `skopeo inspect`.
 
 As Docker-in-Docker does not work in krunvm microVMs, the base image installs
 podman and associated binaries. This should be transparent to the workflows as

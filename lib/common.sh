@@ -5,7 +5,7 @@
 find_exec() {
   while IFS= read -r dir; do
     if [ -n "${dir}" ] && [ -d "${dir}" ]; then
-      if [ -x "${dir%/}/$1" ] && [ "${dir%/}/$1" != "$(abspath "$0")" ]; then
+      if [ -x "${dir%/}/$1" ] && [ "${dir%/}/$1" != "$(readlink -f "$0")" ]; then
         printf %s\\n "${dir%/}/$1"
         break
       fi
@@ -99,6 +99,25 @@ get_env() (
     fi
   fi
 )
+
+# Remove the caches of the package managers, and the apt package lists, to save
+# on image size. Call at the end of each image build step that installed
+# packages. Lists need to be refreshed (apt-get update) before installing more
+# packages.
+clean_packages() {
+  if command -v apt-get >/dev/null 2>&1; then
+    debug "Cleaning apt caches and package lists"
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
+  fi
+  if command -v dnf >/dev/null 2>&1; then
+    debug "Cleaning dnf caches"
+    dnf clean all
+    rm -rf /var/cache/dnf /var/cache/libdnf5
+  fi
+  # pip and other tools run as root during the build cache there.
+  rm -rf /root/.cache
+}
 
 tac() {
   awk '{ buffer[NR] = $0; } END { for(i=NR; i>0; i--) { print buffer[i] } }'

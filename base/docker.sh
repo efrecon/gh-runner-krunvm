@@ -3,33 +3,11 @@
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
 
-# This is a readlink -f implementation so this script can (perhaps) run on MacOS
-abspath() {
-  is_abspath() {
-    case "$1" in
-      /* | ~*) true;;
-      *) false;;
-    esac
-  }
-
-  if [ -d "$1" ]; then
-    ( cd -P -- "$1" && pwd -P )
-  elif [ -L "$1" ]; then
-    if is_abspath "$(readlink "$1")"; then
-      abspath "$(readlink "$1")"
-    else
-      abspath "$(dirname "$1")/$(readlink "$1")"
-    fi
-  else
-    printf %s\\n "$(abspath "$(dirname "$1")")/$(basename "$1")"
-  fi
-}
-
 # Find the executable passed as an argument in the PATH variable and print it.
 find_exec() {
   while IFS= read -r dir; do
     if [ -n "${dir}" ] && [ -d "${dir}" ]; then
-      if [ -x "${dir%/}/$1" ] && [ "${dir%/}/$1" != "$(abspath "$0")" ]; then
+      if [ -x "${dir%/}/$1" ] && [ "${dir%/}/$1" != "$(readlink -f "$0")" ]; then
         printf %s\\n "${dir%/}/$1"
         break
       fi

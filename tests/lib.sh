@@ -4,29 +4,6 @@
 # before the test file itself. Assertions print a message to stderr and exit the
 # (test) subshell with a non-zero status on failure.
 
-# Same readlink -f implementation as in the main scripts. lib/common.sh
-# (find_exec) depends on it being defined.
-abspath() {
-  is_abspath() {
-    case "$1" in
-      /* | ~*) true;;
-      *) false;;
-    esac
-  }
-
-  if [ -d "$1" ]; then
-    ( cd -P -- "$1" && pwd -P )
-  elif [ -L "$1" ]; then
-    if is_abspath "$(readlink "$1")"; then
-      abspath "$(readlink "$1")"
-    else
-      abspath "$(dirname "$1")/$(readlink "$1")"
-    fi
-  else
-    printf %s\\n "$(abspath "$(dirname "$1")")/$(basename "$1")"
-  fi
-}
-
 fail() {
   printf 'FAIL: %s\n' "$*" >&2
   exit 1

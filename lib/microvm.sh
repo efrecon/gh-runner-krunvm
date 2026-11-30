@@ -18,6 +18,10 @@
 # using the msb runtime. Same as the podman default.
 : "${KRUNVM_RUNNER_MSB_STOP_TIMEOUT:="10"}"
 
+# Maximum time, in seconds, for each registry request when resolving the digest
+# of an image, connecting included. On timeout, the image tag is used as is.
+: "${KRUNVM_RUNNER_RESOLVE_TIMEOUT:="30"}"
+
 # Directory used for VM->PID mapping when using krunvm
 : "${KRUNVM_RUNNER_STORAGE:=""}"
 
@@ -389,6 +393,175 @@ microvm_pull() {
       error "Unknown microVM runtime: $KRUNVM_RUNNER_RUNTIME"
       ;;
   esac
+}
+
+# Print the last response of the headers passed as an argument, without
+# carriage returns. curl outputs several responses, e.g. the answer to CONNECT
+# when going through a HTTPS proxy, before the one from the server.
+_microvm_http_last() {
+  printf %s\\n "$1" |
+    tr -d '\r' |
+    awk '/^HTTP\//{ buf = "" } { buf = buf $0 "\n" } END { printf "%s", buf }'
+}
+
+# Print the HTTP status code of the headers passed as an argument, i.e. the
+# second field of the status line of the last response.
+_microvm_http_status() {
+  _microvm_http_last "$1" | head -n 1 | cut -d ' ' -f 2
+}
+
+# Print the value of the header named as the second argument, case-insensitive,
+# from the last response of the headers passed as the first argument.
+_microvm_http_header() {
+  _microvm_http_last "$1" |
+    grep -i "^${2}:" |
+    head -n 1 |
+    sed 's/^[^:]*:[[:space:]]*//'
+}
+
+# Print the reference to the image passed as an argument, pinned to the digest
+# that its tag currently points to at the registry, e.g.
+# ghcr.io/owner/image:latest becomes ghcr.io/owner/image@sha256:... Print the
+# reference unchanged, with a warning, when the digest cannot be resolved, e.g.
+# private images or unreachable registry. References that already are pinned
+# are printed unchanged. This lets runtimes that never refresh a cached tag,
+# i.e. msb, pick up new versions of an image.
+microvm_resolve() {
+  if [ "$#" -lt 1 ]; then
+    error "No image name specified"
+  fi
+
+  case "$1" in
+    *@*) printf %s\\n "$1"; return 0;;
+  esac
+
+  # Split the reference into name and tag. The tag is after the last colon of
+  # the last path component, other colons separate the port of the registry.
+  _name=$1
+  _tag=latest
+  case "${1##*/}" in
+    *:*) _tag=${1##*:}; _name=${1%:*};;
+  esac
+
+  # The registry is the first path component, when it looks like a host.
+  # Otherwise, this is an image at the Docker Hub.
+  _registry=docker.io
+  _repo=$_name
+  case "$_name" in
+    */*)
+      case "${_name%%/*}" in
+        *.* | *:* | localhost)
+          _registry=${_name%%/*}
+          _repo=${_name#*/}
+          ;;
+      esac
+      ;;
+  esac
+  if [ "$_registry" = "docker.io" ]; then
+    _registry=registry-1.docker.io
+    case "$_repo" in
+      */*) ;;
+      *) _repo=library/$_repo;;
+    esac
+  fi
+
+  # HEAD the manifest of the tag. Accept multi-platform indices first, so the
+  # digest is the same for all platforms and the runtime picks its own.
+  _url="https://${_registry}/v2/${_repo}/manifests/${_tag}"
+  _accept="application/vnd.oci.image.index.v1+json"
+  _accept="${_accept},application/vnd.docker.distribution.manifest.list.v2+json"
+  _accept="${_accept},application/vnd.oci.image.manifest.v1+json"
+  _accept="${_accept},application/vnd.docker.distribution.manifest.v2+json"
+  debug "Resolving digest of $1 at $_url"
+  # Bound all requests, so an unresponsive registry cannot block runners.
+  # Timeouts are failures, and lead to using the tag as is.
+  _timeouts="--connect-timeout $((KRUNVM_RUNNER_RESOLVE_TIMEOUT < 10 ? KRUNVM_RUNNER_RESOLVE_TIMEOUT : 10)) --max-time $KRUNVM_RUNNER_RESOLVE_TIMEOUT"
+  # shellcheck disable=SC2086 # Split timeout options on purpose
+  _headers=$(curl -sSI $_timeouts -H "Accept: $_accept" "$_url" 2>/dev/null) || _headers=""
+
+  # Most registries require a (anonymous) token, even for public images. Get one
+  # from the realm and service advertised in the 401 answer, and try again.
+  if [ "$(_microvm_http_status "$_headers")" = "401" ]; then
+    _auth=$(_microvm_http_header "$_headers" "www-authenticate")
+    _realm=$(printf %s\\n "$_auth" | sed -n 's/.*realm="\([^"]*\)".*/\1/p')
+    _service=$(printf %s\\n "$_auth" | sed -n 's/.*service="\([^"]*\)".*/\1/p')
+    _scope=$(printf %s\\n "$_auth" | sed -n 's/.*scope="\([^"]*\)".*/\1/p')
+    [ -z "$_scope" ] && _scope="repository:${_repo}:pull"
+    _token=
+    if [ -n "$_realm" ]; then
+      # shellcheck disable=SC2086 # Split timeout options on purpose
+      _json=$(curl -fsS $_timeouts "${_realm}?service=${_service}&scope=${_scope}" 2>/dev/null) || _json=""
+      # The token is in token, or in access_token (OAuth2 name) only.
+      for _field in token access_token; do
+        _token=$(printf %s\\n "$_json" | sed -n "s/.*\"${_field}\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p")
+        [ -n "$_token" ] && break
+      done
+    fi
+    if [ -n "$_token" ]; then
+      # shellcheck disable=SC2086 # Split timeout options on purpose
+      _headers=$(curl -sSI $_timeouts \
+                  -H "Accept: $_accept" \
+                  -H "Authorization: Bearer $_token" \
+                  "$_url" 2>/dev/null) || _headers=""
+    fi
+  fi
+
+  _status=$(_microvm_http_status "$_headers")
+  _digest=$(_microvm_http_header "$_headers" "docker-content-digest")
+  case "$_status:$_digest" in
+    200:sha256:*)
+      debug "$1 resolves to $_digest"
+      printf '%s@%s\n' "$_name" "$_digest"
+      ;;
+    *)
+      warn "Cannot resolve digest of $1 (HTTP status: '${_status:-none}'), using it as is"
+      printf %s\\n "$1"
+      ;;
+  esac
+}
+
+# Remove old images of the repository of the digest-pinned reference passed as
+# the first argument. Only images pinned by digest (as per microvm_resolve) are
+# considered, and the number passed as the second argument most recently pulled
+# are kept, the reference itself always included. 0 keeps everything. Images
+# still used by sandboxes are kept: msb refuses to remove them, and this is
+# retried at next prune. Only for msb, other runtimes keep one image per tag.
+microvm_prune() {
+  [ -z "$KRUNVM_RUNNER_RUNTIME" ] && microvm_runtime
+  [ "$KRUNVM_RUNNER_RUNTIME" = "msb" ] || return 0
+  case "$1" in
+    *@sha256:*) ;;
+    *) return 0;;
+  esac
+  [ "${2:-0}" -gt 0 ] || return 0
+
+  _name=${1%@*}
+  _kept=1
+  # Print the pull time and reference of all cached images, newest first, and
+  # remove the ones of the same repository beyond the ones to keep.
+  msb image list --format json |
+    awk '
+      /"created_at"/ { c = $0; sub(/^[^:]*:[[:space:]]*"/, "", c); sub(/".*/, "", c) }
+      /"reference"/  { r = $0; sub(/^[^:]*:[[:space:]]*"/, "", r); sub(/".*/, "", r) }
+      /}/            { if (r != "") print c, r; c = ""; r = "" }
+    ' |
+    sort -r |
+    while read -r _ _ref; do
+      case "$_ref" in
+        "$1") continue;;
+        "${_name}@sha256:"*) ;;
+        *) continue;;
+      esac
+      if [ "$_kept" -lt "$2" ]; then
+        _kept=$((_kept+1))
+        continue
+      fi
+      if msb image remove -q "$_ref" >/dev/null 2>&1; then
+        verbose "Removed old image $_ref"
+      else
+        debug "Could not remove old image $_ref, probably still in use"
+      fi
+    done
 }
 
 microvm_cleanup() {

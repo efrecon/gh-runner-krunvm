@@ -4,33 +4,11 @@
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
 
-# This is a readlink -f implementation so this script can (perhaps) run on MacOS
-abspath() {
-  is_abspath() {
-    case "$1" in
-      /* | ~*) true;;
-      *) false;;
-    esac
-  }
-
-  if [ -d "$1" ]; then
-    ( cd -P -- "$1" && pwd -P )
-  elif [ -L "$1" ]; then
-    if is_abspath "$(readlink "$1")"; then
-      abspath "$(readlink "$1")"
-    else
-      abspath "$(dirname "$1")/$(readlink "$1")"
-    fi
-  else
-    printf %s\\n "$(abspath "$(dirname "$1")")/$(basename "$1")"
-  fi
-}
-
 # Resolve the root directory hosting this script to an absolute path, symbolic
 # links resolved.
-RUNNER_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")")")" && pwd -P )
+RUNNER_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
-# shellcheck source=../lib/common.sh
+# shellcheck source=lib/common.sh
 . "$RUNNER_ROOTDIR/../lib/common.sh"
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the

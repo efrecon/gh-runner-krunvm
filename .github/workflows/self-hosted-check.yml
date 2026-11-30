@@ -1,7 +1,9 @@
-name: test
+name: self-hosted check
 
-# Run on demand only, from the Actions tab or with:
-#   gh workflow run test.yml -f branch=<branch>
+# Check that a self-hosted runner created by this project works: print the
+# shared environment storage, processes and RUNNER_ variables, and run a
+# container. Run on demand only, from the Actions tab or with:
+#   gh workflow run self-hosted-check.yml -f branch=<branch>
 on:
   workflow_dispatch:
     inputs:
@@ -12,15 +14,16 @@ on:
         default: main
 
 jobs:
-  test:
+  check:
     runs-on: self-hosted
+    permissions:
+      contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.branch }}
-      - name: test
-        if: true
+      - name: Inspect runner environment
         run: |
           echo "Shared environment storage:"
           ls -l /_environment || true

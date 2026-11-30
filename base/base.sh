@@ -4,33 +4,11 @@
 set -eu
 
 
-# This is a readlink -f implementation so this script can (perhaps) run on MacOS
-abspath() {
-  is_abspath() {
-    case "$1" in
-      /* | ~*) true;;
-      *) false;;
-    esac
-  }
-
-  if [ -d "$1" ]; then
-    ( cd -P -- "$1" && pwd -P )
-  elif [ -L "$1" ]; then
-    if is_abspath "$(readlink "$1")"; then
-      abspath "$(readlink "$1")"
-    else
-      abspath "$(dirname "$1")/$(readlink "$1")"
-    fi
-  else
-    printf %s\\n "$(abspath "$(dirname "$1")")/$(basename "$1")"
-  fi
-}
-
 # Resolve the root directory hosting this script to an absolute path, symbolic
 # links resolved.
-BASE_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")")")" && pwd -P )
+BASE_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
-# shellcheck source=../lib/common.sh
+# shellcheck source=lib/common.sh
 . "$BASE_ROOTDIR/../lib/common.sh"
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
@@ -81,6 +59,19 @@ apt_install() {
   debug "Installing apt packages: $*"
   apt-get update
   apt-get install -y "$@"
+}
+
+# Add the dnf repository whose .repo file is at the URL passed as an argument.
+# dnf5 (Fedora 41+) has a different config-manager syntax than dnf4.
+dnf_add_repo() {
+  debug "Adding dnf repository from $1"
+  if command -v dnf5 >/dev/null 2>&1; then
+    dnf -y install dnf5-plugins
+    dnf -y config-manager addrepo --from-repofile="$1"
+  else
+    dnf -y install 'dnf-command(config-manager)'
+    dnf -y config-manager --add-repo "$1"
+  fi
 }
 
 # TODO: locales?
@@ -164,8 +155,7 @@ install_docker() {
   verbose "Installing docker"
   case "$BASE_DISTRO" in
     fedora)
-      dnf -y install 'dnf-command(config-manager)'
-      dnf -y config-manager --add-repo https://download.docker.com/linux/fedora/docker-ce.repo
+      dnf_add_repo https://download.docker.com/linux/fedora/docker-ce.repo
       dnf -y install docker-ce-cli docker-buildx-plugin docker-compose-plugin
       ;;
     ubuntu)
@@ -194,8 +184,7 @@ install_gh() {
   verbose "Installing GitHub CLI"
   case "$BASE_DISTRO" in
     fedora)
-      dnf -y install 'dnf-command(config-manager)'
-      dnf -y config-manager --add-repo https://cli.github.com/packages/rpm/gh-cli.repo
+      dnf_add_repo https://cli.github.com/packages/rpm/gh-cli.repo
       dnf -y install gh
       ;;
     ubuntu)
@@ -212,7 +201,14 @@ install_gh() {
 
 install_yq() {
   verbose "Installing yq"
-  wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+  # Pick the binary for the architecture of the image being built.
+  case "$(uname -m)" in
+    x86_64) _arch=amd64;;
+    aarch64 | arm64) _arch=arm64;;
+    armv7l) _arch=arm;;
+    *) error "Unsupported architecture for yq: $(uname -m)";;
+  esac
+  wget -qO /usr/local/bin/yq "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_${_arch}"
   chmod a+x /usr/local/bin/yq
 }
 
@@ -250,5 +246,6 @@ install_base
 [ "$BASE_DOCKER" = "1" ] && install_docker
 install_gh
 install_yq
+clean_packages
 
 create_user
