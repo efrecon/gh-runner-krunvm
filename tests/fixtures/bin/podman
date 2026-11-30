@@ -1,0 +1,106 @@
+#!/bin/sh
+
+# Fake podman, used by the tests in place of the real one. It records all calls
+# and simulates what runner/entrypoint.sh does inside a microVM, without
+# starting anything. All state is kept under $FAKE_PODMAN_DIR (defaults to
+# $TEST_TMP):
+#   podman.log    one line per call, with all arguments
+#   podman.state  names of "existing" containers (as listed by podman ps)
+#   podman.runs   one line per "podman run", with the container name
+#
+# Behaviour of "podman run" is controlled by $FAKE_VM_MODE:
+#   ok      (default) read and remove the .env file, write the .tkn file
+#   brk     as ok, and write a .brk file containing the loop secret
+#   brkbad  as ok, and write a .brk file containing a wrong secret
+#
+# Contrary to the real podman, --rm is not honoured: containers are kept in the
+# state so that the tests exercise the removal logic of the scripts.
+
+FAKE_DIR=${FAKE_PODMAN_DIR:-${TEST_TMP:?"TEST_TMP or FAKE_PODMAN_DIR must be set"}}
+LOG=$FAKE_DIR/podman.log
+STATE=$FAKE_DIR/podman.state
+RUNS=$FAKE_DIR/podman.runs
+
+# Runner loops run in parallel when started from the orchestrator.
+lock() { while ! mkdir "$FAKE_DIR/.podman.lock" 2>/dev/null; do sleep 0.05; done; }
+unlock() { rmdir "$FAKE_DIR/.podman.lock"; }
+
+lock
+printf '%s\n' "$*" >> "$LOG"
+unlock
+
+cmd=${1:-}
+[ "$#" -gt 0 ] && shift
+
+case "$cmd" in
+  pull|wait|stop)
+    ;;
+  ps)
+    if [ -f "$STATE" ]; then cat "$STATE"; fi
+    ;;
+  rm)
+    [ "${1:-}" = "-f" ] && shift
+    lock
+    if [ -f "$STATE" ]; then
+      grep -vxF -- "$1" "$STATE" > "$STATE.tmp" || true
+      mv -f "$STATE.tmp" "$STATE"
+    fi
+    unlock
+    ;;
+  run)
+    name=
+    envhost=
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --name) name=$2; shift 2;;
+        --volume)
+          case "$2" in
+            *:/_environment|*:/_environment:*) envhost=${2%%:/_environment*};;
+          esac
+          shift 2;;
+        --runtime|--cpus|--memory|--dns|--entrypoint) shift 2;;
+        --rm|--tty) shift;;
+        *) break;;
+      esac
+    done
+    shift; # image
+
+    # Arguments to the entrypoint: only the isolation ones matter here.
+    tkn=
+    env=
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        -k) tkn=$2; shift 2;;
+        -E) env=$2; shift 2;;
+        *) shift;;
+      esac
+    done
+
+    lock
+    printf '%s\n' "$name" >> "$STATE"
+    printf '%s\n' "$name" >> "$RUNS"
+    unlock
+
+    if [ -n "$envhost" ]; then
+      secret=
+      envfile=$envhost/${env#/_environment/}
+      if [ -n "$env" ] && [ -f "$envfile" ]; then
+        # shellcheck disable=SC1090 # Written by runner.sh
+        secret=$( . "$envfile" && printf %s "${RUNNER_SECRET:-}" )
+        rm -f "$envfile"
+      fi
+      if [ -n "$tkn" ]; then
+        tknfile=$envhost/${tkn#/_environment/}
+        printf 'fake-token\n' > "$tknfile"
+        case "${FAKE_VM_MODE:-ok}" in
+          brk) printf '%s\n' "$secret" > "${tknfile%.*}.brk";;
+          brkbad) printf 'not-the-secret\n' > "${tknfile%.*}.brk";;
+        esac
+      fi
+    fi
+    ;;
+  *)
+    printf 'fake podman: unsupported command %s\n' "$cmd" >&2
+    exit 125
+    ;;
+esac

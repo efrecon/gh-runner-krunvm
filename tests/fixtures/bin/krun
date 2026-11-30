@@ -1,0 +1,5 @@
+#!/bin/sh
+
+# Fake krun: only needs to exist so that the scripts select (and accept) the
+# podman+krun runtime. The fake podman never calls it.
+exit 0
