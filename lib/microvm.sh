@@ -12,6 +12,10 @@
 # defaults to public internet only; "all" matches the other runtimes.
 : "${KRUNVM_RUNNER_MSB_NET:="all"}"
 
+# Seconds to wait for a sandbox to stop gracefully before killing it, when
+# using the msb runtime. Same as the podman default.
+: "${KRUNVM_RUNNER_MSB_STOP_TIMEOUT:="10"}"
+
 # Directory used for VM->PID mapping when using krunvm
 : "${KRUNVM_RUNNER_STORAGE:=""}"
 
@@ -282,7 +286,12 @@ microvm_stop() {
 
   case "$KRUNVM_RUNNER_RUNTIME" in
     msb)
-      msb stop "$1";;
+      # Without a timeout, msb stop waits forever. Give the sandbox the same
+      # grace period as podman, then kill it.
+      if ! msb stop -t "$KRUNVM_RUNNER_MSB_STOP_TIMEOUT" "$1"; then
+        warn "Sandbox '$1' did not stop within ${KRUNVM_RUNNER_MSB_STOP_TIMEOUT}s, killing it"
+        msb stop -f "$1"
+      fi;;
     podman*)
       # TODO: Specify how long to wait between TERM and KILL?
       podman stop "$1";;

@@ -17,7 +17,14 @@ cmd=${1:-}
 [ "$#" -gt 0 ] && shift
 
 case "$cmd" in
-  pull|wait|stop)
+  pull|wait)
+    ;;
+  stop)
+    # Simulate a sandbox that ignores graceful shutdown: only -f succeeds.
+    if [ -n "${FAKE_MSB_STOP_HANGS:-}" ] && [ "${1:-}" != "-f" ]; then
+      printf 'fake msb: timed out\n' >&2
+      exit 1
+    fi
     ;;
   list)
     if [ -f "$STATE" ]; then cat "$STATE"; fi

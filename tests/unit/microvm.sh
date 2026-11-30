@@ -80,7 +80,18 @@ test_msb_list_delete_pull() {
   microvm_wait GH-runner-2-b
   assert_contains "$TEST_TMP/msb.log" "wait GH-runner-2-b"
   microvm_stop GH-runner-2-b
-  assert_contains "$TEST_TMP/msb.log" "stop GH-runner-2-b"
+  assert_contains "$TEST_TMP/msb.log" "stop -t 10 GH-runner-2-b"
+  assert_not_contains "$TEST_TMP/msb.log" "stop -f"
+}
+
+test_msb_stop_kills_after_timeout() {
+  use_fake_msb
+  microvm_runtime msb
+  FAKE_MSB_STOP_HANGS=1
+  export FAKE_MSB_STOP_HANGS
+  microvm_stop vm 2> "$TEST_TMP/err"
+  assert_contains "$TEST_TMP/msb.log" "stop -t 10 vm"
+  assert_contains "$TEST_TMP/msb.log" "stop -f vm"
 }
 
 test_runtime_normalises_podman() {
