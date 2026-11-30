@@ -391,17 +391,25 @@ microvm_pull() {
   esac
 }
 
+# Print the last response of the headers passed as an argument, without
+# carriage returns. curl outputs several responses, e.g. the answer to CONNECT
+# when going through a HTTPS proxy, before the one from the server.
+_microvm_http_last() {
+  printf %s\\n "$1" |
+    tr -d '\r' |
+    awk '/^HTTP\//{ buf = "" } { buf = buf $0 "\n" } END { printf "%s", buf }'
+}
+
 # Print the HTTP status code of the headers passed as an argument, i.e. the
-# second field of their first line.
+# second field of the status line of the last response.
 _microvm_http_status() {
-  printf %s\\n "$1" | head -n 1 | tr -d '\r' | cut -d ' ' -f 2
+  _microvm_http_last "$1" | head -n 1 | cut -d ' ' -f 2
 }
 
 # Print the value of the header named as the second argument, case-insensitive,
-# from the headers passed as the first argument.
+# from the last response of the headers passed as the first argument.
 _microvm_http_header() {
-  printf %s\\n "$1" |
-    tr -d '\r' |
+  _microvm_http_last "$1" |
     grep -i "^${2}:" |
     head -n 1 |
     sed 's/^[^:]*:[[:space:]]*//'

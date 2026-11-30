@@ -9,6 +9,8 @@
 #   auth  401 with a Bearer challenge, unless an Authorization header is given
 #   404   tag not found
 #   fail  network failure, curl exits with an error
+# When FAKE_CURL_PROXY is set, registry answers are preceded by the answer of a
+# HTTPS proxy to CONNECT, as curl outputs it.
 
 FAKE_DIR=${TEST_TMP:?"TEST_TMP must be set"}
 printf '%s\n' "$*" >> "$FAKE_DIR/curl.log"
@@ -34,6 +36,10 @@ fi
 if [ "$head" = "0" ]; then
   printf '{"token":"faketoken","access_token":"faketoken"}\n'
   exit 0
+fi
+
+if [ -n "${FAKE_CURL_PROXY:-}" ]; then
+  printf 'HTTP/1.1 200 Connection established\r\n\r\n'
 fi
 
 if [ "$mode" = "auth" ] && [ "$auth" = "0" ]; then

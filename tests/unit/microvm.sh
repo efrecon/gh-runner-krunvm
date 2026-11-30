@@ -227,3 +227,16 @@ test_resolve_falls_back_on_errors() {
     assert_contains "$TEST_TMP/err" "Cannot resolve digest"
   done
 }
+
+# Through a HTTPS proxy, curl outputs the answer to CONNECT first.
+test_resolve_through_proxy() {
+  use_fake_curl
+  FAKE_CURL_PROXY=1
+  FAKE_CURL_MODE=auth
+  export FAKE_CURL_PROXY FAKE_CURL_MODE
+  assert_eq "ghcr.io/o/i@sha256:feedface" "$(microvm_resolve ghcr.io/o/i:latest)"
+  assert_contains "$TEST_TMP/curl.log" "Authorization: Bearer faketoken"
+  FAKE_CURL_MODE=404
+  assert_eq "ghcr.io/o/i:latest" "$(microvm_resolve ghcr.io/o/i:latest 2> "$TEST_TMP/err")"
+  assert_contains "$TEST_TMP/err" "HTTP status: '404'"
+}
