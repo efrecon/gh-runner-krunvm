@@ -114,6 +114,8 @@ with_timeout() {
   _wt_secs=$1; shift
   "$@" &
   _wt_pid=$!
+  # Created by the watchdog when the timeout cleanup starts.
+  _wt_flag=${TEST_TMP:-${TMPDIR:-/tmp}}/.with_timeout.$$.$_wt_pid
   (
     _wt_elapsed=0
     while [ "$_wt_elapsed" -lt "$_wt_secs" ]; do
@@ -121,6 +123,7 @@ with_timeout() {
       kill -0 "$_wt_pid" 2>/dev/null || exit 0
       _wt_elapsed=$((_wt_elapsed+1))
     done
+    : > "$_wt_flag"
     printf 'TIMEOUT after %ss: %s\n' "$_wt_secs" "$*" >&2
     # Collect the whole tree first, since killing parents re-parents children.
     _wt_tree=$(proc_tree "$_wt_pid")
@@ -133,8 +136,16 @@ with_timeout() {
   _wt_watchdog=$!
   _wt_status=0
   wait "$_wt_pid" || _wt_status=$?
-  kill "$_wt_watchdog" 2>/dev/null || true
-  wait "$_wt_watchdog" 2>/dev/null || true
+  if [ -e "$_wt_flag" ]; then
+    # Timeout cleanup has started: the command may have died on TERM while
+    # some of its descendants ignore it. Let the watchdog escalate to KILL.
+    wait "$_wt_watchdog" 2>/dev/null || true
+    rm -f "$_wt_flag"
+  else
+    # The command ended on its own: cancel the watchdog.
+    kill "$_wt_watchdog" 2>/dev/null || true
+    wait "$_wt_watchdog" 2>/dev/null || true
+  fi
   return "$_wt_status"
 }
 

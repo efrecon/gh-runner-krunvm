@@ -61,8 +61,10 @@ Tests are plain POSIX shell, with no dependencies. Run them with
   against a fake `podman` and `krun` from `tests/fixtures/bin`. The fake podman
   simulates what `entrypoint.sh` does inside the microVM: it consumes the
   `.env` file and writes the `.tkn` and `.brk` files. Nothing is started, and
-  neither the network nor KVM is needed. Set `FAKE_VM_MODE` to `ok` (the
-  default), `brk` or `brkbad` to choose what the fake VM does.
+  neither the network nor KVM is needed. What the fake VM does depends on
+  `FAKE_VM_MODE`: `ok` (the default), `brk` or `brkbad`. Each test function
+  sets it as it needs. `tests/run.sh` unsets it before every test, so setting
+  it in your shell does not change the mode of a test run.
 
 Each `test_*` function runs in its own subshell, with a fresh `$TEST_TMP`
 directory.

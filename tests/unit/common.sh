@@ -173,12 +173,31 @@ test_with_timeout() {
   if with_timeout 5 sh -c 'exit 3'; then fail "status should be propagated"; fi
   start=$(date +%s)
   # A command with a child process: both must be killed.
-  if with_timeout 1 sh -c "sleep 30 & echo \$! > $TEST_TMP/child; wait" 2>"$TEST_TMP/err"; then
+  # shellcheck disable=SC2016 # $! and $1 are for the inner shell
+  if with_timeout 1 sh -c 'sleep 30 & echo "$!" > "$1"; wait' sh "$TEST_TMP/child" 2>"$TEST_TMP/err"; then
     fail "timed out command should fail"
   fi
   [ $(( $(date +%s) - start )) -lt 10 ] || fail "with_timeout did not kill in time"
   assert_contains "$TEST_TMP/err" "TIMEOUT after 1s"
+  assert_file "$TEST_TMP/child" "child PID file"
   assert_eq "" "$(running "$(cat "$TEST_TMP/child")")" "child should be killed too"
+}
+
+# The top command dies on TERM, but its child ignores TERM: the watchdog must
+# still get to escalate to KILL, i.e. not be cancelled when the top command ends.
+test_with_timeout_escalates_to_kill() {
+  # shellcheck disable=SC2016 # $! and $1 are for the inner shell
+  if with_timeout 1 sh -c '(trap "" TERM; exec sleep 30) & echo "$!" > "$1"; wait' sh "$TEST_TMP/stubborn" 2>/dev/null; then
+    fail "timed out command should fail"
+  fi
+  assert_file "$TEST_TMP/stubborn" "stubborn child PID file"
+  stubborn=$(cat "$TEST_TMP/stubborn")
+  # Leave some time for the orphan to be reaped (zombies are still listed)
+  for _ in 1 2 3; do
+    [ -z "$(running "$stubborn")" ] && break
+    sleep 1
+  done
+  assert_eq "" "$(running "$stubborn")" "TERM-ignoring child should be killed with KILL"
 }
 
 test_error_exits() {
