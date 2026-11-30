@@ -61,6 +61,19 @@ apt_install() {
   apt-get install -y "$@"
 }
 
+# Add the dnf repository whose .repo file is at the URL passed as an argument.
+# dnf5 (Fedora 41+) has a different config-manager syntax than dnf4.
+dnf_add_repo() {
+  debug "Adding dnf repository from $1"
+  if command -v dnf5 >/dev/null 2>&1; then
+    dnf -y install dnf5-plugins
+    dnf -y config-manager addrepo --from-repofile="$1"
+  else
+    dnf -y install 'dnf-command(config-manager)'
+    dnf -y config-manager --add-repo "$1"
+  fi
+}
+
 # TODO: locales?
 install_base() {
   verbose "Installing base packages"
@@ -142,8 +155,7 @@ install_docker() {
   verbose "Installing docker"
   case "$BASE_DISTRO" in
     fedora)
-      dnf -y install 'dnf-command(config-manager)'
-      dnf -y config-manager --add-repo https://download.docker.com/linux/fedora/docker-ce.repo
+      dnf_add_repo https://download.docker.com/linux/fedora/docker-ce.repo
       dnf -y install docker-ce-cli docker-buildx-plugin docker-compose-plugin
       ;;
     ubuntu)
@@ -172,8 +184,7 @@ install_gh() {
   verbose "Installing GitHub CLI"
   case "$BASE_DISTRO" in
     fedora)
-      dnf -y install 'dnf-command(config-manager)'
-      dnf -y config-manager --add-repo https://cli.github.com/packages/rpm/gh-cli.repo
+      dnf_add_repo https://cli.github.com/packages/rpm/gh-cli.repo
       dnf -y install gh
       ;;
     ubuntu)
