@@ -157,3 +157,12 @@ test_list_delete_pull() {
   microvm_pull some/image:tag
   assert_contains "$TEST_TMP/podman.log" "pull some/image:tag"
 }
+
+test_msb_pull_fails_on_first_error() {
+  use_fake_msb
+  microvm_runtime msb
+  if microvm_pull bad/image good/image 2>/dev/null; then
+    fail "pull should fail when one image cannot be pulled"
+  fi
+  assert_not_contains "$TEST_TMP/msb.log" "pull good/image"
+}

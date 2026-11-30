@@ -17,7 +17,12 @@ cmd=${1:-}
 [ "$#" -gt 0 ] && shift
 
 case "$cmd" in
-  pull|wait)
+  pull)
+    case "${1:-}" in
+      bad/*) printf 'fake msb: cannot pull %s\n' "$1" >&2; exit 1;;
+    esac
+    ;;
+  wait)
     ;;
   stop)
     # Simulate a sandbox that ignores graceful shutdown: only -f succeeds.

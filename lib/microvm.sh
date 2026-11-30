@@ -366,9 +366,9 @@ microvm_pull() {
   verbose "Pulling image(s) '$*'"
   case "$KRUNVM_RUNNER_RUNTIME" in
     msb)
-      # msb pull takes a single reference
+      # msb pull takes a single reference. Fail on the first error, as podman.
       for _img; do
-        msb pull "$_img"
+        msb pull "$_img" || return
       done;;
     podman*)
       podman pull "$@";;
