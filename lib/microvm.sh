@@ -107,10 +107,21 @@ microvm_list() {
 
 # Translate a podman-style mount specification, SRC:DEST[:OPTIONS], into one
 # acceptable by msb. msb accepts ro and rw, but rejects the SELinux relabelling
-# options z and Z, which are dropped.
+# options z and Z, which are dropped. msb reads a SRC that is not a path as a
+# named volume: relative SRCs that exist on the host are made absolute.
 _msb_volume() {
   _src=${1%%:*}
   _rest=${1#*:}
+  case "$_src" in
+    /*) ;;
+    *)
+      if [ -e "$_src" ]; then
+        _src="$(pwd -P)/${_src#./}"
+      else
+        warn "Mount source '$_src' is not a host path, msb will use it as a named volume"
+      fi
+      ;;
+  esac
   _dst=${_rest%%:*}
   _opts=
   if [ "$_rest" != "$_dst" ]; then

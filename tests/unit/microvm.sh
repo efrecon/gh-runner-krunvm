@@ -166,3 +166,11 @@ test_msb_pull_fails_on_first_error() {
   fi
   assert_not_contains "$TEST_TMP/msb.log" "pull good/image"
 }
+
+test_msb_volume_resolves_relative_paths() {
+  mkdir -p "$TEST_TMP/cache"
+  assert_eq "$TEST_TMP/cache:/opt/cache" "$(_msb_volume cache:/opt/cache)"
+  assert_eq "$TEST_TMP/cache:/opt/cache:ro" "$(_msb_volume ./cache:/opt/cache:Z,ro)"
+  assert_eq "missing:/opt/x" "$(_msb_volume missing:/opt/x 2> "$TEST_TMP/err")"
+  assert_contains "$TEST_TMP/err" "named volume"
+}

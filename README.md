@@ -139,7 +139,9 @@ To migrate to `msb`, check the following:
   [Requirements](#requirements).
 + **Mounts**: `-M` mounts are passed to `msb run --volume`. The SELinux
   relabelling options `z` and `Z` are not supported by `msb` and are dropped;
-  `ro` and `rw` are kept.
+  `ro` and `rw` are kept. Relative host directories that exist are made
+  absolute. Any other source that is not an absolute path, e.g. `cache` when
+  there is no `./cache`, is a named `msb` volume, and a warning is logged.
 + **Images**: `msb` keeps its own image cache. The first run pulls the runner
   image again. Clean it with `msb image prune` rather than through `podman`.
 + **Stopping**: when a sandbox does not stop within
