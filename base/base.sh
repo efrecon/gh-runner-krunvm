@@ -201,7 +201,14 @@ install_gh() {
 
 install_yq() {
   verbose "Installing yq"
-  wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+  # Pick the binary for the architecture of the image being built.
+  case "$(uname -m)" in
+    x86_64) _arch=amd64;;
+    aarch64 | arm64) _arch=arm64;;
+    armv7l) _arch=arm;;
+    *) error "Unsupported architecture for yq: $(uname -m)";;
+  esac
+  wget -qO /usr/local/bin/yq "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_${_arch}"
   chmod a+x /usr/local/bin/yq
 }
 
