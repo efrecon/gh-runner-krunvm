@@ -82,12 +82,20 @@ if [ -z "${INSTALL_VERSION}" ]; then
   error "No version specified"
 fi
 
-# When "latest", use the API to request for the latest version of the runner.
+# When "latest", resolve the latest version of the runner. Follow the redirect
+# of the releases/latest page to the tag page, instead of using the API: the
+# API is rate-limited for anonymous requests, which fails builds on shared CI
+# runners.
 if [ "$INSTALL_VERSION" = "latest" ]; then
   debug "Guessing latest version of the runner"
-  INSTALL_VERSION=$(curl -sSL "https://api.github.com/repos/${INSTALL_PROJECT}/releases/latest" | jq -r '.tag_name')
+  INSTALL_VERSION=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/${INSTALL_PROJECT}/releases/latest")
+  INSTALL_VERSION=${INSTALL_VERSION##*/}
 fi
 INSTALL_VERSION=${INSTALL_VERSION#v}
+case "$INSTALL_VERSION" in
+  [0-9]*) ;;
+  *) error "Could not resolve the version of the runner to install, got: '$INSTALL_VERSION'";;
+esac
 
 # Collect the architecture to install from the environment or the second
 # argument.
@@ -105,7 +113,7 @@ esac
 # Download and install the runner
 verbose "Downloading version ${INSTALL_VERSION} of the $INSTALL_ARCH runner"
 mkdir -p "${INSTALL_DIR}/runner-${INSTALL_VERSION}"
-curl -sSL "https://github.com/${INSTALL_PROJECT}/releases/download/v${INSTALL_VERSION}/actions-runner-linux-${INSTALL_ARCH}-${INSTALL_VERSION}.tar.gz" > "${INSTALL_DIR}/${INSTALL_VERSION}.tgz"
+curl -fsSL "https://github.com/${INSTALL_PROJECT}/releases/download/v${INSTALL_VERSION}/actions-runner-linux-${INSTALL_ARCH}-${INSTALL_VERSION}.tar.gz" > "${INSTALL_DIR}/${INSTALL_VERSION}.tgz"
 verbose "Installing runner to $INSTALL_DIR"
 tar -C "${INSTALL_DIR}/runner-${INSTALL_VERSION}" -zxf "${INSTALL_DIR}/${INSTALL_VERSION}.tgz"
 rm -f "${INSTALL_DIR}/${INSTALL_VERSION}.tgz"
