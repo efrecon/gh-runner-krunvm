@@ -44,11 +44,20 @@ jobs:
     outputs:
       version: ${{ steps.latest.outputs.version }}
       latest: ${{ steps.latest.outputs.latest }}
+      namespace: ${{ steps.namespace.outputs.namespace }}
       build: ${{ steps.exists.outputs.build }}
     steps:
       -
         name: Checkout
         uses: actions/checkout@v7
+      -
+        # Image references must be lowercase, while GitHub logins need not be.
+        name: Lowercase namespace
+        id: namespace
+        env:
+          NAMESPACE: ${{ github.repository_owner }}
+        run: |
+          printf 'namespace=%s\n' "$(printf %s "$NAMESPACE" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
       -
         # Whatever version is built, latest is only set when it is the latest
         # release.
@@ -70,9 +79,10 @@ jobs:
         id: exists
         env:
           VERSION: ${{ steps.latest.outputs.version }}
+          NAMESPACE: ${{ steps.namespace.outputs.namespace }}
           BUILD_FORCE: ${{ inputs.force || false }}
         run: |
-          .github/workflows/helpers/build.sh -v -r "$REGISTRY" "$VERSION"
+          .github/workflows/helpers/build.sh -v -r "$REGISTRY" -n "$NAMESPACE" "$VERSION"
 
   build-base:
     needs:
@@ -86,7 +96,7 @@ jobs:
       matrix:
         os: [ubuntu, fedora]
     with:
-      image: ${{ github.repository_owner }}/runner-krunvm-base-${{ matrix.os }}
+      image: ${{ needs.version.outputs.namespace }}/runner-krunvm-base-${{ matrix.os }}
       file: Dockerfile.base.${{ matrix.os }}
       tags: |
         type=raw,value=${{ needs.version.outputs.version }}
@@ -107,7 +117,7 @@ jobs:
       matrix:
         os: [ubuntu, fedora]
     with:
-      image: ${{ github.repository_owner }}/runner-krunvm-${{ matrix.os }}
+      image: ${{ needs.version.outputs.namespace }}/runner-krunvm-${{ matrix.os }}
       file: Dockerfile
       tags: |
         type=raw,value=${{ needs.version.outputs.version }}
@@ -115,7 +125,7 @@ jobs:
       build-args: |
         VERSION=${{ needs.version.outputs.version }}
         DISTRO=${{ matrix.os }}
-        BASE_NAMESPACE=${{ github.repository_owner }}
+        BASE_NAMESPACE=${{ needs.version.outputs.namespace }}
         INSTALL_VERSION=${{ needs.version.outputs.version }}
     secrets:
       username: ${{ github.actor }}

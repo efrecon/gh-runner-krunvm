@@ -114,6 +114,8 @@ else
   if [ -z "$BUILD_NAMESPACE" ]; then
     error "No namespace specified, use -n"
   fi
+  # Image references must be lowercase, while GitHub logins need not be.
+  BUILD_NAMESPACE=$(to_lower "$BUILD_NAMESPACE")
   check_command docker
 
   # Build as soon as one of the images, base or main, is missing.
