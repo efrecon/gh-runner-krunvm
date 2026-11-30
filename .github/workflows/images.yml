@@ -4,7 +4,8 @@ name: images
 # installed, and tag them with:
 #   - the runner version, e.g. v2.338.2, which moves with the code;
 #   - the runner version and the short commit, e.g. v2.338.2-1a2b3c4, which
-#     never moves, to pin an exact image;
+#     only moves when the same commit is built again, e.g. by the weekly build.
+#     Pin an exact image by its digest instead;
 #   - latest and main, only from the main branch and for the latest runner
 #     release.
 #
@@ -153,8 +154,8 @@ jobs:
         type=raw,value=${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}
         type=raw,value=latest,enable=${{ needs.version.outputs.latest }}
         type=raw,value=main,enable=${{ needs.version.outputs.latest }}
-      # Build on top of the exact base image built above, through its
-      # immutable tag.
+      # Build on top of the base image built above, through its tag for this
+      # commit. Runs are serialised (concurrency), so it cannot move meanwhile.
       build-args: |
         VERSION=${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}
         DISTRO=${{ matrix.os }}

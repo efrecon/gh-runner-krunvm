@@ -212,9 +212,14 @@ tagged with:
 + The version of the runner, e.g. `v2.338.2`: the latest build with that
   runner version.
 + The version of the runner and the short commit of this project, e.g.
-  `v2.338.2-1a2b3c4`: an image that never changes, to pin an exact image.
+  `v2.338.2-1a2b3c4`: the latest build of that commit with that runner version.
+  This tag still moves when the same commit is built again, e.g. by the weekly
+  build for OS security updates.
 
-Use `-i` to pick another image or tag.
+Use `-i` to pick another image or tag. Tags move: to pin an exact image, use its
+digest instead, e.g.
+`ghcr.io/efrecon/runner-krunvm-ubuntu@sha256:<digest>`. Find the digest of a tag
+with `docker buildx imagetools inspect` or `skopeo inspect`.
 
 As Docker-in-Docker does not work in krunvm microVMs, the base image installs
 podman and associated binaries. This should be transparent to the workflows as
