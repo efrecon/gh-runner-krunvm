@@ -9,6 +9,9 @@
 #   auth  401 with a Bearer challenge, unless an Authorization header is given
 #   404   tag not found
 #   fail  network failure, curl exits with an error
+#   hang  registry not answering, curl times out (exit code 28)
+# FAKE_CURL_TOKEN_FIELDS lists the fields of the token answer (default: both
+# token and access_token).
 # When FAKE_CURL_PROXY is set, registry answers are preceded by the answer of a
 # HTTPS proxy to CONNECT, as curl outputs it.
 
@@ -32,9 +35,18 @@ if [ "$mode" = "fail" ]; then
   exit 6
 fi
 
+if [ "$mode" = "hang" ]; then
+  printf 'curl: (28) Operation timed out\n' >&2
+  exit 28
+fi
+
 # Token endpoint
 if [ "$head" = "0" ]; then
-  printf '{"token":"faketoken","access_token":"faketoken"}\n'
+  case "${FAKE_CURL_TOKEN_FIELDS:-token access_token}" in
+    "token") printf '{"token":"faketoken"}\n';;
+    "access_token") printf '{"access_token":"faketoken","expires_in":300}\n';;
+    *) printf '{"token":"faketoken","access_token":"faketoken"}\n';;
+  esac
   exit 0
 fi
 

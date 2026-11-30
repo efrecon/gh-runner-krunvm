@@ -216,11 +216,13 @@ test_resolve_with_anonymous_token() {
   assert_eq "ghcr.io/o/i@sha256:feedface" "$(microvm_resolve ghcr.io/o/i:latest)"
   assert_contains "$TEST_TMP/curl.log" "https://auth.example/token?service=registry.example&scope=repository:o/i:pull"
   assert_contains "$TEST_TMP/curl.log" "Authorization: Bearer faketoken"
+  assert_eq 3 "$(grep -c -- '--connect-timeout 10 --max-time 30' "$TEST_TMP/curl.log")" \
+    "all requests are bounded"
 }
 
 test_resolve_falls_back_on_errors() {
   use_fake_curl
-  for FAKE_CURL_MODE in 404 fail; do
+  for FAKE_CURL_MODE in 404 fail hang; do
     export FAKE_CURL_MODE
     assert_eq "ghcr.io/o/i:latest" "$(microvm_resolve ghcr.io/o/i:latest 2> "$TEST_TMP/err")" \
       "unchanged reference on $FAKE_CURL_MODE"
@@ -296,4 +298,17 @@ test_prune_disabled_or_not_applicable() {
   microvm_runtime podman
   microvm_prune ghcr.io/o/i@sha256:d4 1
   assert_not_contains "$TEST_TMP/podman.log" "image"
+}
+
+# Token endpoints may answer with token, access_token, or both.
+test_resolve_token_fields() {
+  use_fake_curl
+  FAKE_CURL_MODE=auth
+  export FAKE_CURL_MODE FAKE_CURL_TOKEN_FIELDS
+  for FAKE_CURL_TOKEN_FIELDS in token access_token; do
+    : > "$TEST_TMP/curl.log"
+    assert_eq "ghcr.io/o/i@sha256:feedface" "$(microvm_resolve ghcr.io/o/i:latest)" \
+      "resolved with $FAKE_CURL_TOKEN_FIELDS only"
+    assert_contains "$TEST_TMP/curl.log" "Authorization: Bearer faketoken"
+  done
 }

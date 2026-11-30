@@ -18,6 +18,10 @@
 # using the msb runtime. Same as the podman default.
 : "${KRUNVM_RUNNER_MSB_STOP_TIMEOUT:="10"}"
 
+# Maximum time, in seconds, for each registry request when resolving the digest
+# of an image, connecting included. On timeout, the image tag is used as is.
+: "${KRUNVM_RUNNER_RESOLVE_TIMEOUT:="30"}"
+
 # Directory used for VM->PID mapping when using krunvm
 : "${KRUNVM_RUNNER_STORAGE:=""}"
 
@@ -469,7 +473,11 @@ microvm_resolve() {
   _accept="${_accept},application/vnd.oci.image.manifest.v1+json"
   _accept="${_accept},application/vnd.docker.distribution.manifest.v2+json"
   debug "Resolving digest of $1 at $_url"
-  _headers=$(curl -sSI -H "Accept: $_accept" "$_url" 2>/dev/null) || _headers=""
+  # Bound all requests, so an unresponsive registry cannot block runners.
+  # Timeouts are failures, and lead to using the tag as is.
+  _timeouts="--connect-timeout $((KRUNVM_RUNNER_RESOLVE_TIMEOUT < 10 ? KRUNVM_RUNNER_RESOLVE_TIMEOUT : 10)) --max-time $KRUNVM_RUNNER_RESOLVE_TIMEOUT"
+  # shellcheck disable=SC2086 # Split timeout options on purpose
+  _headers=$(curl -sSI $_timeouts -H "Accept: $_accept" "$_url" 2>/dev/null) || _headers=""
 
   # Most registries require a (anonymous) token, even for public images. Get one
   # from the realm and service advertised in the 401 answer, and try again.
@@ -481,11 +489,17 @@ microvm_resolve() {
     [ -z "$_scope" ] && _scope="repository:${_repo}:pull"
     _token=
     if [ -n "$_realm" ]; then
-      _token=$(curl -fsS "${_realm}?service=${_service}&scope=${_scope}" 2>/dev/null |
-                sed -n 's/.*"token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p') || _token=""
+      # shellcheck disable=SC2086 # Split timeout options on purpose
+      _json=$(curl -fsS $_timeouts "${_realm}?service=${_service}&scope=${_scope}" 2>/dev/null) || _json=""
+      # The token is in token, or in access_token (OAuth2 name) only.
+      for _field in token access_token; do
+        _token=$(printf %s\\n "$_json" | sed -n "s/.*\"${_field}\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p")
+        [ -n "$_token" ] && break
+      done
     fi
     if [ -n "$_token" ]; then
-      _headers=$(curl -sSI \
+      # shellcheck disable=SC2086 # Split timeout options on purpose
+      _headers=$(curl -sSI $_timeouts \
                   -H "Accept: $_accept" \
                   -H "Authorization: Bearer $_token" \
                   "$_url" 2>/dev/null) || _headers=""
