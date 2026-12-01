@@ -20,6 +20,9 @@
 #           remove the .tkn file on .trm and .exp. When stopped, exit with 143,
 #           as podman run does once its container got TERM, after
 #           $FAKE_VM_STOP_DELAY seconds (default 0). At most for 30 seconds.
+#   fail    as ok, then exit with 1, as a microVM failing at start
+# "podman stop" exits with $FAKE_PODMAN_STOP_STATUS (default 0), after
+# stopping the container, as on errors reported once it has stopped.
 # "podman wait" returns once "podman run" has ended.
 #
 # Contrary to the real podman, --rm is not honoured: containers are kept in the
@@ -70,6 +73,7 @@ case "$cmd" in
     lock
     printf '%s\n' "$1" >> "$STOPPED"
     unlock
+    exit "${FAKE_PODMAN_STOP_STATUS:-0}"
     ;;
   wait)
     i=0
@@ -142,6 +146,10 @@ case "$cmd" in
           brkbad) printf 'not-the-secret\n' > "${tknfile%.*}.brk";;
         esac
       fi
+    fi
+
+    if [ "${FAKE_VM_MODE:-ok}" = "fail" ]; then
+      exit 1
     fi
 
     if [ "${FAKE_VM_MODE:-ok}" = "long" ]; then

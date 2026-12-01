@@ -25,6 +25,7 @@ run_runner() {
     RUNNER_KEEP="${RUNNER_KEEP:-2}" \
     RUNNER_ENVIRONMENT="${RUNNER_ENVIRONMENT:-}" \
     FAKE_VM_MODE="${FAKE_VM_MODE:-ok}" \
+    FAKE_PODMAN_STOP_STATUS="${FAKE_PODMAN_STOP_STATUS:-0}" \
       "$REPO_ROOTDIR/runner.sh" -v "$@" \
         > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr"
 }
@@ -290,4 +291,21 @@ test_lifetime_early_failure_leaves_no_directory() {
   if RUNNER_RUNTIME=bogus run_runner -r 1 -k 60; then fail "runner.sh should reject an unknown runtime"; fi
   assert_contains "$TEST_TMP/stderr" "Unknown microVM runtime"
   assert_eq "" "$(ls -A "$TEST_TMP/tmp")" "temporary directory left behind"
+}
+
+# The error of a microVM stopped by its lifetime is ignored only once the
+# timer confirmed it stopped it: a failure to stop it ends the loop.
+test_lifetime_stop_failure_ends_loop() {
+  if FAKE_VM_MODE=long FAKE_PODMAN_STOP_STATUS=125 RUNNER_ENVIRONMENT='' run_runner -r 2 -k 1; then
+    fail "runner.sh should fail when the microVM could not be stopped"
+  fi
+  assert_eq 1 "$(count_lines "$TEST_TMP/podman.runs")" "no new runner after the failure"
+}
+
+# Failures of the microVM before its lifetime still end the loop.
+test_lifetime_keeps_runner_failures() {
+  if FAKE_VM_MODE=fail RUNNER_ENVIRONMENT='' run_runner -r 2 -k 30; then
+    fail "runner.sh should fail when the microVM fails"
+  fi
+  assert_eq 1 "$(count_lines "$TEST_TMP/podman.runs")" "no new runner after the failure"
 }

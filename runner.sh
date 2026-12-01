@@ -312,10 +312,21 @@ EOF
   wait "$_vm_pid" || _status=$?
   _vm_pid=
   # A microVM stopped by the lifetime timer ends with an error, e.g. 143 for
-  # podman: this is expected, and must not end the loop.
+  # podman: this is expected, and must not end the loop. The marker only tells
+  # that the timer started to stop it: the timer, whose last command is
+  # vm_terminate, confirms it stopped it by succeeding. Wait for it, it might
+  # still be stopping the microVM. Its failure is a failure of the runner.
   if [ -n "${RUNNER_TIMERDIR:-}" ] && [ -f "${RUNNER_TIMERDIR}/${_id}" ]; then
     rm -f "${RUNNER_TIMERDIR}/${_id}"
-    if [ "$_status" != 0 ]; then
+    _timer_status=0
+    if [ -n "${RUNNER_TIMER:-}" ]; then
+      wait "$RUNNER_TIMER" || _timer_status=$?
+      RUNNER_TIMER=
+    fi
+    if [ "$_timer_status" != 0 ]; then
+      warn "Could not stop runner $_id at the end of its lifetime, status: $_timer_status"
+      if [ "$_status" = 0 ]; then _status=$_timer_status; fi
+    elif [ "$_status" != 0 ]; then
       debug "Runner $_id stopped at the end of its lifetime, status: $_status"
       _status=0
     fi
