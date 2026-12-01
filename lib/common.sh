@@ -181,6 +181,32 @@ waitpid() {
   fi
 }
 
+# Kill the background process which PID is passed as an argument, and all its
+# descendants, children first. Killing the process only would leave them
+# behind, e.g. its sleep. Only when it is still a child of the calling shell:
+# once ended, its PID might have been reused by an unrelated process.
+kill_background() {
+  # PID of the calling shell, also in subshells, where $$ is the one of the
+  # main shell: the parent of a process it starts.
+  _self=$(exec sh -c 'printf %s\\n "$PPID"')
+  _procs=$(ps -A -o pid,ppid 2>/dev/null) || return 0
+  _owned=0
+  while read -r _pid _ppid; do
+    if [ "$_pid" = "$1" ] && [ "$_ppid" = "$_self" ]; then
+      _owned=1
+    fi
+  done <<EOF
+$_procs
+EOF
+  if [ "$_owned" = 0 ]; then
+    debug "Process $1 is not a child, not killing it"
+    return 0
+  fi
+  for _pid in $(ps_tree "$1" | tac); do
+    kill "$_pid" 2>/dev/null || true
+  done
+}
+
 kill_tree() {
   verbose "Killing process tree for $1"
   for pid in $(ps_tree "$1"|tac); do

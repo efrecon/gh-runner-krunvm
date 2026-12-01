@@ -215,3 +215,34 @@ test_error_exits() {
   assert_fails error "boom"
   assert_contains "$TEST_TMP/out" "[ERR]"
 }
+
+# Count the processes which command line is exactly the one passed as an
+# argument.
+count_processes() {
+  _procs=$(ps -A -o args)
+  printf %s\\n "$_procs" | grep -cxF -- "$1" || true
+}
+
+test_kill_background_kills_child_and_descendants() {
+  sh -c 'sleep 61; :' &
+  child=$!
+  ticks=50
+  until [ "$(count_processes 'sleep 61')" = 1 ]; do
+    ticks=$((ticks-1)); [ "$ticks" -gt 0 ] || fail "child did not start"; sleep 0.1
+  done
+  kill_background "$child"
+  wait "$child" 2>/dev/null || true
+  sleep 0.2
+  assert_eq 0 "$(count_processes 'sleep 61')" "descendants killed too"
+}
+
+# A PID that is not a child of the shell anymore might have been reused: it
+# must not be signalled. Here, a process started by another one.
+test_kill_background_spares_other_processes() {
+  sh -c 'sleep 62 & echo $!' > "$TEST_TMP/pid"
+  other=$(cat "$TEST_TMP/pid")
+  kill_background "$other"
+  sleep 0.2
+  kill -0 "$other" 2>/dev/null || fail "process that is not a child was killed"
+  kill "$other"
+}

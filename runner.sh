@@ -392,16 +392,9 @@ terminate_after() {
   fi
 }
 
-# Kill the background process which PID is passed as an argument, and all its
-# descendants, children first. Killing the process only would leave them
-# behind, e.g. its sleep.
-kill_background() {
-  for _pid in $(ps_tree "$1" | tac); do
-    kill "$_pid" 2>/dev/null || true
-  done
-}
-
-# Cancel the termination timer, if any.
+# Cancel the termination timer, if any. kill_background only signals it while
+# it is a child of this script: it might have ended long ago, e.g. after
+# requesting the end of a busy runner, and its PID been reused.
 cancel_timer() {
   if [ -n "${RUNNER_TIMER:-}" ]; then
     kill_background "$RUNNER_TIMER"
