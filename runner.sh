@@ -213,9 +213,6 @@ check_number "$RUNNER_REFRESH" "Image refresh period (in seconds)"
 check_number "$RUNNER_KEEP" "Number of images to keep"
 if [ -n "$RUNNER_TERMINATE" ]; then
   check_positive_number "$RUNNER_TERMINATE" "Runner lifetime (in seconds)"
-  # Where the termination timers mark the runners they terminate. Not in the
-  # isolation environment: it is shared with the microVMs.
-  RUNNER_TIMERDIR=$(mktemp -d)
 fi
 
 # Decide which runner.sh implementation (this is the "entrypoint" of the
@@ -420,6 +417,13 @@ trap cleanup EXIT
 # signal that is not trapped, e.g. TERM from the orchestrator.
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+# Where the termination timers mark the runners they stop, see vm_run. Not in
+# the isolation environment: it is shared with the microVMs. Created once the
+# EXIT trap removes it.
+if [ -n "$RUNNER_TERMINATE" ]; then
+  RUNNER_TIMERDIR=$(mktemp -d)
+fi
 
 
 iteration=0

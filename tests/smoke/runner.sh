@@ -278,3 +278,14 @@ test_lifetime_timer_leaves_nothing_behind() {
   sleep 0.5
   assert_eq 0 "$(pgrep -fxc 'sleep 37' || true)" "sleep of cancelled timers"
 }
+
+# Failing before the loop starts must not leave the directory used by the
+# lifetime timers behind.
+test_lifetime_early_failure_leaves_no_directory() {
+  mkdir -p "$TEST_TMP/tmp"
+  TMPDIR=$TEST_TMP/tmp
+  export TMPDIR
+  if RUNNER_RUNTIME=bogus run_runner -r 1 -k 60; then fail "runner.sh should reject an unknown runtime"; fi
+  assert_contains "$TEST_TMP/stderr" "Unknown microVM runtime"
+  assert_eq "" "$(ls -A "$TEST_TMP/tmp")" "temporary directory left behind"
+}
