@@ -60,6 +60,8 @@ KRUNVM_RUNNER_VERBOSE=$MACOS_VERBOSE
 [ -f /.dockerenv ] || [ -f /run/.containerenv ] || error "Only run this in a container"
 check_command apk
 [ -x "$MACOS_BASH" ] || error "No bash at $MACOS_BASH"
+# The symlink to it is relative to /bin otherwise.
+MACOS_BASH=$(readlink -f "$MACOS_BASH")
 
 # chimerautils is Chimera Linux's port of the FreeBSD userland, which the macOS
 # tools derive from. It has no ps: procps-ng provides one that supports -p, as
