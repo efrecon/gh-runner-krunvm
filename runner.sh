@@ -210,6 +210,9 @@ check_positive_number "$RUNNER_CPUS" "Number of vCPUs"
 check_positive_number "$RUNNER_MEMORY" "Memory (in MB)"
 check_number "$RUNNER_REFRESH" "Image refresh period (in seconds)"
 check_number "$RUNNER_KEEP" "Number of images to keep"
+if [ -n "$RUNNER_TERMINATE" ]; then
+  check_positive_number "$RUNNER_TERMINATE" "Runner lifetime (in seconds)"
+fi
 
 # Decide which runner.sh implementation (this is the "entrypoint" of the
 # microVM) to use: the one from the mount point, or the built-in one.
@@ -299,7 +302,14 @@ EOF
   fi
 
   trace "Running microVM with: $*"
-  microvm_run "$@"
+  # Run in the background and wait: a trapped signal interrupts wait at once,
+  # whereas it would only be handled once a command in the foreground ends,
+  # i.e. the microVM. The EXIT trap then terminates the microVM.
+  microvm_run "$@" &
+  _vm_pid=$!
+  _status=0
+  wait "$_vm_pid" || _status=$?
+  return "$_status"
 }
 
 
@@ -333,8 +343,25 @@ vm_terminate() {
 }
 
 
+# Terminate the runner which identifier is passed as an argument after
+# RUNNER_TERMINATE seconds. Run in the background, see RUNNER_TIMER.
+terminate_after() {
+  sleep "$RUNNER_TERMINATE"
+  verbose "Runner $1 has run for $RUNNER_TERMINATE seconds, terminating it"
+  vm_terminate "$1"
+}
+
+# Cancel the termination timer, if any.
+cancel_timer() {
+  if [ -n "${RUNNER_TIMER:-}" ]; then
+    kill "$RUNNER_TIMER" 2>/dev/null || true
+    RUNNER_TIMER=
+  fi
+}
+
 cleanup() {
   trap '' EXIT
+  cancel_timer
 
   if [ -n "${RUNNER_ID:-}" ]; then
     vm_terminate "$RUNNER_ID"
@@ -345,6 +372,10 @@ cleanup() {
 }
 
 trap cleanup EXIT
+# Exit on signals, so the EXIT trap runs: dash does not run it when killed by a
+# signal that is not trapped, e.g. TERM from the orchestrator.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 
 iteration=0
@@ -382,15 +413,20 @@ while true; do
     pruned=$RUNNER_IMAGE_RUN
   fi
 
-  # Terminate in xx seconds. This is mostly used for demo purposes, but might
-  # help keeping the machines "warm" and actualised (as per the pull above).
+  RUNNER_ID="${loop}-$(random_string)"
+
+  # Terminate the runner in xx seconds. This is mostly used for demo purposes,
+  # but might help keeping the machines "warm" and actualised (as per the pull
+  # above). Start the timer once the identifier of the runner is known, and
+  # cancel it when the runner ends before.
   if [ -n "$RUNNER_TERMINATE" ]; then
     verbose "Terminating runner in $RUNNER_TERMINATE seconds"
-    sleep "$RUNNER_TERMINATE" && cleanup &
+    terminate_after "$RUNNER_ID" &
+    RUNNER_TIMER=$!
   fi
 
-  RUNNER_ID="${loop}-$(random_string)"
   vm_run "${RUNNER_ID}"
+  cancel_timer
   vm_delete "${RUNNER_ID}"
   # Remember the ID for the break file check below.
   last_id=$RUNNER_ID

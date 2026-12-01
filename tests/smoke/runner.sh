@@ -143,3 +143,94 @@ test_msb_prunes_old_images() {
   assert_not_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:old"
   assert_eq 1 "$(grep -c '^image remove' "$TEST_TMP/msb.log")" "pruned once, for the new image only"
 }
+
+# Start runner.sh in the background, as run_runner does. Its PID is in
+# RUNNER_SH_PID, and it is killed at the end of the test.
+start_runner() {
+  env \
+    RUNNER_PAT="$PAT" \
+    RUNNER_PRINCIPAL=o/r \
+    RUNNER_RUNTIME=podman \
+    RUNNER_ENVIRONMENT="${RUNNER_ENVIRONMENT:-}" \
+    FAKE_VM_MODE="${FAKE_VM_MODE:-ok}" \
+      "$REPO_ROOTDIR/runner.sh" -v "$@" \
+        > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr" &
+  RUNNER_SH_PID=$!
+  trap 'kill -KILL "$RUNNER_SH_PID" 2>/dev/null || true' EXIT
+}
+
+# wait_for <seconds> <cmd> [args...]: wait for the command to succeed.
+wait_for() {
+  _wf_ticks=$(( $1 * 10 )); shift
+  until "$@"; do
+    _wf_ticks=$((_wf_ticks-1))
+    if [ "$_wf_ticks" -le 0 ]; then
+      cat "$TEST_TMP/stderr" >&2 || true
+      fail "timeout waiting for: $*"
+    fi
+    sleep 0.1
+  done
+}
+
+vm_running() { [ -s "$TEST_TMP/podman.running" ]; }
+runner_ended() { ! kill -0 "$RUNNER_SH_PID" 2>/dev/null; }
+
+# -k: terminate the runner after some seconds. Without isolation, the microVM
+# is stopped.
+test_lifetime_stops_runner() {
+  start=$(date +%s)
+  FAKE_VM_MODE=long RUNNER_ENVIRONMENT='' run_runner -r 1 -k 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  [ $(( $(date +%s) - start )) -lt 20 ] || fail "runner should have been terminated after 2s"
+  assert_contains "$TEST_TMP/stderr" "has run for 2 seconds, terminating it"
+  assert_match "$(grep '^stop ' "$TEST_TMP/podman.log")" '^stop GH-runner-0-'
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVM should be removed"
+}
+
+# With isolation, termination is requested through the .trm file.
+test_lifetime_requests_termination() {
+  setup_envdir
+  FAKE_VM_MODE=long run_runner -r 1 -k 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_contains "$TEST_TMP/stderr" "Requesting termination via"
+  assert_not_contains "$TEST_TMP/podman.log" "stop "
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVM should be removed"
+}
+
+# A runner ending before its lifetime cancels the timer: it must not terminate
+# the next runner, nor pile up.
+test_lifetime_timer_is_cancelled() {
+  RUNNER_ENVIRONMENT='' run_runner -r 2 -k 3 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  sleep 4
+  assert_not_contains "$TEST_TMP/stderr" "terminating it"
+  assert_not_contains "$TEST_TMP/podman.log" "stop "
+}
+
+test_lifetime_must_be_a_number() {
+  if run_runner -r 1 -k soon; then fail "runner.sh should reject -k soon"; fi
+  assert_contains "$TEST_TMP/stderr" "invalid number"
+}
+
+# Stopping runner.sh, e.g. from the orchestrator, while a microVM runs: with
+# isolation, termination is requested through the .trm file, and waited for.
+test_term_requests_termination_of_running_vm() {
+  setup_envdir
+  FAKE_VM_MODE=long start_runner -r 1
+  wait_for 20 vm_running
+  kill -TERM "$RUNNER_SH_PID"
+  wait_for 20 runner_ended
+  assert_contains "$TEST_TMP/stderr" "Requesting termination via"
+  assert_match "$(grep '^wait ' "$TEST_TMP/podman.log")" '^wait GH-runner-0-'
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVM should be removed"
+  assert_eq "" "$(find "$TEST_TMP/env" -name '*.trm' -o -name '*.tkn')" "termination handled"
+}
+
+# Without isolation, the microVM is stopped. INT, i.e. ctrl+c, is trapped as
+# TERM, but cannot be tested: a background process ignores INT, and shells
+# cannot trap signals ignored when they start.
+test_term_stops_running_vm() {
+  FAKE_VM_MODE=long RUNNER_ENVIRONMENT='' start_runner -r 1
+  wait_for 20 vm_running
+  kill -TERM "$RUNNER_SH_PID"
+  wait_for 20 runner_ended
+  assert_match "$(grep '^stop ' "$TEST_TMP/podman.log")" '^stop GH-runner-0-'
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVM should be removed"
+}

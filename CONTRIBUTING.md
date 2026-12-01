@@ -71,7 +71,8 @@ Tests are plain POSIX shell, with no dependencies. Run them with
   simulates what `entrypoint.sh` does inside the microVM: it consumes the
   `.env` file and writes the `.tkn` and `.brk` files. Nothing is started, and
   neither the network nor KVM is needed. What the fake VM does depends on
-  `FAKE_VM_MODE`: `ok` (the default), `brk` or `brkbad`. Each test function
+  `FAKE_VM_MODE`: `ok` (the default), `brk`, `brkbad`, or `long`, where the
+  microVM runs until stopped, or asked to terminate. Each test function
   sets it as it needs. `tests/run.sh` unsets it before every test, so setting
   it in your shell does not change the mode of a test run.
 

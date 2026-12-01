@@ -139,6 +139,10 @@ else
 fi
 
 trap cleanup EXIT
+# Exit on signals, so the EXIT trap runs: dash does not run it when killed by a
+# signal that is not trapped.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # Pass essential variables, verbosity and log configuration to main runner
 # script.

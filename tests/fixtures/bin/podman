@@ -7,11 +7,18 @@
 #   podman.log    one line per call, with all arguments
 #   podman.state  names of "existing" containers (as listed by podman ps)
 #   podman.runs   one line per "podman run", with the container name
+#   podman.running  names of the containers whose "podman run" is ongoing
+#   podman.stopped  names of the containers stopped, or removed, by force
 #
 # Behaviour of "podman run" is controlled by $FAKE_VM_MODE:
 #   ok      (default) read and remove the .env file, write the .tkn file
 #   brk     as ok, and write a .brk file containing the loop secret
 #   brkbad  as ok, and write a .brk file containing a wrong secret
+#   long    as ok, then run until stopped (podman stop, podman rm -f), or
+#           until a .trm file with the loop secret appears. Then, as the
+#           entrypoint does, write the .brk file and remove the .tkn file. At
+#           most for 30 seconds.
+# "podman wait" returns once "podman run" has ended.
 #
 # Contrary to the real podman, --rm is not honoured: containers are kept in the
 # state so that the tests exercise the removal logic of the scripts.
@@ -25,10 +32,27 @@ FAKE_DIR=${FAKE_PODMAN_DIR:-${TEST_TMP:?"TEST_TMP or FAKE_PODMAN_DIR must be set
 LOG=$FAKE_DIR/podman.log
 STATE=$FAKE_DIR/podman.state
 RUNS=$FAKE_DIR/podman.runs
+RUNNING=$FAKE_DIR/podman.running
+STOPPED=$FAKE_DIR/podman.stopped
 
 # Runner loops run in parallel when started from the orchestrator.
 lock() { while ! mkdir "$FAKE_DIR/.podman.lock" 2>/dev/null; do sleep 0.05; done; }
 unlock() { rmdir "$FAKE_DIR/.podman.lock"; }
+
+# Succeed when the line passed as the first argument is in the file passed as
+# the second argument.
+listed() { [ -f "$2" ] && grep -qxF -- "$1" "$2"; }
+
+# Remove the line passed as the first argument from the file passed as the
+# second argument.
+unlist() {
+  lock
+  if [ -f "$2" ]; then
+    grep -vxF -- "$1" "$2" > "$2.tmp" || true
+    mv -f "$2.tmp" "$2"
+  fi
+  unlock
+}
 
 lock
 printf '%s\n' "$*" >> "$LOG"
@@ -38,7 +62,19 @@ cmd=${1:-}
 [ "$#" -gt 0 ] && shift
 
 case "$cmd" in
-  pull|wait|stop)
+  pull)
+    ;;
+  stop)
+    lock
+    printf '%s\n' "$1" >> "$STOPPED"
+    unlock
+    ;;
+  wait)
+    i=0
+    while listed "$1" "$RUNNING" && [ "$i" -lt 300 ]; do
+      sleep 0.1
+      i=$((i+1))
+    done
     ;;
   ps)
     if [ -f "$STATE" ]; then cat "$STATE"; fi
@@ -46,6 +82,8 @@ case "$cmd" in
   rm)
     [ "${1:-}" = "-f" ] && shift
     lock
+    # Removing by force stops the container.
+    printf '%s\n' "$1" >> "$STOPPED"
     if [ -f "$STATE" ]; then
       grep -vxF -- "$1" "$STATE" > "$STATE.tmp" || true
       mv -f "$STATE.tmp" "$STATE"
@@ -102,6 +140,28 @@ case "$cmd" in
           brkbad) printf 'not-the-secret\n' > "${tknfile%.*}.brk";;
         esac
       fi
+    fi
+
+    if [ "${FAKE_VM_MODE:-ok}" = "long" ]; then
+      lock
+      printf '%s\n' "$name" >> "$RUNNING"
+      unlock
+      i=0
+      while [ "$i" -lt 300 ]; do
+        if listed "$name" "$STOPPED"; then
+          break
+        fi
+        # Termination request, handled as the entrypoint does.
+        if [ -n "${tknfile:-}" ] && [ -f "${tknfile%.*}.trm" ] \
+            && [ "$(cat "${tknfile%.*}.trm")" = "$secret" ]; then
+          rm -f "${tknfile%.*}.trm" "$tknfile"
+          printf '%s\n' "$secret" > "${tknfile%.*}.brk"
+          break
+        fi
+        sleep 0.1
+        i=$((i+1))
+      done
+      unlist "$name" "$RUNNING"
     fi
     ;;
   *)
