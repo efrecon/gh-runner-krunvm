@@ -93,7 +93,8 @@ dash and bash on Ubuntu, and with busybox ash in Alpine. To run them with ash
 locally:
 
 ```sh
-podman run --rm -v "$PWD:/src:Z,ro" -w /src alpine:3.20 sh tests/run.sh
+podman run --rm -v "$PWD:/src:Z,ro" -w /src alpine:3.20 \
+  sh -c 'apk add --no-cache jq >/dev/null && sh tests/run.sh'
 ```
 
 ## Changes to the Installation Scripts

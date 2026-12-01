@@ -79,6 +79,8 @@ microvm_runtime() {
   case "$KRUNVM_RUNNER_RUNTIME" in
     msb)
       check_command msb
+      # To read the state of sandboxes and jobs, see _msb_job.
+      check_command jq
       ;;
     podman*)
       check_command podman
@@ -158,11 +160,27 @@ _msb_running() {
   msb inspect "$1" 2>/dev/null | grep -iE '^[[:space:]]*status:[[:space:]]*running' >/dev/null
 }
 
-# Send the signal passed as the second argument, e.g. TERM or 0, to the
-# entrypoint of the sandbox passed as the first argument. Succeed when the
-# entrypoint was running, i.e. could be signalled.
-_msb_signal() {
+# Print the field passed as the third argument, e.g. state or exit_code, of the
+# job passed as the second argument, in the sandbox passed as the first one.
+# Print nothing when the job is unknown, e.g. the sandbox was stopped.
+_msb_job() {
+  msb jobs -a --format json "$1" 2>/dev/null |
+    jq -r --arg id "$2" --arg field "$3" \
+      '.items[]? | select(.id == $id) | .[$field] // empty'
+}
+
+# Succeed when a job, i.e. the entrypoint, runs in the sandbox passed as an
+# argument. The sandbox runs no other jobs.
+_msb_entrypoint_running() {
   _msb_running "$1" || return 1
+  [ -n "$(msb jobs --format json "$1" 2>/dev/null |
+            jq -r '.items[]? | select(.state == "running") | .id')" ]
+}
+
+# Send the signal passed as the second argument, e.g. TERM, to the entrypoint
+# of the sandbox passed as the first argument. Succeed when it was signalled.
+_msb_signal() {
+  _msb_entrypoint_running "$1" || return 1
   msb exec --no-stdin "$1" -- sh -c "kill -$2 \"\$(cat '$_MSB_PIDFILE')\"" >/dev/null 2>&1
 }
 
@@ -171,7 +189,7 @@ _msb_signal() {
 # on timeout.
 _msb_wait_entrypoint() {
   _waited=0
-  while _msb_signal "$1" 0; do
+  while _msb_entrypoint_running "$1"; do
     if [ -n "${2:-}" ] && [ "$_waited" -ge "$2" ]; then
       return 1
     fi
@@ -279,30 +297,44 @@ microvm_run() {
       # its command with SIGKILL when interrupted, e.g. ctrl+c, so the runner
       # cannot unregister. Instead, boot an idle sandbox, and run the entrypoint
       # in it as a detached job, which lives on its own. Relay its output as it
-      # comes with msb logs, and collect its exit status with msb attach, as
-      # msb wait does not report it.
+      # comes with msb logs, and get its exit status from msb jobs, as msb wait
+      # does not report it.
       _msb_create "$1" || return
       shift
       verbose "Starting entrypoint $KRUNVM_RUNNER_ENTRYPOINT in sandbox '${KRUNVM_RUNNER_NAME}'"
       trace "Running: msb exec -d --no-stdin $KRUNVM_RUNNER_NAME -- $KRUNVM_RUNNER_ENTRYPOINT $*"
-      # Record the PID of the entrypoint for microvm_stop and microvm_wait.
-      # exec keeps the PID of the wrapper shell.
+      # Record the PID of the entrypoint, to signal it from microvm_stop. exec
+      # keeps the PID of the wrapper shell.
       # shellcheck disable=SC2016 # Expanded by the shell in the sandbox
-      _job=$(msb exec -d --no-stdin "$KRUNVM_RUNNER_NAME" --               sh -c 'echo "$$" > "$0" && exec "$@"' "$_MSB_PIDFILE"                 "$KRUNVM_RUNNER_ENTRYPOINT" "$@" </dev/null) || return
+      _job=$(msb exec -d --no-stdin "$KRUNVM_RUNNER_NAME" -- \
+              sh -c 'echo "$$" > "$0" && exec "$@"' "$_MSB_PIDFILE" \
+                "$KRUNVM_RUNNER_ENTRYPOINT" "$@" </dev/null) || return
       debug "Entrypoint runs as job $_job"
       # Replays output from the start, and ends with the job, or the sandbox.
       _status=0
       msb logs -f --job "$_job" "$KRUNVM_RUNNER_NAME" || _status=$?
-      if _msb_signal "$KRUNVM_RUNNER_NAME" 0; then
+      # The state of the job might lag behind the end of its output: check it
+      # a few times before deciding that it still runs.
+      _tries=0
+      _state=$(_msb_job "$KRUNVM_RUNNER_NAME" "$_job" state || true)
+      while [ "$_state" = "running" ] && [ "$_tries" -lt 5 ]; do
+        sleep 0.2
+        _tries=$((_tries+1))
+        _state=$(_msb_job "$KRUNVM_RUNNER_NAME" "$_job" state || true)
+      done
+      if [ "$_state" = "running" ]; then
         # msb logs was interrupted, e.g. ctrl+c. Leave the entrypoint running,
         # for the caller to terminate it through microvm_stop or microvm_wait,
         # and let it clean up.
         debug "Entrypoint of sandbox '${KRUNVM_RUNNER_NAME}' still running"
         if [ "$_status" = 0 ]; then _status=1; fi
       else
-        # The job has ended: msb attach returns its exit status at once.
-        _status=0
-        msb attach --read-only --job "$_job" "$KRUNVM_RUNNER_NAME" >/dev/null 2>&1 || _status=$?
+        # The job has ended, or the sandbox was stopped, and the job is gone.
+        _code=$(_msb_job "$KRUNVM_RUNNER_NAME" "$_job" exit_code || true)
+        case "$_code" in
+          "" | *[!0-9]*) _status=1;;
+          *) _status=$_code;;
+        esac
         # The sandbox idles once the entrypoint has ended. Stop it, so that it
         # ends as with msb run. Nothing runs in it anymore: there is no need to
         # wait. It might also already be stopped or removed.

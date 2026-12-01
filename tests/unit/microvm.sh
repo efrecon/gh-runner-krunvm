@@ -49,14 +49,15 @@ test_run_builds_msb_command() {
   microvm_runtime msb
   microvm_run -n vm -c 2 -m 512 -d 9.9.9.9 -e /ep -v /a:/b -v /c:/d:ro -- img -x y
   # Create an idle sandbox, run the entrypoint as a detached job, recording its
-  # PID, follow its output, collect its exit status, then stop the sandbox.
-  # Checks that the entrypoint has ended (inspect, kill -0) are left out.
+  # PID, follow its output, get its state and exit status, then stop the
+  # sandbox. Checks that the sandbox runs (inspect) are left out.
   # shellcheck disable=SC2016 # Literal command line, as logged
   assert_eq 'create --name vm --dns-nameserver 9.9.9.9 --net public --cpus 2 --memory 512M --volume /a:/b --volume /c:/d:ro img
 exec -d --no-stdin vm -- sh -c echo "$$" > "$0" && exec "$@" /run/gh-runner-krunvm.pid /ep -x y
 logs -f --job job_fake vm
-attach --read-only --job job_fake vm
-stop -f vm' "$(grep -vE '^(inspect |exec --no-stdin vm -- sh -c kill )' "$TEST_TMP/msb.log")"
+jobs -a --format json vm
+jobs -a --format json vm
+stop -f vm' "$(grep -v '^inspect ' "$TEST_TMP/msb.log")"
   assert_eq "vm" "$(cat "$TEST_TMP/msb.state")"
 }
 
@@ -84,9 +85,22 @@ test_run_msb_leaves_running_entrypoint_when_interrupted() {
   status=0
   microvm_run -n vm -e /ep -- img > /dev/null || status=$?
   assert_eq 130 "$status" "status of the interrupted msb logs"
-  assert_not_contains "$TEST_TMP/msb.log" "attach " "would block until the entrypoint ends"
   assert_not_contains "$TEST_TMP/msb.log" "stop " "entrypoint must get the chance to clean up"
   assert_eq "vm" "$(cat "$TEST_TMP/msb.entrypoint")"
+}
+
+# The state of the job might lag behind the end of its output: an ended
+# entrypoint must not be mistaken for an interrupted one.
+test_run_msb_job_state_lagging_behind() {
+  use_fake_msb
+  microvm_runtime msb
+  FAKE_MSB_JOB_LAGS=2
+  FAKE_MSB_EXEC_STATUS=3
+  export FAKE_MSB_JOB_LAGS FAKE_MSB_EXEC_STATUS
+  status=0
+  microvm_run -n vm -e /ep -- img > /dev/null || status=$?
+  assert_eq 3 "$status" "exit status of the entrypoint"
+  assert_contains "$TEST_TMP/msb.log" "stop -f vm" "ended entrypoint, sandbox stopped"
 }
 
 test_msb_volume_drops_selinux_options() {

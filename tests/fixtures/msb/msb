@@ -13,13 +13,16 @@
 #   msb.entrypoint  names of sandboxes whose entrypoint is (still) running
 #   msb.job    output of the last detached job, i.e. its command line
 #   msb.job.status  exit status of the last detached job
+#   msb.jobs.queries  number of msb jobs calls so far
 # msb exec fails when the sandbox does not exist. Otherwise, it prints its
 # command to stdout, and exits with $FAKE_MSB_EXEC_STATUS (default 0). With -d,
 # this happens through the job: exec prints a job ID, logs prints the output,
-# and exits with $FAKE_MSB_LOGS_STATUS (default 0, e.g. 130 for interrupted),
-# and attach exits with the status of the job. The kill commands sent by
-# lib/microvm.sh act on msb.entrypoint: TERM ends the entrypoint, unless
-# $FAKE_MSB_ENTRYPOINT_IGNORES_TERM is set.
+# and exits with $FAKE_MSB_LOGS_STATUS (default 0, e.g. 130 for interrupted).
+# msb jobs --format json reports the job as running while the sandbox is listed
+# in msb.entrypoint, or for the first $FAKE_MSB_JOB_LAGS queries (default 0).
+# Otherwise, and with -a only, as exited with the status of the job. The kill
+# commands sent by lib/microvm.sh act on msb.entrypoint: TERM ends the
+# entrypoint, unless $FAKE_MSB_ENTRYPOINT_IGNORES_TERM is set.
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
@@ -173,8 +176,27 @@ case "$cmd" in
     if [ -f "$FAKE_DIR/msb.job" ]; then cat "$FAKE_DIR/msb.job"; fi
     exit "${FAKE_MSB_LOGS_STATUS:-0}"
     ;;
-  attach)
-    exit "$(cat "$FAKE_DIR/msb.job.status" 2>/dev/null || echo 1)"
+  jobs)
+    all=0
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        -a) all=1; shift;;
+        --format) shift 2;;
+        *) name=$1; shift;;
+      esac
+    done
+    queries=$(( $(cat "$FAKE_DIR/msb.jobs.queries" 2>/dev/null || echo 0) + 1 ))
+    printf '%s\n' "$queries" > "$FAKE_DIR/msb.jobs.queries"
+    if listed "$name" "$STOPPED"; then
+      # Jobs are gone with the sandbox.
+      printf '{"items":[]}\n'
+    elif listed "$name" "$ENTRYPOINT" || [ "$queries" -le "${FAKE_MSB_JOB_LAGS:-0}" ]; then
+      printf '{"items":[{"id":"job_fake","state":"running","exit_code":null}]}\n'
+    elif [ "$all" = 1 ] && [ -f "$FAKE_DIR/msb.job.status" ]; then
+      printf '{"items":[{"id":"job_fake","state":"exited","exit_code":%s}]}\n' "$(cat "$FAKE_DIR/msb.job.status")"
+    else
+      printf '{"items":[]}\n'
+    fi
     ;;
   *)
     printf 'fake msb: unsupported command %s\n' "$cmd" >&2
