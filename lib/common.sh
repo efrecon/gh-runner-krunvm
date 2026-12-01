@@ -1,5 +1,10 @@
 #!/bin/sh
 
+# Shell sanity. Stop on errors and undefined variables.
+set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
+
 
 # Find the executable passed as an argument in the PATH variable and print it.
 find_exec() {
@@ -35,7 +40,8 @@ is_true() {
 
 # shellcheck disable=SC2120 # Function has good default.
 random_string() {
-  LC_ALL=C tr -dc 'a-zA-Z0-9' < /dev/urandom | head -c "${1:-7}"
+  # tr is killed by SIGPIPE once head has enough: not an error under pipefail.
+  { LC_ALL=C tr -dc 'a-zA-Z0-9' < /dev/urandom || true; } | head -c "${1:-7}"
 }
 
 usage() {
@@ -150,7 +156,8 @@ running() {
       _pidlist="${_pidlist},${_pid}"
     done
     if [ -n "$_pidlist" ]; then
-      ps -o pid= -p "${_pidlist#,}" 2>/dev/null | awk '{ print $1 }'
+      # ps fails when none of the pids are running: not an error.
+      { ps -o pid= -p "${_pidlist#,}" 2>/dev/null || true; } | awk '{ print $1 }'
     fi
   else
     for _pid; do

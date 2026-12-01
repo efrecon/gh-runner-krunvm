@@ -10,6 +10,11 @@
 # own subshell, with a fresh temporary directory in $TEST_TMP and the fake
 # microVM runtime (tests/fixtures/bin) first in the PATH.
 
+# Shell sanity. Stop on errors and undefined variables.
+set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
+
 set -u
 
 TESTS_ROOTDIR=$( cd -P -- "$(dirname -- "$0")" && pwd -P )
@@ -46,6 +51,9 @@ for file; do
   for t in $(grep -oE '^test_[A-Za-z0-9_]+\(\)' "$file" | tr -d '()'); do
     total=$((total+1))
     tmpdir=$(cd -P -- "$(mktemp -d)" && pwd -P)
+    # Collect the status of the test without stopping. Do not use `if` or `||`
+    # for this: they would also disable set -e within the test subshell.
+    set +e
     (
       TEST_TMP=$tmpdir
       PATH="$TESTS_ROOTDIR/fixtures/bin:$PATH"
@@ -66,6 +74,7 @@ for file; do
       "$t"
     ) < /dev/null > "$tmpdir.log" 2>&1
     status=$?
+    set -e
     if [ "$status" = 0 ]; then
       printf 'ok %d - %s:%s\n' "$total" "$name" "$t"
     else

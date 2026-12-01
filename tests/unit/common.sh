@@ -2,6 +2,11 @@
 
 # Unit tests for lib/common.sh. Sourced by tests/run.sh.
 
+# Shell sanity. Stop on errors and undefined variables.
+set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
+
 # shellcheck source=lib/common.sh
 . "$REPO_ROOTDIR/lib/common.sh"
 
@@ -26,7 +31,12 @@ test_to_lower_argument_and_stdin() {
 # show up in the result if it did.
 test_to_lower_empty_argument_ignores_stdin() {
   assert_eq "" "$(printf 'FROM STDIN\n' | to_lower "")"
-  if printf 'TRUE\n' | is_true ""; then fail "is_true \"\" should not read stdin"; fi
+  # Not through a pipe: printf could be killed by SIGPIPE and, under pipefail,
+  # hide is_true succeeding.
+  if is_true "" <<EOF
+TRUE
+EOF
+  then fail "is_true \"\" should not read stdin"; fi
 }
 
 test_random_string_default_length() {

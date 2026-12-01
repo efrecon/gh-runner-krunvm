@@ -3,6 +3,11 @@
 # Unit tests for lib/microvm.sh, against the fake podman in tests/fixtures/bin.
 # Sourced by tests/run.sh.
 
+# Shell sanity. Stop on errors and undefined variables.
+set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
+
 # shellcheck source=lib/common.sh
 . "$REPO_ROOTDIR/lib/common.sh"
 # shellcheck source=lib/microvm.sh

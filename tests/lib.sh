@@ -4,6 +4,11 @@
 # before the test file itself. Assertions print a message to stderr and exit the
 # (test) subshell with a non-zero status on failure.
 
+# Shell sanity. Stop on errors and undefined variables.
+set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
+
 fail() {
   printf 'FAIL: %s\n' "$*" >&2
   exit 1
@@ -46,7 +51,8 @@ assert_not_contains() {
 
 # assert_match <string> <extended regex> [message]
 assert_match() {
-  printf %s\\n "$1" | grep -qE -- "$2" || fail "${3:-no match}: '$1' does not match /$2/"
+  # Not grep -q: exiting early could kill printf with SIGPIPE under pipefail.
+  printf %s\\n "$1" | grep -E -- "$2" >/dev/null || fail "${3:-no match}: '$1' does not match /$2/"
 }
 
 assert_file() {

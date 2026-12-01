@@ -2,6 +2,8 @@
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 # Resolve the root directory hosting this script to an absolute path, symbolic
 # links resolved.

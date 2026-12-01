@@ -3,6 +3,11 @@
 # This implements an API to manage microVMs using msb (microsandbox), krunvm
 # and podman.
 
+# Shell sanity. Stop on errors and undefined variables.
+set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
+
 
 # Runtime to use for microVMs: msb, podman+krun, krunvm. When empty, it will be
 # automatically selected, in that order of preference.
@@ -411,10 +416,11 @@ _microvm_http_status() {
 }
 
 # Print the value of the header named as the second argument, case-insensitive,
-# from the last response of the headers passed as the first argument.
+# from the last response of the headers passed as the first argument. Print
+# nothing, without failing, when the header is absent.
 _microvm_http_header() {
   _microvm_http_last "$1" |
-    grep -i "^${2}:" |
+    { grep -i "^${2}:" || true; } |
     head -n 1 |
     sed 's/^[^:]*:[[:space:]]*//'
 }
@@ -538,8 +544,9 @@ microvm_prune() {
   _name=${1%@*}
   _kept=1
   # Print the pull time and reference of all cached images, newest first, and
-  # remove the ones of the same repository beyond the ones to keep.
-  msb image list --format json |
+  # remove the ones of the same repository beyond the ones to keep. Failing to
+  # list images is not an error: pruning will be retried next time.
+  { msb image list --format json || true; } |
     awk '
       /"created_at"/ { c = $0; sub(/^[^:]*:[[:space:]]*"/, "", c); sub(/".*/, "", c) }
       /"reference"/  { r = $0; sub(/^[^:]*:[[:space:]]*"/, "", r); sub(/".*/, "", r) }

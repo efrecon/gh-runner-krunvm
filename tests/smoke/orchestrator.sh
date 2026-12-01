@@ -3,6 +3,11 @@
 # Smoke tests for orchestrator.sh: start several runner loops end-to-end
 # against the fake podman/krun in tests/fixtures/bin. Sourced by tests/run.sh.
 
+# Shell sanity. Stop on errors and undefined variables.
+set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
+
 # Run orchestrator.sh, capturing output in $TEST_TMP/stdout and stderr. TMPDIR
 # is redirected so we can check that the isolation directory is cleaned up.
 run_orchestrator() {
