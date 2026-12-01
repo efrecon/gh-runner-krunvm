@@ -12,6 +12,7 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -43,6 +44,7 @@ jobs:
   # as on macOS, but on Linux, where runners start quickly.
   macos-like:
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -94,6 +96,7 @@ jobs:
   macos:
     if: ${{ github.event_name != 'pull_request' }}
     runs-on: macos-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
