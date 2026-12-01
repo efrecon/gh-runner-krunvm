@@ -276,7 +276,9 @@ test_term_waits_for_vm_to_end() {
 test_lifetime_timer_leaves_nothing_behind() {
   RUNNER_ENVIRONMENT='' run_runner -r 2 -k 37 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
   sleep 0.5
-  assert_eq 0 "$(pgrep -fxc 'sleep 37' || true)" "sleep of cancelled timers"
+  # Count with ps and grep: busybox pgrep cannot count.
+  procs=$(ps -A -o args)
+  assert_eq 0 "$(printf %s\\n "$procs" | grep -cx 'sleep 37' || true)" "sleep of cancelled timers"
 }
 
 # Failing before the loop starts must not leave the directory used by the

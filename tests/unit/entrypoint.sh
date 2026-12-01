@@ -24,7 +24,8 @@ cleanup_entrypoint() {
   if [ -n "${EP_PID:-}" ]; then
     kill -KILL "-$EP_PID" 2>/dev/null || true
   fi
-  pkill -KILL -f -- "$TEST_TMP/" 2>/dev/null || true
+  # No --, which busybox pkill might not accept: the pattern starts with /.
+  pkill -KILL -f "$TEST_TMP/" 2>/dev/null || true
 }
 
 # Run the entrypoint with a clean environment, against the fake installation.
