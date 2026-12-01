@@ -112,6 +112,19 @@ the tools are the BSD ones:
 sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh smoke
 ```
 
+macOS runners are slow to start. [`tests/macos.sh`](./tests/macos.sh) runs the
+same tests in a macOS-like Alpine container instead, with docker or podman:
+`/bin/sh` is bash 3.2, and the tools are those of [chimerautils], the FreeBSD
+userland that the macOS tools derive from. This is close to macOS, not the
+same: the FreeBSD tools are more recent, `ps` is the one of procps-ng, and the
+kernel is Linux. CI runs it on every change, and you can run it locally:
+
+```sh
+sh tests/macos.sh
+```
+
+  [chimerautils]: https://github.com/chimera-linux/chimerautils
+
 ## Changes to the Installation Scripts
 
 The installation of both images is handled by the [`base.sh`](./base/base.sh)
