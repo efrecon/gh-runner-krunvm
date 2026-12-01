@@ -44,6 +44,7 @@ entrypoint() {
     RUNNER_DISTRO=testos \
     FAKE_RUNNER_MODE="${FAKE_RUNNER_MODE:-exit}" \
     FAKE_RUNNER_TERM_DELAY="${FAKE_RUNNER_TERM_DELAY:-0}" \
+    FAKE_RUNNER_JOB_FOR="${FAKE_RUNNER_JOB_FOR:-}" \
     FAKE_CURL_FAIL_URL="${FAKE_CURL_FAIL_URL:-}" \
       ${EP_PREFIX:+"$EP_PREFIX"} sh "$REPO_ROOTDIR/runner/entrypoint.sh" -v "$@"
 }
@@ -184,4 +185,47 @@ test_entrypoint_term_unregisters_and_breaks_loop() {
   assert_contains "$TEST_TMP/listener.log" "got TERM"
   assert_eq 1 "$(grep -c '^remove ' "$TEST_TMP/config.log")" "unregistered once"
   assert_eq "s3cret" "$(cat "$TEST_TMP/env/id2.brk")"
+}
+
+# Lifetime reached (runner.sh -k): stop the idle runner, and unregister it,
+# without asking the loop to stop.
+test_entrypoint_exp_stops_idle_runner() {
+  mkdir -p "$TEST_TMP/env"
+  FAKE_RUNNER_MODE='wait' start_entrypoint -p o/r -T ghp_x -i id2 -k "$TEST_TMP/env/id2.tkn" -S s3cret
+  wait_for 20 runner_started
+  printf 's3cret\n' > "$TEST_TMP/env/id2.exp"
+  wait_for 20 entrypoint_ended
+  assert_contains "$TEST_TMP/listener.log" "got TERM"
+  assert_eq 1 "$(grep -c '^remove ' "$TEST_TMP/config.log")" "unregistered once"
+  assert_no_file "$TEST_TMP/env/id2.brk" "the loop must go on"
+  assert_no_file "$TEST_TMP/env/id2.exp" "request handled"
+}
+
+# A busy runner is stopped once its job is done, not cancelled.
+test_entrypoint_exp_waits_for_job() {
+  mkdir -p "$TEST_TMP/env"
+  FAKE_RUNNER_MODE='wait' FAKE_RUNNER_JOB_FOR=3 \
+    start_entrypoint -p o/r -T ghp_x -i id2 -k "$TEST_TMP/env/id2.tkn" -S s3cret
+  wait_for 20 runner_started
+  wait_for 20 grep -q 'job started' "$TEST_TMP/listener.log"
+  printf 's3cret\n' > "$TEST_TMP/env/id2.exp"
+  sleep 1.5
+  kill -0 "$EP_PID" 2>/dev/null || fail "entrypoint should wait for the job"
+  assert_not_contains "$TEST_TMP/listener.log" "got TERM" "job must not be cancelled"
+  assert_contains "$TEST_TMP/stderr" "stopping it once its job is done"
+  wait_for 20 entrypoint_ended
+  assert_eq "job done" "$(grep -E '^(job done|got TERM)' "$TEST_TMP/listener.log" | head -n 1)" "TERM only after the job"
+  assert_eq 1 "$(grep -c '^remove ' "$TEST_TMP/config.log")" "unregistered once"
+  assert_no_file "$TEST_TMP/env/id2.brk" "the loop must go on"
+}
+
+test_entrypoint_exp_wrong_secret_is_ignored() {
+  mkdir -p "$TEST_TMP/env"
+  FAKE_RUNNER_MODE='wait' start_entrypoint -p o/r -T ghp_x -i id2 -k "$TEST_TMP/env/id2.tkn" -S s3cret
+  wait_for 20 runner_started
+  printf 'guess\n' > "$TEST_TMP/env/id2.exp"
+  sleep 2
+  kill -0 "$EP_PID" 2>/dev/null || fail "entrypoint should still run"
+  assert_contains "$TEST_TMP/stderr" "does not match the secret"
+  assert_no_file "$TEST_TMP/env/id2.exp" "request discarded"
 }

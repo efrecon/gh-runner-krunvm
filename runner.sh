@@ -316,9 +316,12 @@ EOF
   _vm_pid=
   # A microVM stopped by the lifetime timer ends with an error, e.g. 143 for
   # podman: this is expected, and must not end the loop.
-  if [ "$_status" != 0 ] && [ -n "${RUNNER_TIMERDIR:-}" ] && [ -f "${RUNNER_TIMERDIR}/${_id}" ]; then
-    debug "Runner $_id stopped at the end of its lifetime, status: $_status"
-    _status=0
+  if [ -n "${RUNNER_TIMERDIR:-}" ] && [ -f "${RUNNER_TIMERDIR}/${_id}" ]; then
+    rm -f "${RUNNER_TIMERDIR}/${_id}"
+    if [ "$_status" != 0 ]; then
+      debug "Runner $_id stopped at the end of its lifetime, status: $_status"
+      _status=0
+    fi
   fi
   return "$_status"
 }
@@ -355,23 +358,20 @@ vm_terminate() {
 
 
 # Terminate the runner which identifier is passed as an argument after
-# RUNNER_TERMINATE seconds. Run in the background, see RUNNER_TIMER. Mark the
-# runner first, see lifetime_reached.
+# RUNNER_TERMINATE seconds. Run in the background, see RUNNER_TIMER. With an
+# isolation environment, ask the entrypoint to stop the runner once idle, so
+# that a job is not cancelled, through the .exp file. Otherwise, stop the
+# microVM, job or not: mark the runner first, see vm_run.
 terminate_after() {
   sleep "$RUNNER_TERMINATE"
-  verbose "Runner $1 has run for $RUNNER_TERMINATE seconds, terminating it"
-  : > "${RUNNER_TIMERDIR}/$1"
-  vm_terminate "$1"
-}
-
-# Succeed when the runner which identifier is passed as an argument was
-# terminated by its timer, and forget about it.
-lifetime_reached() {
-  if [ -n "${RUNNER_TIMERDIR:-}" ] && [ -f "${RUNNER_TIMERDIR}/$1" ]; then
-    rm -f "${RUNNER_TIMERDIR}/$1"
-    return 0
+  if [ -n "$RUNNER_ENVIRONMENT" ]; then
+    verbose "Runner $1 has run for $RUNNER_TERMINATE seconds, terminating it once idle"
+    printf %s\\n "$RUNNER_SECRET" > "${RUNNER_ENVIRONMENT}/${1}.exp"
+  else
+    verbose "Runner $1 has run for $RUNNER_TERMINATE seconds, terminating it"
+    : > "${RUNNER_TIMERDIR}/$1"
+    vm_terminate "$1"
   fi
-  return 1
 }
 
 # Cancel the termination timer, if any.
@@ -457,20 +457,11 @@ while true; do
   # Remember the ID for the break file check below.
   last_id=$RUNNER_ID
   RUNNER_ID=
-  expired=0
-  if lifetime_reached "$last_id"; then
-    expired=1
-  fi
 
   if [ -n "$RUNNER_ENVIRONMENT" ]; then
     brkfile="${RUNNER_ENVIRONMENT}/${last_id}.brk"
-    # Terminating a runner, through the .trm file or by stopping its microVM,
-    # makes the entrypoint ask the loop to stop. Not when the timer terminated
-    # it: start a new runner.
-    if [ "$expired" = 1 ] && [ -f "$brkfile" ]; then
-      debug "Runner $last_id reached its lifetime, ignoring its break file"
-      rm -f "$brkfile"
-    fi
+    # Remove a lifetime request the runner ended before handling.
+    rm -f "${RUNNER_ENVIRONMENT}/${last_id}.exp"
     if [ -f "$brkfile" ]; then
       break=$(cat "$brkfile")
       rm -f "$brkfile"

@@ -346,6 +346,20 @@ docker_daemon() {
 }
 
 
+# Succeed when the runner is busy with a job, i.e. one of its descendants is a
+# Runner.Worker process.
+runner_busy() {
+  # Space separated list of the PIDs of the runner, and of its descendants.
+  _tree=$(ps_tree "$RUNNER_PID" | tr '\n' ' ')
+  ps -A -o pid,args 2>/dev/null |
+    awk -v tree="$_tree" '
+      BEGIN { n = split(tree, pids, " "); for (i = 1; i <= n; i++) mine[pids[i]] = 1 }
+      NR > 1 && ($1 in mine) && /Runner\.Worker/ { found = 1 }
+      END { exit !found }
+    '
+}
+
+
 runas() {
   if [ "$(id -u)" = "0" ]; then
     if command -v "runuser" >/dev/null 2>&1; then
@@ -503,8 +517,28 @@ if [ -n "$RUNNER_PID" ]; then
   sublog "$RUNNER_LOGDIR/runner.log" "runner" &
   SUBLOG_PID=$!
 
+  expiring=0
   while [ -n "$(running "$RUNNER_PID")" ]; do
     if [ -n "${RUNNER_TOKENFILE:-}" ] && [ -n "${RUNNER_SECRET:-}" ]; then
+      # The runner has reached its lifetime: stop it once idle, i.e. without
+      # cancelling a job, and do not ask the loop to stop.
+      if [ -f "${RUNNER_TOKENFILE%.*}.exp" ]; then
+        expire=$(cat "${RUNNER_TOKENFILE%.*}.exp")
+        if [ "$expire" != "$RUNNER_SECRET" ]; then
+          rm -f "${RUNNER_TOKENFILE%.*}.exp"
+          warn "Expiration found at ${RUNNER_TOKENFILE%.*}.exp, but it does not match the secret"
+        elif runner_busy; then
+          if [ "$expiring" = 0 ]; then
+            verbose "Runner reached its lifetime, stopping it once its job is done"
+            expiring=1
+          fi
+        else
+          rm -f "${RUNNER_TOKENFILE%.*}.exp"
+          verbose "Runner reached its lifetime, stopping it"
+          kill "$RUNNER_PID"
+          runner_unregister 0
+        fi
+      fi
       if [ -f "${RUNNER_TOKENFILE%.*}.trm" ]; then
         break=$(cat "${RUNNER_TOKENFILE%.*}.trm")
         # Handle the request once: the runner might take time to stop, e.g.

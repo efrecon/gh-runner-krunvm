@@ -15,10 +15,11 @@
 #   brk     as ok, and write a .brk file containing the loop secret
 #   brkbad  as ok, and write a .brk file containing a wrong secret
 #   long    as ok, then run until stopped (podman stop, podman rm -f), or
-#           until a .trm file with the loop secret appears. Then, as the
-#           entrypoint does, write the .brk file, and remove the .tkn file on
-#           .trm. When stopped, exit with 143, as podman run does once its
-#           container got TERM. At most for 30 seconds.
+#           until a .trm or .exp file with the loop secret appears. Then, as
+#           the entrypoint does, write the .brk file, unless on .exp, and
+#           remove the .tkn file on .trm and .exp. When stopped, exit with 143,
+#           as podman run does once its container got TERM. At most for 30
+#           seconds.
 # "podman wait" returns once "podman run" has ended.
 #
 # Contrary to the real podman, --rm is not honoured: containers are kept in the
@@ -156,6 +157,12 @@ case "$cmd" in
             printf '%s\n' "$secret" > "${tknfile%.*}.brk"
           fi
           status=143
+          break
+        fi
+        # Lifetime request, handled as the entrypoint does for idle runners.
+        if [ -n "${tknfile:-}" ] && [ -f "${tknfile%.*}.exp" ] \
+            && [ "$(cat "${tknfile%.*}.exp")" = "$secret" ]; then
+          rm -f "${tknfile%.*}.exp" "$tknfile"
           break
         fi
         # Termination request, handled as the entrypoint does.

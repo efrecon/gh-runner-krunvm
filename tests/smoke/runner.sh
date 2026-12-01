@@ -187,30 +187,28 @@ test_lifetime_stops_runner() {
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVMs should be removed"
 }
 
-# With isolation, termination is requested through the .trm file. The
-# entrypoint then asks the loop to stop, which is ignored: the loop goes on.
+# With isolation, the entrypoint is asked to stop the runner once idle,
+# through the .exp file, so jobs are not cancelled, and the loop goes on.
 test_lifetime_requests_termination() {
   setup_envdir
   FAKE_VM_MODE=long run_runner -r 3 -k 1 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
   assert_eq 3 "$(count_lines "$TEST_TMP/podman.runs")" "the loop should go on"
-  assert_eq 3 "$(grep -c 'Requesting termination via' "$TEST_TMP/stderr")"
+  assert_eq 3 "$(grep -c 'terminating it once idle' "$TEST_TMP/stderr")"
   assert_not_contains "$TEST_TMP/stderr" "Break file found"
   assert_not_contains "$TEST_TMP/podman.log" "stop "
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVMs should be removed"
-  assert_eq "" "$(find "$TEST_TMP/env" -name '*.brk')" "no .brk left behind"
+  assert_eq "" "$(find "$TEST_TMP/env" -name '*.brk' -o -name '*.exp')" "nothing left behind"
 }
 
-# Without token file, e.g. removed by the orchestrator, the microVM is stopped
-# instead. The entrypoint also asks the loop to stop then: ignored as well.
-test_lifetime_keeps_loop_when_vm_is_stopped() {
+# The token file is not needed, e.g. once removed by the orchestrator.
+test_lifetime_without_token_file() {
   setup_envdir
   FAKE_VM_MODE=long start_runner -r 2 -k 2
   wait_for 20 vm_running
   find "$TEST_TMP/env" -name '*.tkn' -exec rm -f {} +
   wait_for 30 runner_ended
   assert_eq 2 "$(count_lines "$TEST_TMP/podman.runs")" "the loop should go on"
-  assert_match "$(sed -n 1p "$TEST_TMP/podman.runs")" '^GH-runner-0-'
-  assert_contains "$TEST_TMP/podman.log" "stop $(sed -n 1p "$TEST_TMP/podman.runs")"
+  assert_not_contains "$TEST_TMP/podman.log" "stop "
   assert_not_contains "$TEST_TMP/stderr" "Break file found"
 }
 

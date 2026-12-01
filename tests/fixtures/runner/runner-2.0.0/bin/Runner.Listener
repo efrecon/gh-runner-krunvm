@@ -6,6 +6,8 @@
 #   exit  exit at once, as after an ephemeral job (default)
 #   wait  run until TERM, then exit after $FAKE_RUNNER_TERM_DELAY seconds
 #         (default 0), as when finishing a job
+# When $FAKE_RUNNER_JOB_FOR is set, run a job for that many seconds at start:
+# start Runner.Worker, as the real runner does for jobs.
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
@@ -14,6 +16,9 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 LOG=${TEST_TMP:?"TEST_TMP must be set"}/listener.log
 printf 'started %s\n' "$*" >> "$LOG"
+if [ -n "${FAKE_RUNNER_JOB_FOR:-}" ]; then
+  "$(dirname "$0")/Runner.Worker" "$FAKE_RUNNER_JOB_FOR" &
+fi
 case "${FAKE_RUNNER_MODE:-exit}" in
   exit)
     ;;
