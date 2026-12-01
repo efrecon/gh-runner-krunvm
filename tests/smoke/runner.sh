@@ -153,6 +153,7 @@ start_runner() {
     RUNNER_RUNTIME=podman \
     RUNNER_ENVIRONMENT="${RUNNER_ENVIRONMENT:-}" \
     FAKE_VM_MODE="${FAKE_VM_MODE:-ok}" \
+    FAKE_VM_STOP_DELAY="${FAKE_VM_STOP_DELAY:-0}" \
       "$REPO_ROOTDIR/runner.sh" -v "$@" \
         > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr" &
   RUNNER_SH_PID=$!
@@ -258,4 +259,14 @@ test_term_stops_running_vm() {
   wait_for 20 runner_ended
   assert_match "$(grep '^stop ' "$TEST_TMP/podman.log")" '^stop GH-runner-0-'
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVM should be removed"
+}
+
+# The microVM runs in the background of runner.sh: when stopped, runner.sh
+# waits for it to end, rather than leaving it behind.
+test_term_waits_for_vm_to_end() {
+  FAKE_VM_MODE=long FAKE_VM_STOP_DELAY=2 RUNNER_ENVIRONMENT='' start_runner -r 1
+  wait_for 20 vm_running
+  kill -TERM "$RUNNER_SH_PID"
+  wait_for 20 runner_ended
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.running")" "podman run should have ended"
 }

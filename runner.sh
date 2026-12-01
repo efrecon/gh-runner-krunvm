@@ -388,6 +388,21 @@ cleanup() {
 
   if [ -n "${RUNNER_ID:-}" ]; then
     vm_terminate "$RUNNER_ID"
+    # The microVM runs in the background, see vm_run. Now that it has been
+    # terminated, wait for that process to end, at most 30 seconds, so it
+    # does not outlive this script, e.g. printing after it has exited.
+    if [ -n "${_vm_pid:-}" ]; then
+      # Sleep in the background, so that killing the watchdog kills its sleep.
+      (
+        trap 'kill "$_sleep" 2>/dev/null; exit 0' TERM
+        sleep 30 & _sleep=$!
+        wait "$_sleep"
+        kill "$_vm_pid" 2>/dev/null
+      ) &
+      _watchdog=$!
+      wait "$_vm_pid" 2>/dev/null || true
+      kill "$_watchdog" 2>/dev/null || true
+    fi
     vm_delete "$RUNNER_ID"
   fi
 

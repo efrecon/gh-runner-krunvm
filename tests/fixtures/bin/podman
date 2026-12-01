@@ -18,8 +18,8 @@
 #           until a .trm or .exp file with the loop secret appears. Then, as
 #           the entrypoint does, write the .brk file, unless on .exp, and
 #           remove the .tkn file on .trm and .exp. When stopped, exit with 143,
-#           as podman run does once its container got TERM. At most for 30
-#           seconds.
+#           as podman run does once its container got TERM, after
+#           $FAKE_VM_STOP_DELAY seconds (default 0). At most for 30 seconds.
 # "podman wait" returns once "podman run" has ended.
 #
 # Contrary to the real podman, --rm is not honoured: containers are kept in the
@@ -157,6 +157,7 @@ case "$cmd" in
             printf '%s\n' "$secret" > "${tknfile%.*}.brk"
           fi
           status=143
+          sleep "${FAKE_VM_STOP_DELAY:-0}"
           break
         fi
         # Lifetime request, handled as the entrypoint does for idle runners.
