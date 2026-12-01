@@ -112,15 +112,17 @@ where `/bin/sh` is bash 3.2 and the tools are the BSD ones:
 sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh smoke
 ```
 
-macOS runners are slow to start. [`tests/macos.sh`](./tests/macos.sh) runs the
-same tests in a macOS-like Alpine container on PRs instead, with docker or
-podman: `/bin/sh` is bash 3.2, and the tools are those of [chimerautils], the
-FreeBSD userland that the macOS tools derive from. This is close to macOS, not the
-same: the FreeBSD tools are more recent, `ps` is the one of procps-ng, and the
-kernel is Linux. You can also run it locally:
+macOS runners are slow to start. On PRs, CI runs the same tests in a macOS-like
+Alpine container instead, which
+[`helpers/macos.sh`](./.github/workflows/helpers/macos.sh) prepares: `/bin/sh`
+is bash 3.2, and the tools are those of [chimerautils], the FreeBSD userland
+that the macOS tools derive from. This is close to macOS, not the same: the
+FreeBSD tools are more recent, `ps` is the one of procps-ng, and the kernel is
+Linux. To run it locally:
 
 ```sh
-sh tests/macos.sh
+podman run --rm -v "$PWD:/src:Z,ro" -w /src docker.io/library/bash:3.2 \
+  sh .github/workflows/helpers/macos.sh
 ```
 
 CI also runs these tests in [Darling], which runs the macOS userland,

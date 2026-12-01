@@ -49,7 +49,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Host tests (bash 3.2, BSD tools)
-        run: sh tests/macos.sh
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src docker.io/library/bash:3.2 \
+            sh .github/workflows/helpers/macos.sh
 
   # Experimental: the same tests in Darling, which runs the macOS userland, from
   # Apple's open-source releases, on Linux. A failure might be Darling's.
