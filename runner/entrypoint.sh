@@ -349,14 +349,22 @@ docker_daemon() {
 # Succeed when the runner is busy with a job, i.e. one of its descendants is a
 # Runner.Worker process.
 runner_busy() {
-  # Space separated list of the PIDs of the runner, and of its descendants.
-  _tree=$(ps_tree "$RUNNER_PID" | tr '\n' ' ')
-  ps -A -o pid,args 2>/dev/null |
-    awk -v tree="$_tree" '
-      BEGIN { n = split(tree, pids, " "); for (i = 1; i <= n; i++) mine[pids[i]] = 1 }
-      NR > 1 && ($1 in mine) && /Runner\.Worker/ { found = 1 }
-      END { exit !found }
-    '
+  # PIDs of the runner, and of its descendants, padded with spaces for matching.
+  _tree=" $(ps_tree "$RUNNER_PID" | tr '\n' ' ') "
+  # Capture first: reading ps through a pipe and leaving the loop early could
+  # kill ps with SIGPIPE, and fail the pipeline under pipefail.
+  _procs=$(ps -A -o pid,args 2>/dev/null) || return 1
+  while read -r _pid _args; do
+    case "$_tree" in
+      *" $_pid "*)
+        case "$_args" in
+          *Runner.Worker*) return 0;;
+        esac;;
+    esac
+  done <<EOF
+$_procs
+EOF
+  return 1
 }
 
 
