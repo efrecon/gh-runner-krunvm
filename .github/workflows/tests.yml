@@ -67,21 +67,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Install Darling
-        run: |
-          # Darling uses user namespaces, restricted by AppArmor on Ubuntu.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          mkdir -p "$RUNNER_TEMP/darling"
-          gh release download "$DARLING_VERSION" -R darlinghq/darling \
-            -p 'debs_*.zip' -D "$RUNNER_TEMP/darling"
-          unzip -q -d "$RUNNER_TEMP/darling" "$RUNNER_TEMP"/darling/debs_*.zip
-          # Only the command line, not the GUI.
-          debs=
-          for pkg in core system cli cli-gui-common cli-python2-common; do
-            deb=$(find "$RUNNER_TEMP/darling" -name "darling-${pkg}_*.deb" | head -n 1)
-            debs="$debs $deb"
-          done
-          # shellcheck disable=SC2086 # One argument per package
-          sudo apt-get install -y --no-install-recommends $debs
+        run: .github/workflows/helpers/darling.sh -v "$DARLING_VERSION"
       # Darling runs macOS binaries only: get the macOS jq.
       - name: Install jq for macOS
         run: |
