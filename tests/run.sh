@@ -6,6 +6,10 @@
 #   tests/run.sh tests/unit      # same, as a path
 #   tests/run.sh tests/smoke/runner.sh [...]   # specific files
 #
+# TESTS_SKIP is a space-separated list of patterns, matched against the
+# file:test of every test, e.g. unit/common.sh:test_random_* or *:test_foo,
+# to skip, e.g. when they cannot work in an environment.
+#
 # Every test file defines functions named test_*. Each function is run in its
 # own subshell, with a fresh temporary directory in $TEST_TMP and the fake
 # microVM runtime (tests/fixtures/bin) first in the PATH.
@@ -16,6 +20,8 @@ set -eu
 if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 set -u
+
+TESTS_SKIP=${TESTS_SKIP:-""}
 
 TESTS_ROOTDIR=$( cd -P -- "$(dirname -- "$0")" && pwd -P )
 REPO_ROOTDIR=$( dirname -- "$TESTS_ROOTDIR" )
@@ -46,10 +52,25 @@ done
 
 total=0
 failed=0
+skipped=0
 for file; do
   name=${file#"$TESTS_ROOTDIR"/}
   for t in $(grep -oE '^test_[A-Za-z0-9_]+\(\)' "$file" | tr -d '()'); do
     total=$((total+1))
+    skip=0
+    set -f; # Patterns are matched below, not expanded against files
+    for pattern in $TESTS_SKIP; do
+      # shellcheck disable=SC2254 # Pattern on purpose
+      case "$name:$t" in
+        $pattern) skip=1;;
+      esac
+    done
+    set +f
+    if [ "$skip" = 1 ]; then
+      skipped=$((skipped+1))
+      printf 'ok %d - %s:%s # SKIP\n' "$total" "$name" "$t"
+      continue
+    fi
     tmpdir=$(cd -P -- "$(mktemp -d)" && pwd -P)
     # Collect the status of the test without stopping. Do not use `if` or `||`
     # for this: they would also disable set -e within the test subshell.
@@ -96,4 +117,8 @@ if [ "$failed" -gt 0 ]; then
   printf '# %d of %d test(s) failed\n' "$failed" "$total"
   exit 1
 fi
-printf '# all %d test(s) passed\n' "$total"
+if [ "$skipped" -gt 0 ]; then
+  printf '# all %d test(s) passed, %d skipped\n' "$((total-skipped))" "$skipped"
+else
+  printf '# all %d test(s) passed\n' "$total"
+fi

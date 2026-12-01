@@ -95,6 +95,10 @@ Tests are plain POSIX shell, with no dependencies. Run them with
 Each `test_*` function runs in its own subshell, with a fresh `$TEST_TMP`
 directory.
 
+To skip tests, e.g. that cannot work in an environment, set `TESTS_SKIP` to a
+space-separated list of patterns, matched against the `file:test` of every test,
+e.g. `TESTS_SKIP='unit/common.sh:test_random_* *:test_foo'`.
+
 The scripts under test run with whatever `/bin/sh` is. CI runs the tests with
 dash and bash on Ubuntu, and with busybox ash in Alpine. To run them with ash
 locally:
