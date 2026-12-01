@@ -63,6 +63,8 @@ Tests are plain POSIX shell, with no dependencies. Run them with
   `Runner.Listener` record how they are called. The entrypoint runs as the
   current user, without a docker daemon. These tests need `jq`, as
   `token.sh` does, and pass without running when it is not installed.
+  `tests/unit/docker.sh` tests the docker CLI wrapper of the images,
+  `base/docker.sh`, against a fake client in `tests/fixtures/docker`.
 - `tests/smoke/` runs the real `runner.sh` and `orchestrator.sh` end to end
   against a fake `podman` and `krun` from `tests/fixtures/bin`. The smoke tests
   pin the `podman+krun` runtime, so that a real `msb` on the host is never
