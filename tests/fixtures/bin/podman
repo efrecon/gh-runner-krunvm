@@ -15,9 +15,9 @@
 #   brk     as ok, and write a .brk file containing the loop secret
 #   brkbad  as ok, and write a .brk file containing a wrong secret
 #   long    as ok, then run until stopped (podman stop, podman rm -f), or
-#           until a .trm or .exp file with the loop secret appears. Then, as
-#           the entrypoint does, write the .brk file, unless on .exp, and
-#           remove the .tkn file on .trm and .exp. When stopped, exit with 143,
+#           until a .trm or .xpr file with the loop secret appears. Then, as
+#           the entrypoint does, write the .brk file, unless on .xpr, and
+#           remove the .tkn file on .trm and .xpr. When stopped, exit with 143,
 #           as podman run does once its container got TERM, after
 #           $FAKE_VM_STOP_DELAY seconds (default 0). At most for 30 seconds.
 #   fail    as ok, then exit with 1, as a microVM failing at start
@@ -169,9 +169,9 @@ case "$cmd" in
           break
         fi
         # Lifetime request, handled as the entrypoint does for idle runners.
-        if [ -n "${tknfile:-}" ] && [ -f "${tknfile%.*}.exp" ] \
-            && [ "$(cat "${tknfile%.*}.exp")" = "$secret" ]; then
-          rm -f "${tknfile%.*}.exp" "$tknfile"
+        if [ -n "${tknfile:-}" ] && [ -f "${tknfile%.*}.xpr" ] \
+            && [ "$(cat "${tknfile%.*}.xpr")" = "$secret" ]; then
+          rm -f "${tknfile%.*}.xpr" "$tknfile"
           break
         fi
         # Termination request, handled as the entrypoint does.

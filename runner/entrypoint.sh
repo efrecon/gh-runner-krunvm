@@ -544,18 +544,18 @@ if [ -n "$RUNNER_PID" ]; then
     if [ -n "${RUNNER_TOKENFILE:-}" ] && [ -n "${RUNNER_SECRET:-}" ]; then
       # The runner has reached its lifetime: stop it once idle, i.e. without
       # cancelling a job, and do not ask the loop to stop.
-      if [ -f "${RUNNER_TOKENFILE%.*}.exp" ]; then
-        expire=$(cat "${RUNNER_TOKENFILE%.*}.exp")
+      if [ -f "${RUNNER_TOKENFILE%.*}.xpr" ]; then
+        expire=$(cat "${RUNNER_TOKENFILE%.*}.xpr")
         if [ "$expire" != "$RUNNER_SECRET" ]; then
-          rm -f "${RUNNER_TOKENFILE%.*}.exp"
-          warn "Expiration found at ${RUNNER_TOKENFILE%.*}.exp, but it does not match the secret"
+          rm -f "${RUNNER_TOKENFILE%.*}.xpr"
+          warn "Expiration found at ${RUNNER_TOKENFILE%.*}.xpr, but it does not match the secret"
         elif runner_busy; then
           if [ "$expiring" = 0 ]; then
             verbose "Runner reached its lifetime, stopping it once its job is done"
             expiring=1
           fi
         else
-          rm -f "${RUNNER_TOKENFILE%.*}.exp"
+          rm -f "${RUNNER_TOKENFILE%.*}.xpr"
           verbose "Runner reached its lifetime, stopping it"
           kill "$RUNNER_PID"
           runner_unregister 0

@@ -350,7 +350,7 @@ vm_delete() {
   fi
 }
 
-# Write the secret to the request file passed as an argument, e.g. .trm or .exp,
+# Write the secret to the request file passed as an argument, e.g. .trm or .xpr,
 # for the entrypoint to read. Write to a temporary file in the same directory,
 # then rename it: the entrypoint polls for the file, and would otherwise read an
 # empty or partial secret, and discard the request.
@@ -378,13 +378,13 @@ vm_terminate() {
 # Terminate the runner which identifier is passed as an argument after
 # RUNNER_TERMINATE seconds. Run in the background, see RUNNER_TIMER. With an
 # isolation environment, ask the entrypoint to stop the runner once idle, so
-# that a job is not cancelled, through the .exp file. Otherwise, stop the
+# that a job is not cancelled, through the .xpr file. Otherwise, stop the
 # microVM, job or not: mark the runner first, see vm_run.
 terminate_after() {
   sleep "$RUNNER_TERMINATE"
   if [ -n "$RUNNER_ENVIRONMENT" ]; then
     verbose "Runner $1 has run for $RUNNER_TERMINATE seconds, terminating it once idle"
-    request "${RUNNER_ENVIRONMENT}/${1}.exp"
+    request "${RUNNER_ENVIRONMENT}/${1}.xpr"
   else
     verbose "Runner $1 has run for $RUNNER_TERMINATE seconds, terminating it"
     : > "${RUNNER_TIMERDIR}/$1"
@@ -497,7 +497,7 @@ while true; do
   if [ -n "$RUNNER_ENVIRONMENT" ]; then
     brkfile="${RUNNER_ENVIRONMENT}/${last_id}.brk"
     # Remove a lifetime request the runner ended before handling.
-    rm -f "${RUNNER_ENVIRONMENT}/${last_id}.exp"
+    rm -f "${RUNNER_ENVIRONMENT}/${last_id}.xpr"
     if [ -f "$brkfile" ]; then
       break=$(cat "$brkfile")
       rm -f "$brkfile"

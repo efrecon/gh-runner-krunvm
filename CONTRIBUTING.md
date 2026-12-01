@@ -50,7 +50,7 @@ the VM will kill the GitHub runner process and unregister it. As for
 termination signals, it then creates the `.brk` file.
 
 When a runner has reached the lifetime provided with the command-line option
-`-k`, a file ending with the `.exp` -- for "expired" -- extension is created
+`-k`, a file ending with the `.xpr` -- for "expire" -- extension is created
 instead. The `entrypoint.sh` script then waits for the runner to be idle, i.e.
 for its job to end, if any, before killing and unregistering it. Idleness is
 read from the processes of the runner, so a job accepted at the very moment

@@ -190,7 +190,7 @@ test_lifetime_stops_runner() {
 }
 
 # With isolation, the entrypoint is asked to stop the runner once idle,
-# through the .exp file, so jobs are not cancelled, and the loop goes on.
+# through the .xpr file, so jobs are not cancelled, and the loop goes on.
 test_lifetime_requests_termination() {
   setup_envdir
   FAKE_VM_MODE=long run_runner -r 3 -k 1 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
@@ -199,7 +199,7 @@ test_lifetime_requests_termination() {
   assert_not_contains "$TEST_TMP/stderr" "Break file found"
   assert_not_contains "$TEST_TMP/podman.log" "stop "
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVMs should be removed"
-  assert_eq "" "$(find "$TEST_TMP/env" -name '*.brk' -o -name '*.exp' -o -name '.*')" "nothing left behind"
+  assert_eq "" "$(find "$TEST_TMP/env" -name '*.brk' -o -name '*.xpr' -o -name '.*')" "nothing left behind"
 }
 
 # The token file is not needed, e.g. once removed by the orchestrator.
