@@ -37,3 +37,17 @@ jobs:
             tests/fixtures/bin/* tests/fixtures/curl/* tests/fixtures/docker/* \
             tests/fixtures/github/* tests/fixtures/msb/* tests/fixtures/registry/* \
             tests/fixtures/runner/*/config.sh tests/fixtures/runner/*/bin/*
+
+  # runner.sh and orchestrator.sh might run on macOS, where /bin/sh is bash 3.2
+  # and the tools are the BSD ones. Only the tests of what runs on the host:
+  # the entrypoint, token.sh and docker.sh run in Linux microVMs, the workflow
+  # helpers in Linux CI.
+  macos:
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Host tests (sh)
+        run: sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh smoke

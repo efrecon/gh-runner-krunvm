@@ -104,6 +104,14 @@ podman run --rm -v "$PWD:/src:Z,ro" -w /src alpine:3.20 \
   sh -c 'apk add --no-cache jq >/dev/null && sh tests/run.sh'
 ```
 
+CI also runs the tests of the scripts that run on the host, i.e. `lib/`,
+`runner.sh` and `orchestrator.sh`, on macOS, where `/bin/sh` is bash 3.2 and
+the tools are the BSD ones:
+
+```sh
+sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh smoke
+```
+
 ## Changes to the Installation Scripts
 
 The installation of both images is handled by the [`base.sh`](./base/base.sh)
