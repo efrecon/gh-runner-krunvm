@@ -229,3 +229,16 @@ test_entrypoint_exp_wrong_secret_is_ignored() {
   assert_contains "$TEST_TMP/stderr" "does not match the secret"
   assert_no_file "$TEST_TMP/env/id2.exp" "request discarded"
 }
+
+# TERM to the entrypoint alone, e.g. without dumb-init forwarding it to the
+# process group: the entrypoint stops the runner itself.
+test_entrypoint_term_stops_runner() {
+  mkdir -p "$TEST_TMP/env"
+  FAKE_RUNNER_MODE='wait' start_entrypoint -p o/r -T ghp_x -i id2 -k "$TEST_TMP/env/id2.tkn" -S s3cret
+  wait_for 20 runner_started
+  kill -TERM "$EP_PID"
+  wait_for 10 entrypoint_ended
+  assert_contains "$TEST_TMP/listener.log" "got TERM"
+  assert_eq 1 "$(grep -c '^remove ' "$TEST_TMP/config.log")" "unregistered once"
+  assert_eq "s3cret" "$(cat "$TEST_TMP/env/id2.brk")"
+}

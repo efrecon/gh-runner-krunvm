@@ -464,10 +464,20 @@ if [ "$#" = 0 ]; then
   set -- "${RUNNER_BINROOT%/}/bin/Runner.Listener" run --startuptype service
 fi
 
+# Stop the runner, if started, then unregister it and ask the loop to stop. On
+# INT or TERM, e.g. the microVM being stopped: dumb-init forwards them to the
+# process group, but the runner might not be part of it, or not get them.
+runner_terminate() {
+  if [ -n "${RUNNER_PID:-}" ]; then
+    kill "$RUNNER_PID" 2>/dev/null || true
+  fi
+  runner_unregister 1
+}
+
 # Capture termination signals. Pass a boolean to runner_unregister: don't break
 # the runners microVM creation loop on regular EXIT signals, but break on INT or
 # TERM (i.e. ctrl-c or kill).
-trap 'runner_unregister 1' INT TERM
+trap 'runner_terminate' INT TERM
 trap 'runner_unregister 0' EXIT
 
 # Start the docker daemon. Prefer podman if available (it will be the only one
