@@ -46,6 +46,8 @@ is_true() {
 # shellcheck disable=SC2120 # Function has good default.
 random_string() {
   _rs_len=${1:-7}
+  # cut cannot select 0 characters.
+  [ "$_rs_len" -gt 0 ] || return 0
   _rs_str=
   while [ "${#_rs_str}" -lt "$_rs_len" ]; do
     _rs_str=${_rs_str}$(head -c 256 /dev/urandom | LC_ALL=C tr -dc 'a-zA-Z0-9')
