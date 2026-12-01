@@ -49,6 +49,14 @@ test_help_lists_options() {
   assert_contains "$TEST_TMP/stdout" "-v  Increase verbosity"
 }
 
+# The help prints the current state, but never the PAT, nor the secret.
+test_help_hides_secrets() {
+  run_runner -S s3cretvalue -h || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh -h failed"; }
+  assert_contains "$TEST_TMP/stdout" "RUNNER_PRINCIPAL"
+  assert_not_contains "$TEST_TMP/stdout" "$PAT"
+  assert_not_contains "$TEST_TMP/stdout" "s3cretvalue"
+}
+
 # Regression test: the .brk file written by the VM (with the right secret) must
 # stop the loop after the current runner.
 test_brk_with_secret_stops_loop() {

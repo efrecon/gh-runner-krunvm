@@ -53,7 +53,9 @@ usage() {
     sed -E 's/([a-zA-Z-])\)/-\1/'
   if [ -n "${2:-}" ]; then
     printf '\nCurrent state:\n'
-    set | grep -E "^${2}_" | grep -v 'TOKEN' | sed -E 's/^([A-Z])/  \1/g'
+    # Hide secrets: tokens, the PAT and the secret of the termination files.
+    set | grep -E "^${2}_" | grep -vE '^[A-Z_]*(TOKEN|PAT|SECRET)[A-Z_]*=' |
+      sed -E 's/^([A-Z])/  \1/g'
   fi
   exit "${1:-0}"
 }
