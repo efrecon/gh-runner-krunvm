@@ -199,7 +199,7 @@ test_lifetime_requests_termination() {
   assert_not_contains "$TEST_TMP/stderr" "Break file found"
   assert_not_contains "$TEST_TMP/podman.log" "stop "
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVMs should be removed"
-  assert_eq "" "$(find "$TEST_TMP/env" -name '*.brk' -o -name '*.exp')" "nothing left behind"
+  assert_eq "" "$(find "$TEST_TMP/env" -name '*.brk' -o -name '*.exp' -o -name '.*')" "nothing left behind"
 }
 
 # The token file is not needed, e.g. once removed by the orchestrator.
@@ -247,7 +247,7 @@ test_term_requests_termination_of_running_vm() {
   assert_contains "$TEST_TMP/stderr" "Requesting termination via"
   assert_match "$(grep '^wait ' "$TEST_TMP/podman.log")" '^wait GH-runner-0-'
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVM should be removed"
-  assert_eq "" "$(find "$TEST_TMP/env" -name '*.trm' -o -name '*.tkn')" "termination handled"
+  assert_eq "" "$(find "$TEST_TMP/env" -name '*.trm' -o -name '*.tkn' -o -name '.*')" "termination handled"
 }
 
 # Without isolation, the microVM is stopped. INT, i.e. ctrl+c, is trapped as

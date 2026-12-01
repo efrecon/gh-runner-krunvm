@@ -350,6 +350,16 @@ vm_delete() {
   fi
 }
 
+# Write the secret to the request file passed as an argument, e.g. .trm or .exp,
+# for the entrypoint to read. Write to a temporary file in the same directory,
+# then rename it: the entrypoint polls for the file, and would otherwise read an
+# empty or partial secret, and discard the request.
+request() {
+  _tmp="$(dirname "$1")/.$(basename "$1").$$"
+  printf %s\\n "$RUNNER_SECRET" > "$_tmp"
+  mv -f "$_tmp" "$1"
+}
+
 vm_terminate() {
   # Request for termination through .trm file, whenever possible. Otherwise,
   # just stop the VM.
@@ -357,7 +367,7 @@ vm_terminate() {
       && [ -f "${RUNNER_ENVIRONMENT}/${1}.tkn" ] \
       && [ -n "${RUNNER_SECRET:-}" ]; then
     verbose "Requesting termination via ${RUNNER_ENVIRONMENT}/${1}.trm"
-    printf %s\\n "$RUNNER_SECRET" > "${RUNNER_ENVIRONMENT}/${1}.trm"
+    request "${RUNNER_ENVIRONMENT}/${1}.trm"
     microvm_wait "${RUNNER_PREFIX}-$1"
   else
     microvm_stop "${RUNNER_PREFIX}-$1"
@@ -374,7 +384,7 @@ terminate_after() {
   sleep "$RUNNER_TERMINATE"
   if [ -n "$RUNNER_ENVIRONMENT" ]; then
     verbose "Runner $1 has run for $RUNNER_TERMINATE seconds, terminating it once idle"
-    printf %s\\n "$RUNNER_SECRET" > "${RUNNER_ENVIRONMENT}/${1}.exp"
+    request "${RUNNER_ENVIRONMENT}/${1}.exp"
   else
     verbose "Runner $1 has run for $RUNNER_TERMINATE seconds, terminating it"
     : > "${RUNNER_TIMERDIR}/$1"
