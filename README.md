@@ -99,9 +99,9 @@ for installation on older versions).
 + `jq`
 + A compatible runtime, i.e. either (in order of preference when
   auto-detecting):
-  + [`msb`][msb], the microsandbox CLI. Avoid versions 0.8.2 and 0.8.3: they
-    cannot pull images pinned to the digest of a multi-platform index, as
-    runners are.
+  + [`msb`][msb], the microsandbox CLI, version 0.7.9 or later. Avoid versions
+    0.8.2 and 0.8.3: they cannot pull images pinned to the digest of a
+    multi-platform index, as runners are.
   + `krun` and [`podman`][podman].
   + `krunvm`, its [requirements] and `buildah`
 
