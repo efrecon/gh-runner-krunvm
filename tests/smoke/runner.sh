@@ -41,6 +41,14 @@ setup_envdir() {
   export RUNNER_ENVIRONMENT
 }
 
+# The help is made from the comments of the options. Its sed must be portable,
+# e.g. -E rather than the GNU -r, which macOS might not accept.
+test_help_lists_options() {
+  run_runner -h || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh -h failed"; }
+  assert_contains "$TEST_TMP/stdout" "-k  Lifetime of each runner in seconds"
+  assert_contains "$TEST_TMP/stdout" "-v  Increase verbosity"
+}
+
 # Regression test: the .brk file written by the VM (with the right secret) must
 # stop the loop after the current runner.
 test_brk_with_secret_stops_loop() {
