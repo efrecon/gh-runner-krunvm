@@ -109,14 +109,26 @@ case "$cmd" in
     unlist "$1" "$ENTRYPOINT"
     ;;
   inspect)
-    if ! listed "$1" "$STATE"; then
-      printf 'error: sandbox not found: %s\n' "$1" >&2
+    json=0
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --format) [ "$2" = "json" ] && json=1; shift 2;;
+        *) name=$1; shift;;
+      esac
+    done
+    if ! listed "$name" "$STATE"; then
+      printf 'error: sandbox not found: %s\n' "$name" >&2
       exit 1
     fi
-    if listed "$1" "$STOPPED"; then
-      printf 'Status:               stopped\n'
+    status=Running
+    if listed "$name" "$STOPPED"; then
+      status=Stopped
+    fi
+    # Same layout as the real msb, with fewer fields.
+    if [ "$json" = 1 ]; then
+      printf '{\n  "name": "%s",\n  "status": "%s"\n}\n' "$name" "$status"
     else
-      printf 'Status:               running\n'
+      printf 'Name:                 %s\nStatus:               %s\n' "$name" "$status"
     fi
     ;;
   list)

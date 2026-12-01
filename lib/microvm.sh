@@ -155,9 +155,11 @@ _msb_volume() {
 _MSB_PIDFILE=/run/gh-runner-krunvm.pid
 
 # Succeed when the sandbox passed as an argument is running. msb exec boots
-# stopped sandboxes, so check this before executing anything in them.
+# stopped sandboxes, so check this before executing anything in them. Use the
+# JSON output, its text output is meant for humans.
 _msb_running() {
-  msb inspect "$1" 2>/dev/null | grep -iE '^[[:space:]]*status:[[:space:]]*running' >/dev/null
+  _msb_status=$(msb inspect --format json "$1" 2>/dev/null | jq -r '.status // empty' || true)
+  [ "$(to_lower "$_msb_status")" = "running" ]
 }
 
 # Print the field passed as the third argument, e.g. state or exit_code, of the

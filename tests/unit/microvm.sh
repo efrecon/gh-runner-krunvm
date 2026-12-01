@@ -154,6 +154,7 @@ test_msb_stop_terms_entrypoint_first() {
   printf 'vm\n' > "$TEST_TMP/msb.state"
   printf 'vm\n' > "$TEST_TMP/msb.entrypoint"
   microvm_stop vm 2> "$TEST_TMP/err"
+  assert_contains "$TEST_TMP/msb.log" "inspect --format json vm" "machine-readable status"
   assert_contains "$TEST_TMP/msb.log" "exec --no-stdin vm -- sh -c kill -TERM"
   assert_eq "" "$(cat "$TEST_TMP/msb.entrypoint")" "entrypoint should have ended"
   assert_eq "stop -t 10 vm" "$(tail -n 1 "$TEST_TMP/msb.log")" "sandbox stopped last"
