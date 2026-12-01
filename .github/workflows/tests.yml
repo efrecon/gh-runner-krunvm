@@ -51,6 +51,52 @@ jobs:
       - name: Host tests (bash 3.2, BSD tools)
         run: sh tests/macos.sh
 
+  # Experimental: the same tests in Darling, which runs the macOS userland, from
+  # Apple's open-source releases, on Linux. A failure might be Darling's.
+  darling:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      DARLING_VERSION: v0.1.20260608
+      JQ_VERSION: jq-1.8.1
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Install Darling
+        run: |
+          # Darling uses user namespaces, restricted by AppArmor on Ubuntu.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          mkdir -p "$RUNNER_TEMP/darling"
+          gh release download "$DARLING_VERSION" -R darlinghq/darling \
+            -p 'debs_*.zip' -D "$RUNNER_TEMP/darling"
+          unzip -q -d "$RUNNER_TEMP/darling" "$RUNNER_TEMP"/darling/debs_*.zip
+          # Only the command line, not the GUI.
+          debs=
+          for pkg in core system cli cli-gui-common cli-python2-common; do
+            deb=$(find "$RUNNER_TEMP/darling" -name "darling-${pkg}_*.deb" | head -n 1)
+            debs="$debs $deb"
+          done
+          # shellcheck disable=SC2086 # One argument per package
+          sudo apt-get install -y --no-install-recommends $debs
+      # Darling runs macOS binaries only: get the macOS jq.
+      - name: Install jq for macOS
+        run: |
+          mkdir -p "$RUNNER_TEMP/macos-bin"
+          gh release download "$JQ_VERSION" -R jqlang/jq \
+            -p jq-macos-amd64 -O "$RUNNER_TEMP/macos-bin/jq"
+          chmod +x "$RUNNER_TEMP/macos-bin/jq"
+      # Darling sees the Linux filesystem under /Volumes/SystemRoot.
+      - name: Host tests (Darling)
+        run: |
+          darling shell sh -c "
+            PATH=/Volumes/SystemRoot$RUNNER_TEMP/macos-bin:\$PATH &&
+            cd /Volumes/SystemRoot$GITHUB_WORKSPACE &&
+            sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh smoke"
+
   # runner.sh and orchestrator.sh might run on macOS, where /bin/sh is bash 3.2
   # and the tools are the BSD ones. Only the tests of what runs on the host:
   # the entrypoint, token.sh and docker.sh run in Linux microVMs, the workflow

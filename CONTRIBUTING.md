@@ -123,7 +123,12 @@ kernel is Linux. You can also run it locally:
 sh tests/macos.sh
 ```
 
+CI also runs these tests in [Darling], which runs the macOS userland,
+from Apple's open-source releases, on Linux. This is experimental: the job
+cannot fail the run, and its failures might be Darling's.
+
   [chimerautils]: https://github.com/chimera-linux/chimerautils
+  [Darling]: https://www.darlinghq.org/
 
 ## Changes to the Installation Scripts
 
