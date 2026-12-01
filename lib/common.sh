@@ -38,10 +38,19 @@ is_true() {
   esac
 }
 
+# Print a random string of alphanumerical characters, of the length passed as
+# an argument, 7 by default, without a trailing newline. Read random bytes by
+# chunks, rather than tr reading /dev/urandom until killed by SIGPIPE: when
+# SIGPIPE is ignored, e.g. in GitHub Actions, the BSD tr, e.g. on macOS, does
+# not stop on write errors, and would read forever.
 # shellcheck disable=SC2120 # Function has good default.
 random_string() {
-  # tr is killed by SIGPIPE once head has enough: not an error under pipefail.
-  { LC_ALL=C tr -dc 'a-zA-Z0-9' < /dev/urandom || true; } | head -c "${1:-7}"
+  _rs_len=${1:-7}
+  _rs_str=
+  while [ "${#_rs_str}" -lt "$_rs_len" ]; do
+    _rs_str=${_rs_str}$(head -c 256 /dev/urandom | LC_ALL=C tr -dc 'a-zA-Z0-9')
+  done
+  printf %s "$_rs_str" | cut -c "1-$_rs_len" | tr -d '\n'
 }
 
 usage() {

@@ -43,6 +43,14 @@ test_random_string_default_length() {
   assert_eq 7 "$(random_string | wc -c | tr -d ' ')"
 }
 
+# GitHub Actions starts steps with SIGPIPE ignored, where the BSD tr, e.g. on
+# macOS, would never stop reading /dev/urandom.
+test_random_string_with_sigpipe_ignored() {
+  # shellcheck disable=SC2016 # Expanded by the shell started
+  s=$(with_timeout 10 sh -c 'trap "" PIPE; . "$1"; random_string 12' sh "$REPO_ROOTDIR/lib/common.sh")
+  assert_eq 12 "${#s}"
+}
+
 test_random_string_custom_length_and_charset() {
   s=$(random_string 32)
   assert_eq 32 "${#s}"
