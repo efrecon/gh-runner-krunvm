@@ -16,8 +16,8 @@
 #   brkbad  as ok, and write a .brk file containing a wrong secret
 #   long    as ok, then run until stopped (podman stop, podman rm -f), or
 #           until a .trm file with the loop secret appears. Then, as the
-#           entrypoint does, write the .brk file and remove the .tkn file. At
-#           most for 30 seconds.
+#           entrypoint does, write the .brk file, and remove the .tkn file on
+#           .trm. At most for 30 seconds.
 # "podman wait" returns once "podman run" has ended.
 #
 # Contrary to the real podman, --rm is not honoured: containers are kept in the
@@ -149,6 +149,10 @@ case "$cmd" in
       i=0
       while [ "$i" -lt 300 ]; do
         if listed "$name" "$STOPPED"; then
+          # TERM, as the entrypoint gets it, asks the loop to stop.
+          if [ -n "${tknfile:-}" ]; then
+            printf '%s\n' "$secret" > "${tknfile%.*}.brk"
+          fi
           break
         fi
         # Termination request, handled as the entrypoint does.

@@ -125,7 +125,8 @@ RUNNER_REPEAT=${RUNNER_REPEAT:-"-1"}
 # Secret to be used to request for loop end. Good default is a random string.
 RUNNER_SECRET=${RUNNER_SECRET:-"$(random_string)"}
 
-# Number of seconds after which to terminate (empty for never, the good default)
+# Lifetime of each runner, in seconds: terminate it after that long, and start
+# a new one. Empty for never, the good default.
 RUNNER_TERMINATE=${RUNNER_TERMINATE:-""}
 
 # Runtime to use when managing microVMs.
@@ -164,7 +165,7 @@ while getopts "c:d:D:g:G:i:l:L:m:M:p:k:r:R:s:S:T:u:Uvh-" opt; do
       fi;;
     p) # Principal to authorise the runner for, name of repo, org or enterprise
       RUNNER_PRINCIPAL="$OPTARG";;
-    k) # Kill and terminate after this many seconds
+    k) # Lifetime of each runner in seconds, terminate it then and start a new one
       RUNNER_TERMINATE="$OPTARG";;
     r) # Number of times to repeat the runner loop
       RUNNER_REPEAT="$OPTARG";;
@@ -212,6 +213,9 @@ check_number "$RUNNER_REFRESH" "Image refresh period (in seconds)"
 check_number "$RUNNER_KEEP" "Number of images to keep"
 if [ -n "$RUNNER_TERMINATE" ]; then
   check_positive_number "$RUNNER_TERMINATE" "Runner lifetime (in seconds)"
+  # Where the termination timers mark the runners they terminate. Not in the
+  # isolation environment: it is shared with the microVMs.
+  RUNNER_TIMERDIR=$(mktemp -d)
 fi
 
 # Decide which runner.sh implementation (this is the "entrypoint" of the
@@ -344,11 +348,23 @@ vm_terminate() {
 
 
 # Terminate the runner which identifier is passed as an argument after
-# RUNNER_TERMINATE seconds. Run in the background, see RUNNER_TIMER.
+# RUNNER_TERMINATE seconds. Run in the background, see RUNNER_TIMER. Mark the
+# runner first, see lifetime_reached.
 terminate_after() {
   sleep "$RUNNER_TERMINATE"
   verbose "Runner $1 has run for $RUNNER_TERMINATE seconds, terminating it"
+  : > "${RUNNER_TIMERDIR}/$1"
   vm_terminate "$1"
+}
+
+# Succeed when the runner which identifier is passed as an argument was
+# terminated by its timer, and forget about it.
+lifetime_reached() {
+  if [ -n "${RUNNER_TIMERDIR:-}" ] && [ -f "${RUNNER_TIMERDIR}/$1" ]; then
+    rm -f "${RUNNER_TIMERDIR}/$1"
+    return 0
+  fi
+  return 1
 }
 
 # Cancel the termination timer, if any.
@@ -368,6 +384,9 @@ cleanup() {
     vm_delete "$RUNNER_ID"
   fi
 
+  if [ -n "${RUNNER_TIMERDIR:-}" ]; then
+    rm -rf "$RUNNER_TIMERDIR"
+  fi
   microvm_cleanup
 }
 
@@ -415,10 +434,10 @@ while true; do
 
   RUNNER_ID="${loop}-$(random_string)"
 
-  # Terminate the runner in xx seconds. This is mostly used for demo purposes,
-  # but might help keeping the machines "warm" and actualised (as per the pull
-  # above). Start the timer once the identifier of the runner is known, and
-  # cancel it when the runner ends before.
+  # Terminate the runner in xx seconds, the loop then starts a new one. This
+  # keeps runners waiting for jobs "warm" and actualised (as per the pull
+  # above), and is used for demo purposes. Start the timer once the identifier
+  # of the runner is known, and cancel it when the runner ends before.
   if [ -n "$RUNNER_TERMINATE" ]; then
     verbose "Terminating runner in $RUNNER_TERMINATE seconds"
     terminate_after "$RUNNER_ID" &
@@ -431,17 +450,20 @@ while true; do
   # Remember the ID for the break file check below.
   last_id=$RUNNER_ID
   RUNNER_ID=
-
-  if [ "$RUNNER_REPEAT" -gt 0 ]; then
-    iteration=$((iteration+1))
-    if [ "$iteration" -ge "$RUNNER_REPEAT" ]; then
-      verbose "Reached maximum number of iterations ($RUNNER_REPEAT)"
-      break
-    fi
+  expired=0
+  if lifetime_reached "$last_id"; then
+    expired=1
   fi
 
   if [ -n "$RUNNER_ENVIRONMENT" ]; then
     brkfile="${RUNNER_ENVIRONMENT}/${last_id}.brk"
+    # Terminating a runner, through the .trm file or by stopping its microVM,
+    # makes the entrypoint ask the loop to stop. Not when the timer terminated
+    # it: start a new runner.
+    if [ "$expired" = 1 ] && [ -f "$brkfile" ]; then
+      debug "Runner $last_id reached its lifetime, ignoring its break file"
+      rm -f "$brkfile"
+    fi
     if [ -f "$brkfile" ]; then
       break=$(cat "$brkfile")
       rm -f "$brkfile"
@@ -451,6 +473,15 @@ while true; do
       else
         warn "Break file found at $brkfile, but it does not match the secret"
       fi
+    fi
+  fi
+
+  # After the break file check, so it is consumed for the last runner too.
+  if [ "$RUNNER_REPEAT" -gt 0 ]; then
+    iteration=$((iteration+1))
+    if [ "$iteration" -ge "$RUNNER_REPEAT" ]; then
+      verbose "Reached maximum number of iterations ($RUNNER_REPEAT)"
+      break
     fi
   fi
 done

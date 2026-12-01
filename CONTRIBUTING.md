@@ -43,11 +43,15 @@ able to break the external loop: they are able to create files in the
 into the file to force the exiting handshake.
 
 The same type of handshaking happens when the main runner loop is terminating,
-for example after the life-time period provided with the command-line option
+or when a runner has reached the lifetime provided with the command-line option
 `-k`. In that case, a file containing the secret and ending with the `.trm` --
 for "terminate" -- extension is created in what the VM sees as the
 `/_environment` directory. When such a file is present, the main `entrypoint.sh`
-script inside the VM will kill the GitHub runner process and unregister it.
+script inside the VM will kill the GitHub runner process and unregister it. As
+for termination signals, it then creates the `.brk` file. After a lifetime
+termination, the `runner.sh` loop ignores that file and starts a new runner: it
+remembers which runners its timer terminated, outside of the directory shared
+with the VMs.
 
 ## Tests
 
