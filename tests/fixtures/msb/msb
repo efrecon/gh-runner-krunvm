@@ -20,7 +20,8 @@
 # and exits with $FAKE_MSB_LOGS_STATUS (default 0, e.g. 130 for interrupted).
 # msb jobs --format json reports the job as running while the sandbox is listed
 # in msb.entrypoint, or for the first $FAKE_MSB_JOB_LAGS queries (default 0).
-# Otherwise, and with -a only, as exited with the status of the job. The kill
+# Otherwise, and with -a only, as exited with the status of the job. The first
+# $FAKE_MSB_JOBS_FAILS queries (default 0) fail, as on errors reaching msb. The kill
 # commands sent by lib/microvm.sh act on msb.entrypoint: TERM ends the
 # entrypoint, unless $FAKE_MSB_ENTRYPOINT_IGNORES_TERM is set.
 
@@ -199,6 +200,10 @@ case "$cmd" in
     done
     queries=$(( $(cat "$FAKE_DIR/msb.jobs.queries" 2>/dev/null || echo 0) + 1 ))
     printf '%s\n' "$queries" > "$FAKE_DIR/msb.jobs.queries"
+    if [ "$queries" -le "${FAKE_MSB_JOBS_FAILS:-0}" ]; then
+      printf 'error: control client error: connection refused\n' >&2
+      exit 1
+    fi
     if listed "$name" "$STOPPED"; then
       # Jobs are gone with the sandbox.
       printf '{"items":[]}\n'

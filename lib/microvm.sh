@@ -164,34 +164,43 @@ _msb_running() {
 
 # Print the field passed as the third argument, e.g. state or exit_code, of the
 # job passed as the second argument, in the sandbox passed as the first one.
-# Print nothing when the job is unknown, e.g. the sandbox was stopped.
+# Print nothing when the job is unknown, e.g. the sandbox was stopped. Fail when
+# the jobs cannot be listed: the state of the job is then unknown.
 _msb_job() {
   msb jobs -a --format json "$1" 2>/dev/null |
     jq -r --arg id "$2" --arg field "$3" \
       '.items[]? | select(.id == $id) | .[$field] // empty'
 }
 
-# Succeed when a job, i.e. the entrypoint, runs in the sandbox passed as an
-# argument. The sandbox runs no other jobs.
+# Return 0 when a job, i.e. the entrypoint, runs in the sandbox passed as an
+# argument, 1 when not, and 2 when unknown, i.e. its jobs cannot be listed. The
+# sandbox runs no other jobs.
 _msb_entrypoint_running() {
   _msb_running "$1" || return 1
-  [ -n "$(msb jobs --format json "$1" 2>/dev/null |
-            jq -r '.items[]? | select(.state == "running") | .id')" ]
+  _msb_jobs=$(msb jobs --format json "$1" 2>/dev/null |
+                jq -r '.items[]? | select(.state == "running") | .id') || return 2
+  [ -n "$_msb_jobs" ]
 }
 
 # Send the signal passed as the second argument, e.g. TERM, to the entrypoint
 # of the sandbox passed as the first argument. Succeed when it was signalled.
+# Try when it is unknown whether the entrypoint runs.
 _msb_signal() {
-  _msb_entrypoint_running "$1" || return 1
+  _msb_rc=0
+  _msb_entrypoint_running "$1" || _msb_rc=$?
+  [ "$_msb_rc" = 1 ] && return 1
   msb exec --no-stdin "$1" -- sh -c "kill -$2 \"\$(cat '$_MSB_PIDFILE')\"" >/dev/null 2>&1
 }
 
 # Wait for the entrypoint of the sandbox passed as the first argument to end,
 # at most the number of seconds passed as the second argument, when given. Fail
-# on timeout.
+# on timeout. Keep waiting while it is unknown whether the entrypoint runs.
 _msb_wait_entrypoint() {
   _waited=0
-  while _msb_entrypoint_running "$1"; do
+  while :; do
+    _msb_rc=0
+    _msb_entrypoint_running "$1" || _msb_rc=$?
+    [ "$_msb_rc" = 1 ] && return 0
     if [ -n "${2:-}" ] && [ "$_waited" -ge "$2" ]; then
       return 1
     fi
@@ -316,19 +325,21 @@ microvm_run() {
       _status=0
       msb logs -f --job "$_job" "$KRUNVM_RUNNER_NAME" || _status=$?
       # The state of the job might lag behind the end of its output: check it
-      # a few times before deciding that it still runs.
+      # a few times before deciding that it still runs. A failed query leaves
+      # the state unknown, and is retried as well.
       _tries=0
-      _state=$(_msb_job "$KRUNVM_RUNNER_NAME" "$_job" state || true)
-      while [ "$_state" = "running" ] && [ "$_tries" -lt 5 ]; do
+      _state=$(_msb_job "$KRUNVM_RUNNER_NAME" "$_job" state) || _state=unknown
+      while { [ "$_state" = "running" ] || [ "$_state" = "unknown" ]; } && [ "$_tries" -lt 5 ]; do
         sleep 0.2
         _tries=$((_tries+1))
-        _state=$(_msb_job "$KRUNVM_RUNNER_NAME" "$_job" state || true)
+        _state=$(_msb_job "$KRUNVM_RUNNER_NAME" "$_job" state) || _state=unknown
       done
-      if [ "$_state" = "running" ]; then
-        # msb logs was interrupted, e.g. ctrl+c. Leave the entrypoint running,
-        # for the caller to terminate it through microvm_stop or microvm_wait,
-        # and let it clean up.
-        debug "Entrypoint of sandbox '${KRUNVM_RUNNER_NAME}' still running"
+      if [ "$_state" = "running" ] || [ "$_state" = "unknown" ]; then
+        # msb logs was interrupted, e.g. ctrl+c, or the end of the job cannot
+        # be confirmed. Leave the entrypoint running, for the caller to
+        # terminate it through microvm_stop or microvm_wait, and let it clean
+        # up.
+        debug "Entrypoint of sandbox '${KRUNVM_RUNNER_NAME}' still running, or in an unknown state ($_state)"
         if [ "$_status" = 0 ]; then _status=1; fi
       else
         # The job has ended, or the sandbox was stopped, and the job is gone.

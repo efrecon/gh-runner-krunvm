@@ -413,3 +413,55 @@ test_resolve_token_fields() {
     assert_contains "$TEST_TMP/curl.log" "Authorization: Bearer faketoken"
   done
 }
+
+# A failed query of the jobs leaves the state of the entrypoint unknown: never
+# stop the sandbox then, the runner might still run, and need to unregister.
+test_run_msb_job_query_failure_is_not_completion() {
+  use_fake_msb
+  microvm_runtime msb
+  FAKE_MSB_JOBS_FAILS=100
+  export FAKE_MSB_JOBS_FAILS
+  status=0
+  microvm_run -n vm -e /ep -- img > /dev/null || status=$?
+  [ "$status" != 0 ] || fail "microvm_run should fail when the end cannot be confirmed"
+  assert_not_contains "$TEST_TMP/msb.log" "stop " "sandbox must not be stopped"
+}
+
+# Transient failures are retried, and the exit status of the job kept.
+test_run_msb_job_query_transient_failure() {
+  use_fake_msb
+  microvm_runtime msb
+  FAKE_MSB_JOBS_FAILS=2
+  FAKE_MSB_EXEC_STATUS=3
+  export FAKE_MSB_JOBS_FAILS FAKE_MSB_EXEC_STATUS
+  status=0
+  microvm_run -n vm -e /ep -- img > /dev/null || status=$?
+  assert_eq 3 "$status" "exit status of the entrypoint"
+  assert_contains "$TEST_TMP/msb.log" "stop -f vm" "ended entrypoint, sandbox stopped"
+}
+
+# Waiting goes on while the state of the entrypoint is unknown.
+test_msb_wait_through_job_query_failures() {
+  use_fake_msb
+  microvm_runtime msb
+  printf 'vm\n' > "$TEST_TMP/msb.state"
+  FAKE_MSB_JOBS_FAILS=2
+  export FAKE_MSB_JOBS_FAILS
+  microvm_wait vm
+  assert_eq 3 "$(grep -c '^jobs ' "$TEST_TMP/msb.log")" "two failed queries, then not running"
+  assert_eq "stop -f vm" "$(tail -n 1 "$TEST_TMP/msb.log")" "idle sandbox stopped"
+}
+
+# Stopping still asks the entrypoint to end when its state is unknown.
+test_msb_stop_terms_entrypoint_in_unknown_state() {
+  use_fake_msb
+  microvm_runtime msb
+  printf 'vm\n' > "$TEST_TMP/msb.state"
+  printf 'vm\n' > "$TEST_TMP/msb.entrypoint"
+  FAKE_MSB_JOBS_FAILS=1
+  export FAKE_MSB_JOBS_FAILS
+  microvm_stop vm 2> "$TEST_TMP/err"
+  assert_contains "$TEST_TMP/msb.log" "exec --no-stdin vm -- sh -c kill -TERM"
+  assert_eq "" "$(cat "$TEST_TMP/msb.entrypoint")" "entrypoint should have ended"
+  assert_eq "stop -t 10 vm" "$(tail -n 1 "$TEST_TMP/msb.log")" "sandbox stopped last"
+}
