@@ -104,20 +104,20 @@ podman run --rm -v "$PWD:/src:Z,ro" -w /src alpine:3.24 \
   sh -c 'apk add --no-cache jq >/dev/null && sh tests/run.sh'
 ```
 
-CI also runs the tests of the scripts that run on the host, i.e. `lib/`,
-`runner.sh` and `orchestrator.sh`, on macOS, where `/bin/sh` is bash 3.2 and
-the tools are the BSD ones:
+Once changes are merged, and on demand, CI also runs the tests of the scripts
+that run on the host, i.e. `lib/`, `runner.sh` and `orchestrator.sh`, on macOS,
+where `/bin/sh` is bash 3.2 and the tools are the BSD ones:
 
 ```sh
 sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh smoke
 ```
 
 macOS runners are slow to start. [`tests/macos.sh`](./tests/macos.sh) runs the
-same tests in a macOS-like Alpine container instead, with docker or podman:
-`/bin/sh` is bash 3.2, and the tools are those of [chimerautils], the FreeBSD
-userland that the macOS tools derive from. This is close to macOS, not the
+same tests in a macOS-like Alpine container on PRs instead, with docker or
+podman: `/bin/sh` is bash 3.2, and the tools are those of [chimerautils], the
+FreeBSD userland that the macOS tools derive from. This is close to macOS, not the
 same: the FreeBSD tools are more recent, `ps` is the one of procps-ng, and the
-kernel is Linux. CI runs it on every change, and you can run it locally:
+kernel is Linux. You can also run it locally:
 
 ```sh
 sh tests/macos.sh
