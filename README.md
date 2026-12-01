@@ -153,8 +153,13 @@ To migrate to `msb`, check the following:
   `RUNNER_KEEP` (default `2`, `0` to keep all) most recently pulled ones, and
   the ones still in use. When the registry cannot be queried, e.g. a private
   image, the tag is used as is.
-+ **Stopping**: when a sandbox does not stop within
-  `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`), it is killed.
++ **Stopping**: `msb stop` powers sandboxes off without giving their processes
+  time to clean up. Instead, the entrypoint gets `TERM` first, so the runner
+  can unregister from GitHub, and the sandbox is stopped once it has ended, or
+  after `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`). A sandbox that
+  does not stop within the same time is killed. The entrypoint runs as a
+  detached `msb` job: interrupting the scripts, e.g. with `ctrl+c`, does not
+  kill it before it has unregistered.
 
 ## GitHub Token
 

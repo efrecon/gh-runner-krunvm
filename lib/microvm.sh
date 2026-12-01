@@ -19,8 +19,9 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 # reach the host itself.
 : "${KRUNVM_RUNNER_MSB_NET:="public"}"
 
-# Seconds to wait for a sandbox to stop gracefully before killing it, when
-# using the msb runtime. Same as the podman default.
+# Seconds to wait for the entrypoint to end after TERM, then for the sandbox to
+# stop gracefully before killing it, when using the msb runtime. Same as the
+# podman default.
 : "${KRUNVM_RUNNER_MSB_STOP_TIMEOUT:="10"}"
 
 # Maximum time, in seconds, for each registry request when resolving the digest
@@ -145,6 +146,40 @@ _msb_volume() {
 }
 
 
+# File, inside msb sandboxes, holding the PID of the entrypoint run by
+# microvm_run. msb stop powers the sandbox off right after signalling its
+# processes, so the entrypoint is signalled through this PID instead, and given
+# time to clean up, e.g. unregister the runner.
+_MSB_PIDFILE=/run/gh-runner-krunvm.pid
+
+# Succeed when the sandbox passed as an argument is running. msb exec boots
+# stopped sandboxes, so check this before executing anything in them.
+_msb_running() {
+  msb inspect "$1" 2>/dev/null | grep -iE '^[[:space:]]*status:[[:space:]]*running' >/dev/null
+}
+
+# Send the signal passed as the second argument, e.g. TERM or 0, to the
+# entrypoint of the sandbox passed as the first argument. Succeed when the
+# entrypoint was running, i.e. could be signalled.
+_msb_signal() {
+  _msb_running "$1" || return 1
+  msb exec --no-stdin "$1" -- sh -c "kill -$2 \"\$(cat '$_MSB_PIDFILE')\"" >/dev/null 2>&1
+}
+
+# Wait for the entrypoint of the sandbox passed as the first argument to end,
+# at most the number of seconds passed as the second argument, when given. Fail
+# on timeout.
+_msb_wait_entrypoint() {
+  _waited=0
+  while _msb_signal "$1" 0; do
+    if [ -n "${2:-}" ] && [ "$_waited" -ge "$2" ]; then
+      return 1
+    fi
+    sleep 1
+    _waited=$((_waited+1))
+  done
+}
+
 # Create, and boot, an idle sandbox for the image passed as an argument, from
 # the options parsed by microvm_run. The image command is not started.
 _msb_create() {
@@ -240,20 +275,40 @@ microvm_run() {
   case "$KRUNVM_RUNNER_RUNTIME" in
     msb)
       # Without a terminal, msb run only prints the output of its command once
-      # it has ended. Instead, boot an idle sandbox and run the entrypoint in it
-      # with msb exec --stream: output is relayed as it comes, and the exit
-      # status of the entrypoint is kept, which msb wait does not report.
+      # it has ended. msb exec --stream relays output as it comes, but kills
+      # its command with SIGKILL when interrupted, e.g. ctrl+c, so the runner
+      # cannot unregister. Instead, boot an idle sandbox, and run the entrypoint
+      # in it as a detached job, which lives on its own. Relay its output as it
+      # comes with msb logs, and collect its exit status with msb attach, as
+      # msb wait does not report it.
       _msb_create "$1" || return
       shift
       verbose "Starting entrypoint $KRUNVM_RUNNER_ENTRYPOINT in sandbox '${KRUNVM_RUNNER_NAME}'"
-      trace "Running: msb exec --no-stdin --stream $KRUNVM_RUNNER_NAME -- $KRUNVM_RUNNER_ENTRYPOINT $*"
+      trace "Running: msb exec -d --no-stdin $KRUNVM_RUNNER_NAME -- $KRUNVM_RUNNER_ENTRYPOINT $*"
+      # Record the PID of the entrypoint for microvm_stop and microvm_wait.
+      # exec keeps the PID of the wrapper shell.
+      # shellcheck disable=SC2016 # Expanded by the shell in the sandbox
+      _job=$(msb exec -d --no-stdin "$KRUNVM_RUNNER_NAME" --               sh -c 'echo "$$" > "$0" && exec "$@"' "$_MSB_PIDFILE"                 "$KRUNVM_RUNNER_ENTRYPOINT" "$@" </dev/null) || return
+      debug "Entrypoint runs as job $_job"
+      # Replays output from the start, and ends with the job, or the sandbox.
       _status=0
-      msb exec --no-stdin --stream "$KRUNVM_RUNNER_NAME" -- "$KRUNVM_RUNNER_ENTRYPOINT" "$@" || _status=$?
-      # The sandbox idles once the entrypoint has ended. Stop it, so that it
-      # ends as with msb run, and msb wait returns. Nothing runs in it anymore:
-      # there is no need to wait. It might also already be stopped or removed.
-      if ! msb stop -f "$KRUNVM_RUNNER_NAME" >/dev/null 2>&1; then
-        debug "Sandbox '${KRUNVM_RUNNER_NAME}' already stopped"
+      msb logs -f --job "$_job" "$KRUNVM_RUNNER_NAME" || _status=$?
+      if _msb_signal "$KRUNVM_RUNNER_NAME" 0; then
+        # msb logs was interrupted, e.g. ctrl+c. Leave the entrypoint running,
+        # for the caller to terminate it through microvm_stop or microvm_wait,
+        # and let it clean up.
+        debug "Entrypoint of sandbox '${KRUNVM_RUNNER_NAME}' still running"
+        if [ "$_status" = 0 ]; then _status=1; fi
+      else
+        # The job has ended: msb attach returns its exit status at once.
+        _status=0
+        msb attach --read-only --job "$_job" "$KRUNVM_RUNNER_NAME" >/dev/null 2>&1 || _status=$?
+        # The sandbox idles once the entrypoint has ended. Stop it, so that it
+        # ends as with msb run. Nothing runs in it anymore: there is no need to
+        # wait. It might also already be stopped or removed.
+        if ! msb stop -f "$KRUNVM_RUNNER_NAME" >/dev/null 2>&1; then
+          debug "Sandbox '${KRUNVM_RUNNER_NAME}' already stopped"
+        fi
       fi
       return "$_status"
       ;;
@@ -316,7 +371,13 @@ microvm_wait() {
 
   case "$KRUNVM_RUNNER_RUNTIME" in
     msb)
-      msb wait "$1";;
+      # The sandbox idles once its entrypoint has ended, and only microvm_run
+      # stops it then, which might have been interrupted. Wait for the
+      # entrypoint instead, and stop the sandbox once it has ended.
+      _msb_wait_entrypoint "$1"
+      if _msb_running "$1"; then
+        msb stop -f "$1" >/dev/null 2>&1 || true
+      fi;;
     podman*)
       podman wait "$1";;
     krunvm)
@@ -344,6 +405,15 @@ microvm_stop() {
 
   case "$KRUNVM_RUNNER_RUNTIME" in
     msb)
+      # msb stop powers the sandbox off right after signalling its processes,
+      # so they have no time to clean up. As podman stop, send TERM to the
+      # entrypoint, and give it some time to end, e.g. unregister the runner.
+      if _msb_signal "$1" TERM; then
+        verbose "Waiting up to ${KRUNVM_RUNNER_MSB_STOP_TIMEOUT}s for the entrypoint of sandbox '$1' to end"
+        if ! _msb_wait_entrypoint "$1" "$KRUNVM_RUNNER_MSB_STOP_TIMEOUT"; then
+          warn "Entrypoint of sandbox '$1' did not end within ${KRUNVM_RUNNER_MSB_STOP_TIMEOUT}s, stopping the sandbox"
+        fi
+      fi
       # Without a timeout, msb stop waits forever. Give the sandbox the same
       # grace period as podman, then kill it.
       if ! msb stop -t "$KRUNVM_RUNNER_MSB_STOP_TIMEOUT" "$1"; then
