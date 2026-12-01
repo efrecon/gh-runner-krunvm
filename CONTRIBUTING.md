@@ -52,7 +52,10 @@ termination signals, it then creates the `.brk` file.
 When a runner has reached the lifetime provided with the command-line option
 `-k`, a file ending with the `.exp` -- for "expired" -- extension is created
 instead. The `entrypoint.sh` script then waits for the runner to be idle, i.e.
-for its job to end, if any, before killing and unregistering it. It does not
+for its job to end, if any, before killing and unregistering it. Idleness is
+read from the processes of the runner, so a job accepted at the very moment
+the runner is stopped is still cancelled: neither the runner nor GitHub offer a
+way to stop accepting jobs first. It does not
 create the `.brk` file: the `runner.sh` loop starts a new runner. Without
 isolation, there is no directory to communicate through: the microVM is
 stopped, even when its runner runs a job.

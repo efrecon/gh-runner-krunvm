@@ -347,7 +347,11 @@ docker_daemon() {
 
 
 # Succeed when the runner is busy with a job, i.e. one of its descendants is a
-# Runner.Worker process.
+# Runner.Worker process. This is a snapshot, not synchronised with job
+# acceptance: a job accepted between this check and stopping the runner is
+# cancelled. Neither the runner nor GitHub offer such a synchronisation:
+# Runner.Listener cancels its job on TERM, has no mode to stop accepting jobs,
+# and GitHub forces the removal of runners, busy or not.
 runner_busy() {
   # PIDs of the runner, and of its descendants, padded with spaces for matching.
   _tree=" $(ps_tree "$RUNNER_PID" | tr '\n' ' ') "
