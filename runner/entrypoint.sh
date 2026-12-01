@@ -225,33 +225,41 @@ runner_configure() {
 runner_unregister() {
   trap - INT TERM EXIT
 
-  # Remember or request (again) a runner registration token
+  # Unregister the runner, then let the loop know whether to stop
   if [ "${1:-0}" = "1" ]; then
     verbose "Caught termination signal/request, unregistering runner"
   else
     verbose "Caught regular exit signal, unregistering runner"
   fi
+  # Registration tokens expire after one hour: prefer a fresh remove token, when
+  # a PAT is available. Otherwise, fall back to the registration token, read
+  # (back) from the token file, when it exists.
+  _remove_token=
   if [ -n "${RUNNER_PAT:-}" ]; then
+    verbose "Requesting runner remove token with PAT"
+    if ! _remove_token=$( TOKEN_VERBOSE=$RUNNER_VERBOSE \
+                          "$RUNNER_ROOTDIR/token.sh" \
+                            -g "$RUNNER_GITHUB" \
+                            -k remove \
+                            -l "$RUNNER_LOG" \
+                            -p "$RUNNER_PRINCIPAL" \
+                            -s "$RUNNER_SCOPE" \
+                            -T "$RUNNER_PAT" ); then
+      warn "Could not acquire a runner remove token, using registration token"
+      _remove_token=
+    fi
+  fi
+  if [ -z "$_remove_token" ]; then
     if [ -n "${RUNNER_TOKENFILE:-}" ] && [ -f "$RUNNER_TOKENFILE" ]; then
       verbose "Reading runner token from $RUNNER_TOKENFILE"
       RUNNER_TOKEN=$(cat "$RUNNER_TOKENFILE")
     fi
-
-    if [ -z "${RUNNER_TOKEN:-}" ]; then
-      verbose "Requesting (back) runner token with PAT"
-      RUNNER_TOKEN=$( TOKEN_VERBOSE=$RUNNER_VERBOSE \
-                      "$RUNNER_ROOTDIR/token.sh" \
-                        -g "$RUNNER_GITHUB" \
-                        -l "$RUNNER_LOG" \
-                        -p "$RUNNER_PRINCIPAL" \
-                        -s "$RUNNER_SCOPE" \
-                        -T "$RUNNER_PAT" )
-    fi
+    _remove_token=${RUNNER_TOKEN:-}
   fi
 
   # Remove the runner from GitHub
   verbose "Removing runner at GitHub"
-  runner_control config.sh remove --token "$RUNNER_TOKEN"
+  runner_control config.sh remove --token "$_remove_token"
 
   # Remove the runner token file, this is so callers can detect removal and act
   # accordingly -- if necessary.

@@ -32,16 +32,22 @@ TOKEN_SCOPE=${TOKEN_SCOPE:-"repo"}
 # relevant scope.
 TOKEN_PRINCIPAL=${TOKEN_PRINCIPAL:-""}
 
+# Kind of token to request: registration, to register runners, or remove, to
+# unregister them. Both expire after one hour.
+TOKEN_KIND=${TOKEN_KIND:-"registration"}
+
 # shellcheck source=SCRIPTDIR/../lib/common.sh
 . "$TOKEN_ROOTDIR/../lib/common.sh"
 
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Acquire a runner token from GitHub API"
 
-while getopts "g:l:p:s:T:vh-" opt; do
+while getopts "g:k:l:p:s:T:vh-" opt; do
   case "$opt" in
     g) # GitHub host
       TOKEN_GITHUB="$OPTARG";;
+    k) # Kind of token, registration (default) or remove
+      TOKEN_KIND="$OPTARG";;
     l) # Where to send logs
       TOKEN_LOG="$OPTARG";;
     p) # Principal to authorise the runner for, name of repo, org or enterprise
@@ -76,7 +82,7 @@ else
   TOKEN_APIURL="https://${TOKEN_GITHUB}/api/${TOKEN_API_VERSION}"
 fi
 
-# Construct the URL to request the registration token from
+# Construct the URL to request the token from
 case "$TOKEN_SCOPE" in
   org*)
     TOKEN_URL="${TOKEN_APIURL}/orgs";;
@@ -87,9 +93,16 @@ case "$TOKEN_SCOPE" in
   *)
     error "Invalid scope, must be one of repo, org or enterprise";;
 esac
-TOKEN_URL=${TOKEN_URL}/${TOKEN_PRINCIPAL}/actions/runners/registration-token
+case "$TOKEN_KIND" in
+  reg*)
+    TOKEN_URL=${TOKEN_URL}/${TOKEN_PRINCIPAL}/actions/runners/registration-token;;
+  rem*)
+    TOKEN_URL=${TOKEN_URL}/${TOKEN_PRINCIPAL}/actions/runners/remove-token;;
+  *)
+    error "Invalid kind of token, must be one of registration or remove";;
+esac
 
-verbose "Requesting runner token from ${TOKEN_URL}"
+verbose "Requesting runner $TOKEN_KIND token from ${TOKEN_URL}"
 curl \
   -fsSL \
   -XPOST \
@@ -97,4 +110,5 @@ curl \
   -H "Authorization: token ${TOKEN_PAT}" \
   -H "Accept: application/vnd.github.${TOKEN_API_VERSION}+json" \
   "$TOKEN_URL" |
-  jq -r '.token'
+  # Fail, rather than print null, when the answer has no token.
+  jq -er '.token // empty'

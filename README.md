@@ -164,9 +164,10 @@ To migrate to `msb`, check the following:
 ## GitHub Token
 
 The [runner] script requires a [PAT] to register the runners at the principal.
-The token is only used to request registration tokens, both to register and to
-remove runners, through the [registration token] endpoint of the repository,
-organisation or enterprise. Its owner must be an administrator of the principal.
+The token is only used to request short-lived tokens from the repository,
+organisation or enterprise: a [registration token] to register runners, and a
+[remove token] to unregister them. Both require the same permissions. Its owner
+must be an administrator of the principal.
 Give the token the following permissions, depending on the scope (`-s`) of the
 runners. Nothing else is needed.
 
@@ -183,6 +184,7 @@ approved before they can be used. *Metadata* read access is always included.
 
   [PAT]: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
   [registration token]: https://docs.github.com/en/rest/actions/self-hosted-runners#create-a-registration-token-for-a-repository
+  [remove token]: https://docs.github.com/en/rest/actions/self-hosted-runners#create-a-remove-token-for-a-repository
 
 ## Limitations
 
