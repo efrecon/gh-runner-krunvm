@@ -48,12 +48,23 @@ test_run_builds_msb_command() {
   use_fake_msb
   microvm_runtime msb
   microvm_run -n vm -c 2 -m 512 -d 9.9.9.9 -e /ep -v /a:/b -v /c:/d:ro -- img -x y
-  log=$TEST_TMP/msb.log
-  assert_contains "$log" "run "
-  assert_contains "$log" "--volume /a:/b "
-  assert_contains "$log" "--volume /c:/d:ro "
-  assert_contains "$log" "--cpus 2 --memory 512M --name vm --no-stdin --dns-nameserver 9.9.9.9 --net public --entrypoint /ep img -- -x y"
+  # Create an idle sandbox, run the entrypoint in it, then stop the sandbox.
+  assert_eq "create --name vm --dns-nameserver 9.9.9.9 --net public --cpus 2 --memory 512M --volume /a:/b --volume /c:/d:ro img
+exec --no-stdin --stream vm -- /ep -x y
+stop -f vm" "$(cat "$TEST_TMP/msb.log")"
   assert_eq "vm" "$(cat "$TEST_TMP/msb.state")"
+}
+
+test_run_msb_relays_entrypoint_output_and_status() {
+  use_fake_msb
+  microvm_runtime msb
+  FAKE_MSB_EXEC_STATUS=3
+  export FAKE_MSB_EXEC_STATUS
+  status=0
+  microvm_run -n vm -e /ep -- img a b > "$TEST_TMP/out" || status=$?
+  assert_eq 3 "$status" "exit status of the entrypoint"
+  assert_contains "$TEST_TMP/out" "fake exec: /ep a b"
+  assert_contains "$TEST_TMP/msb.log" "stop -f vm" "sandbox stopped even on failure"
 }
 
 test_msb_volume_drops_selinux_options() {
@@ -79,7 +90,7 @@ test_run_msb_omits_zero_resources() {
   KRUNVM_RUNNER_MSB_NET=all
   microvm_run -n vm -e /ep -- img
   log=$TEST_TMP/msb.log
-  assert_contains "$log" "run --name vm --no-stdin --dns-nameserver 1.1.1.1 --net all --entrypoint /ep img --"
+  assert_contains "$log" "create --name vm --dns-nameserver 1.1.1.1 --net all img"
   assert_not_contains "$log" "--cpus"
   assert_not_contains "$log" "--memory"
 }

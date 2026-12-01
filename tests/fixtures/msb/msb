@@ -9,6 +9,8 @@
 #   msb.images one line per cached image: <pull time> <reference>, pulls add
 #              to it, with an increasing pull time
 #   msb.inuse  references of images used by sandboxes, cannot be removed
+# msb exec prints its command to stdout, and exits with $FAKE_MSB_EXEC_STATUS
+# (default 0). It fails when the sandbox does not exist.
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
@@ -86,14 +88,28 @@ case "$cmd" in
       mv -f "$STATE.tmp" "$STATE"
     fi
     ;;
-  run)
+  create)
     while [ "$#" -gt 0 ]; do
       case "$1" in
         --name) printf '%s\n' "$2" >> "$STATE"; shift 2;;
-        --) break;;
         *) shift;;
       esac
     done
+    ;;
+  exec)
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --) shift; break;;
+        -*) shift;;
+        *) name=$1; shift;;
+      esac
+    done
+    if ! [ -f "$STATE" ] || ! grep -qxF -- "${name:-}" "$STATE"; then
+      printf 'fake msb: no sandbox %s\n' "${name:-}" >&2
+      exit 1
+    fi
+    printf 'fake exec: %s\n' "$*"
+    exit "${FAKE_MSB_EXEC_STATUS:-0}"
     ;;
   *)
     printf 'fake msb: unsupported command %s\n' "$cmd" >&2

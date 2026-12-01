@@ -114,7 +114,7 @@ test_msb_runs_image_by_digest() {
   PATH="$TESTS_ROOTDIR/fixtures/msb:$TESTS_ROOTDIR/fixtures/curl:$PATH"
   RUNNER_RUNTIME=msb run_runner -i ghcr.io/o/i:latest -r 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
   assert_contains "$TEST_TMP/msb.log" "pull ghcr.io/o/i@sha256:feedface"
-  assert_eq 2 "$(grep '^run ' "$TEST_TMP/msb.log" | grep -c 'ghcr.io/o/i@sha256:feedface')" "both runners by digest"
+  assert_eq 2 "$(grep '^create ' "$TEST_TMP/msb.log" | grep -c 'ghcr.io/o/i@sha256:feedface')" "both runners by digest"
   assert_eq 1 "$(grep -c '^-sSI' "$TEST_TMP/curl.log")" "resolved once within the refresh period"
 }
 

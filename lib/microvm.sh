@@ -13,7 +13,7 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 # automatically selected, in that order of preference.
 : "${KRUNVM_RUNNER_RUNTIME:=""}"
 
-# Network profile passed to `msb run --net` when using the msb runtime. The
+# Network profile passed to `msb create --net` when using the msb runtime. The
 # default, public, only lets (possibly untrusted) jobs reach the public
 # internet. Use e.g. public,private to also reach LAN hosts, or all to also
 # reach the host itself.
@@ -145,6 +145,36 @@ _msb_volume() {
 }
 
 
+# Create, and boot, an idle sandbox for the image passed as an argument, from
+# the options parsed by microvm_run. The image command is not started.
+_msb_create() {
+  KRUNVM_RUNNER_IMAGE=$1
+  # Note: reset arguments!
+  set -- \
+    --name "$KRUNVM_RUNNER_NAME" \
+    --dns-nameserver "$KRUNVM_RUNNER_DNS" \
+    --net "$KRUNVM_RUNNER_MSB_NET"
+  if [ "$KRUNVM_RUNNER_CPUS" != "0" ]; then
+    set -- "$@" --cpus "$KRUNVM_RUNNER_CPUS"
+  fi
+  if [ "$KRUNVM_RUNNER_MEM" != "0" ]; then
+    set -- "$@" --memory "${KRUNVM_RUNNER_MEM}M"
+  fi
+  if [ -n "$KRUNVM_RUNNER_VOLS" ]; then
+    while IFS= read -r mount || [ -n "$mount" ]; do
+      if [ -n "$mount" ]; then
+        set -- "$@" --volume "$(_msb_volume "$mount")"
+      fi
+    done <<EOF
+$(printf %s\\n "$KRUNVM_RUNNER_VOLS")
+EOF
+  fi
+  verbose "Creating sandbox '${KRUNVM_RUNNER_NAME}' from $KRUNVM_RUNNER_IMAGE"
+  trace "Running: msb create $* $KRUNVM_RUNNER_IMAGE"
+  msb create "$@" "$KRUNVM_RUNNER_IMAGE"
+}
+
+
 _krunvm_create() {
   KRUNVM_RUNNER_IMAGE=$1
   verbose "Creating microVM '${KRUNVM_RUNNER_NAME}', $KRUNVM_RUNNER_CPUS vCPUs, ${KRUNVM_RUNNER_MEM}M memory"
@@ -209,37 +239,23 @@ microvm_run() {
 
   case "$KRUNVM_RUNNER_RUNTIME" in
     msb)
-      _image=$1
+      # Without a terminal, msb run only prints the output of its command once
+      # it has ended. Instead, boot an idle sandbox and run the entrypoint in it
+      # with msb exec --stream: output is relayed as it comes, and the exit
+      # status of the entrypoint is kept, which msb wait does not report.
+      _msb_create "$1" || return
       shift
-      # Note: reset arguments! Image and entrypoint arguments come last, the
-      # arguments after -- are passed to the overridden entrypoint.
-      set -- \
-        --name "$KRUNVM_RUNNER_NAME" \
-        --no-stdin \
-        --dns-nameserver "$KRUNVM_RUNNER_DNS" \
-        --net "$KRUNVM_RUNNER_MSB_NET" \
-        --entrypoint "$KRUNVM_RUNNER_ENTRYPOINT" \
-        "$_image" \
-        -- \
-        "$@"
-      if [ "$KRUNVM_RUNNER_MEM" != "0" ]; then
-        set -- --memory "${KRUNVM_RUNNER_MEM}M" "$@"
+      verbose "Starting entrypoint $KRUNVM_RUNNER_ENTRYPOINT in sandbox '${KRUNVM_RUNNER_NAME}'"
+      trace "Running: msb exec --no-stdin --stream $KRUNVM_RUNNER_NAME -- $KRUNVM_RUNNER_ENTRYPOINT $*"
+      _status=0
+      msb exec --no-stdin --stream "$KRUNVM_RUNNER_NAME" -- "$KRUNVM_RUNNER_ENTRYPOINT" "$@" || _status=$?
+      # The sandbox idles once the entrypoint has ended. Stop it, so that it
+      # ends as with msb run, and msb wait returns. Nothing runs in it anymore:
+      # there is no need to wait. It might also already be stopped or removed.
+      if ! msb stop -f "$KRUNVM_RUNNER_NAME" >/dev/null 2>&1; then
+        debug "Sandbox '${KRUNVM_RUNNER_NAME}' already stopped"
       fi
-      if [ "$KRUNVM_RUNNER_CPUS" != "0" ]; then
-        set -- --cpus "$KRUNVM_RUNNER_CPUS" "$@"
-      fi
-      if [ -n "$KRUNVM_RUNNER_VOLS" ]; then
-        while IFS= read -r mount || [ -n "$mount" ]; do
-          if [ -n "$mount" ]; then
-            set -- --volume "$(_msb_volume "$mount")" "$@"
-          fi
-        done <<EOF
-$(printf %s\\n "$KRUNVM_RUNNER_VOLS")
-EOF
-      fi
-      verbose "Starting sandbox '${KRUNVM_RUNNER_NAME}' with entrypoint $KRUNVM_RUNNER_ENTRYPOINT"
-      trace "Running: msb run $*"
-      msb run "$@"
+      return "$_status"
       ;;
     podman*)
       set -- \
