@@ -57,6 +57,14 @@ test_help_hides_secrets() {
   assert_not_contains "$TEST_TMP/stdout" "s3cretvalue"
 }
 
+# Only whole parts of names, not e.g. the PAT of RUNNER_PATTERN.
+test_help_shows_other_variables() {
+  RUNNER_PATTERN=visible
+  export RUNNER_PATTERN
+  run_runner -h || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh -h failed"; }
+  assert_contains "$TEST_TMP/stdout" "RUNNER_PATTERN="
+}
+
 # Regression test: the .brk file written by the VM (with the right secret) must
 # stop the loop after the current runner.
 test_brk_with_secret_stops_loop() {

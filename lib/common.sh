@@ -65,7 +65,7 @@ usage() {
   if [ -n "${2:-}" ]; then
     printf '\nCurrent state:\n'
     # Hide secrets: tokens, the PAT and the secret of the termination files.
-    set | grep -E "^${2}_" | grep -vE '^[A-Z_]*(TOKEN|PAT|SECRET)[A-Z_]*=' |
+    set | grep -E "^${2}_" | grep -vE '^[A-Z_]*_(TOKEN|PAT|SECRET)(_[A-Z_]*)?=' |
       sed -E 's/^([A-Z])/  \1/g'
   fi
   exit "${1:-0}"
