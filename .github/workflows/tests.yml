@@ -7,10 +7,12 @@ on:
     branches:
       - main
   pull_request:
+  workflow_dispatch:
 
 jobs:
   tests:
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -24,7 +26,7 @@ jobs:
       # In Alpine, /bin/sh is busybox ash, and the tools are busybox as well.
       - name: Unit and smoke tests (busybox ash)
         run: |
-          docker run --rm -v "$PWD:/src:ro" -w /src alpine:3.20 \
+          docker run --rm -v "$PWD:/src:ro" -w /src alpine:3.24 \
             sh -c 'apk add --no-cache jq >/dev/null && sh tests/run.sh'
       # Also lint when tests have failed, so all problems show in one run.
       - name: Shellcheck
@@ -37,3 +39,40 @@ jobs:
             tests/fixtures/bin/* tests/fixtures/curl/* tests/fixtures/docker/* \
             tests/fixtures/github/* tests/fixtures/msb/* tests/fixtures/registry/* \
             tests/fixtures/runner/*/config.sh tests/fixtures/runner/*/bin/*
+
+  # The tests of the scripts that run on the host, with bash 3.2 and BSD tools,
+  # as on macOS, but on Linux, where runners start quickly.
+  macos-like:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      # Pinned, so the release of Alpine, which chimerautils is installed on
+      # top of, does not change under our feet.
+      - name: Host tests (bash 3.2, BSD tools)
+        env:
+          IMAGE: docker.io/library/bash:3.2.57-alpine3.22@sha256:2556c2da19c32c1614d318645c73a7bf64d38be21cf69e98e3ca51f053983719
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src "$IMAGE" \
+            sh .github/workflows/helpers/macos.sh
+
+  # runner.sh and orchestrator.sh might run on macOS, where /bin/sh is bash 3.2
+  # and the tools are the BSD ones. Only the tests of what runs on the host:
+  # the entrypoint, token.sh and docker.sh run in Linux microVMs, the workflow
+  # helpers in Linux CI.
+  # Hosted macOS runners are slow to start: not on PRs, where macos-like
+  # runs instead, but once merged, and on demand.
+  macos:
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: macos-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Host tests (sh)
+        run: sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh smoke

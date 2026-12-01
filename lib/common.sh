@@ -38,10 +38,21 @@ is_true() {
   esac
 }
 
+# Print a random string of alphanumerical characters, of the length passed as
+# an argument, 7 by default, without a trailing newline. Read random bytes by
+# chunks, rather than tr reading /dev/urandom until killed by SIGPIPE: when
+# SIGPIPE is ignored, e.g. in GitHub Actions, the BSD tr, e.g. on macOS, does
+# not stop on write errors, and would read forever.
 # shellcheck disable=SC2120 # Function has good default.
 random_string() {
-  # tr is killed by SIGPIPE once head has enough: not an error under pipefail.
-  { LC_ALL=C tr -dc 'a-zA-Z0-9' < /dev/urandom || true; } | head -c "${1:-7}"
+  _rs_len=${1:-7}
+  # cut cannot select 0 characters.
+  [ "$_rs_len" -gt 0 ] || return 0
+  _rs_str=
+  while [ "${#_rs_str}" -lt "$_rs_len" ]; do
+    _rs_str=${_rs_str}$(head -c 256 /dev/urandom | LC_ALL=C tr -dc 'a-zA-Z0-9')
+  done
+  printf %s "$_rs_str" | cut -c "1-$_rs_len" | tr -d '\n'
 }
 
 usage() {
@@ -50,10 +61,12 @@ usage() {
   echo "$0 -- ${KRUNVM_RUNNER_DESCR:-"Part of the gh-krunvm-runner project"}" && \
     grep "[[:space:]].) #" "$0" |
     sed 's/#//' |
-    sed -r 's/([a-zA-Z-])\)/-\1/'
+    sed -E 's/([a-zA-Z-])\)/-\1/'
   if [ -n "${2:-}" ]; then
     printf '\nCurrent state:\n'
-    set | grep -E "^${2}_" | grep -v 'TOKEN' | sed -E 's/^([A-Z])/  \1/g'
+    # Hide secrets: tokens, the PAT and the secret of the termination files.
+    set | grep -E "^${2}_" | grep -vE '^[A-Z0-9_]*_(TOKEN|PAT|SECRET)(_[A-Z0-9_]*)?=' |
+      sed -E 's/^([A-Z])/  \1/g'
   fi
   exit "${1:-0}"
 }

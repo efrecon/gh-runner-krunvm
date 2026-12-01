@@ -31,6 +31,11 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 # Directory used for VM->PID mapping when using krunvm
 : "${KRUNVM_RUNNER_STORAGE:=""}"
 
+# Operating system of the host, as printed by uname -s. On macOS, i.e. Darwin,
+# only msb runs microVMs: podman runs containers in a Linux VM of its own, and
+# buildah unshare, used with krunvm, requires Linux user namespaces.
+: "${KRUNVM_RUNNER_OS:="$(uname -s)"}"
+
 # Run krunvm with the provided arguments, behind a buildah unshare.
 run_krunvm() {
   debug "Running krunvm $*"
@@ -49,6 +54,8 @@ _podman_runtime() {
 _microvm_runtime_auto() {
   if check_command -s -- msb; then
     KRUNVM_RUNNER_RUNTIME="msb"
+  elif [ "$KRUNVM_RUNNER_OS" = "Darwin" ]; then
+    error "No suitable runtime found. Please install 'msb', the only runtime supported on macOS"
   elif check_command -s -- krun; then
     check_command podman
     KRUNVM_RUNNER_RUNTIME="podman+krun"
@@ -59,6 +66,14 @@ _microvm_runtime_auto() {
     error "No suitable runtime found. Please install 'msb', 'krun' or 'krunvm'"
   fi
   info "Automatically selected $KRUNVM_RUNNER_RUNTIME to handle microVMs"
+}
+
+
+# Fail when the host is macOS, where only msb is supported, see KRUNVM_RUNNER_OS.
+_microvm_runtime_linux() {
+  if [ "$KRUNVM_RUNNER_OS" = "Darwin" ]; then
+    error "Runtime $KRUNVM_RUNNER_RUNTIME is not supported on macOS, use msb"
+  fi
 }
 
 
@@ -83,10 +98,12 @@ microvm_runtime() {
       check_command jq
       ;;
     podman*)
+      _microvm_runtime_linux
       check_command podman
       check_command "$(_podman_runtime)"
       ;;
     krunvm)
+      _microvm_runtime_linux
       check_command krunvm
       check_command buildah
       if [ -z "$KRUNVM_RUNNER_STORAGE" ]; then

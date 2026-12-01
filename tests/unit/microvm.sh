@@ -211,6 +211,44 @@ test_msb_stop_kills_after_timeout() {
   assert_contains "$TEST_TMP/msb.log" "stop -f vm"
 }
 
+test_runtime_os_defaults_to_uname() {
+  # shellcheck disable=SC2016 # Expanded by the shell started
+  _os=$(KRUNVM_RUNNER_OS='' sh -c '. "$1" && printf %s "$KRUNVM_RUNNER_OS"' sh "$REPO_ROOTDIR/lib/microvm.sh")
+  assert_eq "$(uname -s)" "$_os"
+}
+
+# On macOS, only msb runs microVMs.
+test_runtime_macos_rejects_podman_and_krunvm() {
+  KRUNVM_RUNNER_OS=Darwin
+  assert_fails microvm_runtime podman
+  assert_contains "$TEST_TMP/out" "Runtime podman+krun is not supported on macOS, use msb"
+  assert_fails microvm_runtime krunvm
+  assert_contains "$TEST_TMP/out" "Runtime krunvm is not supported on macOS, use msb"
+}
+
+test_runtime_macos_accepts_msb() {
+  use_fake_msb
+  KRUNVM_RUNNER_OS=Darwin
+  microvm_runtime msb
+  assert_eq "msb" "$KRUNVM_RUNNER_RUNTIME"
+  KRUNVM_RUNNER_RUNTIME=
+  microvm_runtime ""
+  assert_eq "msb" "$KRUNVM_RUNNER_RUNTIME"
+}
+
+# Without msb, macOS has no runtime, even when krun is installed.
+test_runtime_macos_autodetects_msb_only() {
+  mkdir -p "$TEST_TMP/bin"
+  ln -s "$(command -v tr)" "$TEST_TMP/bin/tr"
+  _path=$PATH
+  PATH="$TESTS_ROOTDIR/fixtures/bin:$TEST_TMP/bin"
+  KRUNVM_RUNNER_OS=Darwin
+  KRUNVM_RUNNER_RUNTIME=
+  assert_fails microvm_runtime ""
+  PATH=$_path
+  assert_contains "$TEST_TMP/out" "Please install 'msb', the only runtime supported on macOS"
+}
+
 test_runtime_normalises_podman() {
   microvm_runtime "podman"
   assert_eq "podman+krun" "$KRUNVM_RUNNER_RUNTIME"

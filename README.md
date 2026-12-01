@@ -64,7 +64,7 @@ starting with `RUNNER_` will affect the behaviour of each [runner] (loop).
 + No special network configuration
 + Ephemeral runners, i.e. will start from a pristine "empty" state at each run.
 + Secrets isolation to avoid leaking to workflows.
-+ Run on amd64 and arm64 platforms, probably able to run on MacOS.
++ Run on amd64 and arm64 platforms, probably able to run on macOS with [msb].
 + Standard "medium-sized" base OS installations (node, python, PowerShell, dev
   tools, etc.)
 + Run on top of any OCI image -- base "OS" separated from runner installation.
@@ -87,10 +87,11 @@ starting with `RUNNER_` will affect the behaviour of each [runner] (loop).
 ## Requirements
 
 This project is coded in pure POSIX shell and has only been tested on Linux. The
-images are automatically [built] both for amd64 and arm64. However, [krunvm] and
-[msb] also run on MacOS. No "esoteric" options have been used when using the
-standard UNIX binary utilities. PRs are welcome to make the project work on
-MacOS, if it does not already.
+images are automatically [built] both for amd64 and arm64. On macOS, only [msb]
+is supported, on Apple Silicon: podman runs containers in a Linux VM of its own,
+and [krunvm] is used behind `buildah unshare`, which requires Linux. CI runs the
+tests of the scripts that run on the host on macOS, but no runner has been run
+there yet. Reports and PRs are welcome.
 
 Apart from the standard UNIX binary utilities, you will need the following
 installed on the host. Installation is easiest on Fedora (see original [issue]

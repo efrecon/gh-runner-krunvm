@@ -95,14 +95,42 @@ Tests are plain POSIX shell, with no dependencies. Run them with
 Each `test_*` function runs in its own subshell, with a fresh `$TEST_TMP`
 directory.
 
+To skip tests, e.g. that cannot work in an environment, set `TESTS_SKIP` to a
+space-separated list of patterns, matched against the `file:test` of every test,
+e.g. `TESTS_SKIP='unit/common.sh:test_random_* *:test_foo'`. The file is
+relative to `tests/`, or absolute for test files elsewhere.
+
 The scripts under test run with whatever `/bin/sh` is. CI runs the tests with
 dash and bash on Ubuntu, and with busybox ash in Alpine. To run them with ash
 locally:
 
 ```sh
-podman run --rm -v "$PWD:/src:Z,ro" -w /src alpine:3.20 \
+podman run --rm -v "$PWD:/src:Z,ro" -w /src alpine:3.24 \
   sh -c 'apk add --no-cache jq >/dev/null && sh tests/run.sh'
 ```
+
+Once changes are merged, and on demand, CI also runs the tests of the scripts
+that run on the host, i.e. `lib/`, `runner.sh` and `orchestrator.sh`, on macOS,
+where `/bin/sh` is bash 3.2 and the tools are the BSD ones:
+
+```sh
+sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh smoke
+```
+
+macOS runners are slow to start. On PRs, CI runs the same tests in a macOS-like
+Alpine container instead, which
+[`helpers/macos.sh`](./.github/workflows/helpers/macos.sh) prepares: `/bin/sh`
+is bash 3.2, and the tools are those of [chimerautils], the FreeBSD userland
+that the macOS tools derive from. This is close to macOS, not the same: the
+FreeBSD tools are more recent, `ps` is the one of procps-ng, and the kernel is
+Linux. To run it locally:
+
+```sh
+podman run --rm -v "$PWD:/src:Z,ro" -w /src docker.io/library/bash:3.2.57-alpine3.22 \
+  sh .github/workflows/helpers/macos.sh
+```
+
+  [chimerautils]: https://github.com/chimera-linux/chimerautils
 
 ## Changes to the Installation Scripts
 

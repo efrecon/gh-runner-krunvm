@@ -41,6 +41,34 @@ setup_envdir() {
   export RUNNER_ENVIRONMENT
 }
 
+# The help is made from the comments of the options. Its sed must be portable,
+# e.g. -E rather than the GNU -r, which macOS might not accept.
+test_help_lists_options() {
+  run_runner -h || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh -h failed"; }
+  assert_contains "$TEST_TMP/stdout" "-k  Lifetime of each runner in seconds"
+  assert_contains "$TEST_TMP/stdout" "-v  Increase verbosity"
+}
+
+# The help prints the current state, but never the PAT, nor the secret.
+test_help_hides_secrets() {
+  # Also with digits in the parts of names.
+  RUNNER_API2_TOKEN=t0kenvalue
+  export RUNNER_API2_TOKEN
+  run_runner -S s3cretvalue -h || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh -h failed"; }
+  assert_contains "$TEST_TMP/stdout" "RUNNER_PRINCIPAL"
+  assert_not_contains "$TEST_TMP/stdout" "$PAT"
+  assert_not_contains "$TEST_TMP/stdout" "s3cretvalue"
+  assert_not_contains "$TEST_TMP/stdout" "t0kenvalue"
+}
+
+# Only whole parts of names, not e.g. the PAT of RUNNER_PATTERN.
+test_help_shows_other_variables() {
+  RUNNER_PATTERN=visible
+  export RUNNER_PATTERN
+  run_runner -h || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh -h failed"; }
+  assert_contains "$TEST_TMP/stdout" "RUNNER_PATTERN="
+}
+
 # Regression test: the .brk file written by the VM (with the right secret) must
 # stop the loop after the current runner.
 test_brk_with_secret_stops_loop() {
