@@ -410,9 +410,10 @@ _microvm_http_last() {
 }
 
 # Print the HTTP status code of the headers passed as an argument, i.e. the
-# second field of the status line of the last response.
+# second field of the status line of the last response. sed reads all input,
+# whereas head would exit early, and could fail the writer with SIGPIPE.
 _microvm_http_status() {
-  _microvm_http_last "$1" | head -n 1 | cut -d ' ' -f 2
+  _microvm_http_last "$1" | sed -n 1p | cut -d ' ' -f 2
 }
 
 # Print the value of the header named as the second argument, case-insensitive,
@@ -421,7 +422,7 @@ _microvm_http_status() {
 _microvm_http_header() {
   _microvm_http_last "$1" |
     { grep -i "^${2}:" || true; } |
-    head -n 1 |
+    sed -n 1p |
     sed 's/^[^:]*:[[:space:]]*//'
 }
 
