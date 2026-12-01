@@ -37,3 +37,7 @@ jobs:
           echo "Docker Containers"
           docker ps -a
           docker run --rm hello-world
+      - name: Run PowerShell
+        shell: pwsh
+        run: |
+          $PSVersionTable

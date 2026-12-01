@@ -215,6 +215,46 @@ install_yq() {
   chmod a+x /usr/local/bin/yq
 }
 
+# Install the latest PowerShell from its release tarball: Microsoft's apt and
+# rpm repositories only carry x64 packages, while images are also built for arm64.
+install_pwsh() {
+  verbose "Installing PowerShell"
+  case "$(uname -m)" in
+    x86_64) _ip_arch=x64;;
+    aarch64 | arm64) _ip_arch=arm64;;
+    armv7l) _ip_arch=arm32;;
+    *) error "Unsupported architecture for PowerShell: $(uname -m)";;
+  esac
+
+  # .NET needs ICU, whose Ubuntu package name carries the ICU version.
+  case "$BASE_DISTRO" in
+    fedora)
+      dnf -y install libicu
+      ;;
+    ubuntu)
+      _ip_icu=$(apt-cache pkgnames libicu | grep -E '^libicu[0-9]+$' | sort -V | tail -n 1)
+      [ -n "$_ip_icu" ] || error "No libicu package found"
+      apt_install "$_ip_icu"
+      ;;
+    *)
+      error "Unsupported distribution: $BASE_DISTRO";;
+  esac
+
+  # The latest release redirects to its tag, which names the tarball.
+  _ip_tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/PowerShell/PowerShell/releases/latest)
+  _ip_version=${_ip_tag##*/v}
+  [ -n "$_ip_version" ] && [ "$_ip_version" != "$_ip_tag" ] || error "Cannot resolve latest PowerShell version from $_ip_tag"
+  debug "Installing PowerShell $_ip_version for $_ip_arch"
+
+  _ip_dir=/opt/microsoft/powershell/${_ip_version%%.*}
+  mkdir -p "$_ip_dir"
+  wget -qO- "https://github.com/PowerShell/PowerShell/releases/download/v${_ip_version}/powershell-${_ip_version}-linux-${_ip_arch}.tar.gz" |
+    tar -xz -C "$_ip_dir"
+  chmod a+x "$_ip_dir/pwsh"
+  ln -sf "$_ip_dir/pwsh" /usr/bin/pwsh
+  unset _ip_arch _ip_icu _ip_tag _ip_version _ip_dir
+}
+
 create_user() {
   verbose "Creating user (${BASE_USER}:${BASE_UID}) and group (${BASE_GROUP}:${BASE_GID})"
 
@@ -249,6 +289,7 @@ install_base
 [ "$BASE_DOCKER" = "1" ] && install_docker
 install_gh
 install_yq
+install_pwsh
 clean_packages
 
 create_user

@@ -65,7 +65,8 @@ starting with `RUNNER_` will affect the behaviour of each [runner] (loop).
 + Ephemeral runners, i.e. will start from a pristine "empty" state at each run.
 + Secrets isolation to avoid leaking to workflows.
 + Run on amd64 and arm64 platforms, probably able to run on MacOS.
-+ Standard "medium-sized" base OS installations (node, python, dev tools, etc.)
++ Standard "medium-sized" base OS installations (node, python, PowerShell, dev
+  tools, etc.)
 + Run on top of any OCI image -- base "OS" separated from runner installation.
 + Support for registration at the repository, organisation and enterprise level.
 + Support for github.com, but also local installations of the forge.

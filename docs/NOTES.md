@@ -102,6 +102,7 @@ mentioning:
 + `podman`, `buildah` and `skopeo` are installed
 + The `gh` (GitHub) CLI is installed at its latest version
 + `yq`
++ PowerShell (`pwsh`), at its latest version
 
 And the image arranges for a user called `runner` to be present and to be able
 to `sudo`. The user is also made part of the `docker` group (so that it can
