@@ -1,11 +1,11 @@
-# krunvm-based GitHub Runner(s)
+# krun-based GitHub Runner(s)
 
 This project creates [self-hosted][self] (ephemeral) GitHub [runners] based on
 [libkrun]. [libkrun] creates [microVM]s, so the project enables fully isolated
 [runners] inside your infrastruture. MicroVMs boot fast, providing an experience
 close to running containers. [libkrun] creates and starts VMs based on the
 multi-platform OCI images created for this project -- [ubuntu] (default) or
-[fedora]. The project will create [microVM]s using either [krunvm] or
+[fedora]. The project will create [microVM]s using either [msb], [krunvm] or
 [krun][crun] and [podman].
 
 ![Demo](./demo/demo.gif)
@@ -13,6 +13,7 @@ multi-platform OCI images created for this project -- [ubuntu] (default) or
   [self]: https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/about-self-hosted-runners
   [runners]: https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners/about-github-hosted-runners
   [libkrun]: https://github.com/containers/libkrun
+  [msb]: https://github.com/superradcompany/microsandbox
   [krunvm]: https://github.com/containers/krunvm
   [microVM]: https://github.com/infracloudio/awesome-microvm
   [ubuntu]: https://github.com/efrecon/gh-runner-krunvm/pkgs/container/runner-krunvm-ubuntu
@@ -85,10 +86,10 @@ starting with `RUNNER_` will affect the behaviour of each [runner] (loop).
 ## Requirements
 
 This project is coded in pure POSIX shell and has only been tested on Linux. The
-images are automatically [built] both for amd64 and arm64. However, [krunvm]
-also runs on MacOS. No "esoteric" options have been used when using the standard
-UNIX binary utilities. PRs are welcome to make the project work on MacOS, if it
-does not already.
+images are automatically [built] both for amd64 and arm64. However, [krunvm] and
+[msb] also run on MacOS. No "esoteric" options have been used when using the
+standard UNIX binary utilities. PRs are welcome to make the project work on
+MacOS, if it does not already.
 
 Apart from the standard UNIX binary utilities, you will need the following
 installed on the host. Installation is easiest on Fedora (see original [issue]
@@ -98,7 +99,7 @@ for installation on older versions).
 + `jq`
 + A compatible runtime, i.e. either (in order of preference when
   auto-detecting):
-  + [`msb`][microsandbox], the microsandbox CLI.
+  + [`msb`][msb], the microsandbox CLI.
   + `krun` and [`podman`][podman].
   + `krunvm`, its [requirements] and `buildah`
 
@@ -111,9 +112,6 @@ another `msb run --net` profile to widen this, e.g. `public,private` to also
 reach LAN hosts such as internal registries. `all` also exposes the services
 of the host: avoid it unless you trust all jobs.
 
-  [msb]: https://github.com/superradcompany/microsandbox
-  [microsandbox]: https://github.com/superradcompany/microsandbox
-
   [built]: ./.github/workflows/images.yml
   [requirements]: https://github.com/containers/krunvm#installation
   [issue]: https://github.com/efrecon/gh-runner-krunvm/issues/22
@@ -123,9 +121,9 @@ of the host: avoid it unless you trust all jobs.
 ### `msb` is the preferred runtime
 
 When no runtime is given (no `-R` option, the default), the scripts now pick
-[`msb`][microsandbox] first, before `podman+krun` and `krunvm`. Hosts that have
-`msb` installed, even for other purposes, switch to it on upgrade. The log
-says which runtime was selected: look for `Automatically selected msb`.
+[`msb`][msb] first, before `podman+krun` and `krunvm`. Hosts that have `msb`
+installed, even for other purposes, switch to it on upgrade. The log says which
+runtime was selected: look for `Automatically selected msb`.
 
 To keep the previous behaviour, pass the runtime explicitly, e.g. `-R podman`
 to [`orchestrator.sh`](./orchestrator.sh) or [`runner.sh`](./runner.sh), or set
