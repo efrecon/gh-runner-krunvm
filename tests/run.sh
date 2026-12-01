@@ -114,7 +114,11 @@ done
 
 printf '1..%d\n' "$total"
 if [ "$failed" -gt 0 ]; then
-  printf '# %d of %d test(s) failed\n' "$failed" "$total"
+  if [ "$skipped" -gt 0 ]; then
+    printf '# %d of %d test(s) failed, %d skipped\n' "$failed" "$((total-skipped))" "$skipped"
+  else
+    printf '# %d of %d test(s) failed\n' "$failed" "$total"
+  fi
   exit 1
 fi
 if [ "$skipped" -gt 0 ]; then
