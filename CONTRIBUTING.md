@@ -65,6 +65,9 @@ Tests are plain POSIX shell, with no dependencies. Run them with
   `token.sh` does, and pass without running when it is not installed.
   `tests/unit/docker.sh` tests the docker CLI wrapper of the images,
   `base/docker.sh`, against a fake client in `tests/fixtures/docker`.
+  `tests/unit/workflows.sh` tests the helpers of the image workflows, in
+  `.github/workflows/helpers`, against a fake github.com in
+  `tests/fixtures/github`, and a fake registry in `tests/fixtures/registry`.
 - `tests/smoke/` runs the real `runner.sh` and `orchestrator.sh` end to end
   against a fake `podman` and `krun` from `tests/fixtures/bin`. The smoke tests
   pin the `podman+krun` runtime, so that a real `msb` on the host is never

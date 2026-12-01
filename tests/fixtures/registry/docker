@@ -1,0 +1,49 @@
+#!/bin/sh
+
+# Fake docker client, used by the tests of .github/workflows/helpers/build.sh to
+# check whether images exist at a registry. It lives in its own directory, so
+# that it is only found when a test explicitly adds it to the PATH. It records
+# all calls in $TEST_TMP/docker.log, one line per call. Both
+# "buildx imagetools inspect" and "manifest inspect" succeed for the images
+# listed in $TEST_TMP/registry.images, one per line. For other images, they fail
+# as the registry does, depending on FAKE_REGISTRY_ERROR:
+#   notfound  the image does not exist (default)
+#   denied    GHCR answer for packages that do not exist, or cannot be read
+#   network   any other error
+# When FAKE_DOCKER_NO_IMAGETOOLS is set, buildx has no imagetools, as podman.
+
+# Shell sanity. Stop on errors and undefined variables.
+set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
+
+FAKE_DIR=${TEST_TMP:?"TEST_TMP must be set"}
+printf '%s\n' "$*" >> "$FAKE_DIR/docker.log"
+
+case "$*" in
+  "buildx imagetools inspect "*)
+    if [ -n "${FAKE_DOCKER_NO_IMAGETOOLS:-}" ]; then
+      printf 'Error: unrecognized command "imagetools"\n' >&2
+      exit 125
+    fi
+    image=$4
+    ;;
+  "manifest inspect "*)
+    image=$3
+    ;;
+  *)
+    printf 'fake docker: unsupported command %s\n' "$*" >&2
+    exit 125
+    ;;
+esac
+
+if [ -f "$FAKE_DIR/registry.images" ] && grep -qxF -- "$image" "$FAKE_DIR/registry.images"; then
+  printf '{}\n'
+  exit 0
+fi
+case "${FAKE_REGISTRY_ERROR:-notfound}" in
+  notfound) printf 'ERROR: %s: not found\n' "$image" >&2;;
+  denied) printf 'ERROR: unexpected status from HEAD request: 403 Forbidden: denied\n' >&2;;
+  *) printf 'ERROR: dial tcp: lookup ghcr.io: i/o timeout\n' >&2;;
+esac
+exit 1

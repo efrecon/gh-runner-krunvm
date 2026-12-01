@@ -34,5 +34,5 @@ jobs:
             base/*.sh runner/*.sh .github/workflows/helpers/*.sh \
             tests/*.sh tests/unit/*.sh tests/smoke/*.sh \
             tests/fixtures/bin/* tests/fixtures/curl/* tests/fixtures/docker/* \
-            tests/fixtures/msb/* \
+            tests/fixtures/github/* tests/fixtures/msb/* tests/fixtures/registry/* \
             tests/fixtures/runner/*/config.sh tests/fixtures/runner/*/bin/*
