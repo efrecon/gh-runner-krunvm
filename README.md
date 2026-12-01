@@ -99,16 +99,18 @@ for installation on older versions).
 + `jq`
 + A compatible runtime, i.e. either (in order of preference when
   auto-detecting):
-  + [`msb`][msb], the microsandbox CLI.
+  + [`msb`][msb], the microsandbox CLI, version 0.7.9 or later. Avoid versions
+    0.8.2 and 0.8.3: they cannot pull images pinned to the digest of a
+    multi-platform index, as runners are.
   + `krun` and [`podman`][podman].
   + `krunvm`, its [requirements] and `buildah`
 
 Note: When opting for `msb` or `krunvm`, you do not need `podman`.
 
-With `msb`, runners are started with `--net public`: jobs, which may be
+With `msb`, sandboxes are created with `--net public`: jobs, which may be
 untrusted, can only reach the public internet, not hosts on private networks
 nor the host itself. Set the `KRUNVM_RUNNER_MSB_NET` environment variable to
-another `msb run --net` profile to widen this, e.g. `public,private` to also
+another `msb create --net` profile to widen this, e.g. `public,private` to also
 reach LAN hosts such as internal registries. `all` also exposes the services
 of the host: avoid it unless you trust all jobs.
 
@@ -135,7 +137,7 @@ To migrate to `msb`, check the following:
   public internet by default. Jobs that reach internal hosts, e.g. private
   registries, need a wider profile in `KRUNVM_RUNNER_MSB_NET`, see
   [Requirements](#requirements).
-+ **Mounts**: `-M` mounts are passed to `msb run --volume`. The SELinux
++ **Mounts**: `-M` mounts are passed to `msb create --volume`. The SELinux
   relabelling options `z` and `Z` are not supported by `msb` and are dropped;
   `ro` and `rw` are kept. Relative host directories that exist are made
   absolute. Any other source that is not an absolute path, e.g. `cache` when
@@ -151,24 +153,38 @@ To migrate to `msb`, check the following:
   `RUNNER_KEEP` (default `2`, `0` to keep all) most recently pulled ones, and
   the ones still in use. When the registry cannot be queried, e.g. a private
   image, the tag is used as is.
-+ **Stopping**: when a sandbox does not stop within
-  `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`), it is killed.
++ **Stopping**: `msb stop` powers sandboxes off without giving their processes
+  time to clean up. Instead, the entrypoint gets `TERM` first, so the runner
+  can unregister from GitHub, and the sandbox is stopped once it has ended, or
+  after `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`). A sandbox that
+  does not stop within the same time is killed. The entrypoint runs as a
+  detached `msb` job: interrupting the scripts, e.g. with `ctrl+c`, does not
+  kill it before it has unregistered.
 
 ## GitHub Token
 
-The [runner] script requires a token to register the runners at the principal.
-This project has been tested with classic [PAT], but should work with
-repo-scoped tokens. When creating one, you should give your token the following
-permissions.
+The [runner] script requires a [PAT] to register the runners at the principal.
+The token is only used to request short-lived tokens from the repository,
+organisation or enterprise: a [registration token] to register runners, and a
+[remove token] to unregister them. Both require the same permissions. Its owner
+must be an administrator of the principal.
+Give the token the following permissions, depending on the scope (`-s`) of the
+runners. Nothing else is needed.
 
-+ repo
-+ workflow
-+ read:public_key
-+ read:repo_hook
-+ admin:org_hook
-+ notifications
+| Scope        | Classic token               | Fine-grained token                                              |
+|--------------|-----------------------------|-----------------------------------------------------------------|
+| `repo`       | `repo`                      | Repository permissions: *Administration*, read and write        |
+| `org`        | `admin:org`                 | Organization permissions: *Self-hosted runners*, read and write |
+| `enterprise` | `manage_runners:enterprise` | Not supported, use a classic token                              |
+
+With a fine-grained token, choose the organisation or the owner of the
+repository as the *resource owner*. Restrict access to the repository when
+using the `repo` scope. The organisation might require fine-grained tokens to be
+approved before they can be used. *Metadata* read access is always included.
 
   [PAT]: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
+  [registration token]: https://docs.github.com/en/rest/actions/self-hosted-runners#create-a-registration-token-for-a-repository
+  [remove token]: https://docs.github.com/en/rest/actions/self-hosted-runners#create-a-remove-token-for-a-repository
 
 ## Limitations
 

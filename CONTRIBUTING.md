@@ -42,12 +42,23 @@ able to break the external loop: they are able to create files in the
 `/_environment` directory, but they cannot know the value of the secret to put
 into the file to force the exiting handshake.
 
-The same type of handshaking happens when the main runner loop is terminating,
-for example after the life-time period provided with the command-line option
-`-k`. In that case, a file containing the secret and ending with the `.trm` --
-for "terminate" -- extension is created in what the VM sees as the
-`/_environment` directory. When such a file is present, the main `entrypoint.sh`
-script inside the VM will kill the GitHub runner process and unregister it.
+The same type of handshaking happens when the main runner loop is terminating.
+In that case, a file containing the secret and ending with the `.trm` -- for
+"terminate" -- extension is created in what the VM sees as the `/_environment`
+directory. When such a file is present, the main `entrypoint.sh` script inside
+the VM will kill the GitHub runner process and unregister it. As for
+termination signals, it then creates the `.brk` file.
+
+When a runner has reached the lifetime provided with the command-line option
+`-k`, a file ending with the `.xpr` -- for "expire" -- extension is created
+instead. The `entrypoint.sh` script then waits for the runner to be idle, i.e.
+for its job to end, if any, before killing and unregistering it. Idleness is
+read from the processes of the runner, so a job accepted at the very moment
+the runner is stopped is still cancelled: neither the runner nor GitHub offer a
+way to stop accepting jobs first. It does not
+create the `.brk` file: the `runner.sh` loop starts a new runner. Without
+isolation, there is no directory to communicate through: the microVM is
+stopped, even when its runner runs a job.
 
 ## Tests
 
@@ -56,7 +67,18 @@ Tests are plain POSIX shell, with no dependencies. Run them with
 `tests/run.sh tests/unit`), or
 `tests/run.sh tests/smoke/runner.sh` for a single file.
 
-- `tests/unit/` tests the helpers in `lib/`.
+- `tests/unit/` tests the helpers in `lib/`, and the scripts that run inside
+  the microVMs: `runner/token.sh` against a fake `curl` in
+  `tests/fixtures/curl`, and `runner/entrypoint.sh` against a fake runner
+  installation in `tests/fixtures/runner`, where `config.sh` and
+  `Runner.Listener` record how they are called. The entrypoint runs as the
+  current user, without a docker daemon. These tests need `jq`, as
+  `token.sh` does, and pass without running when it is not installed.
+  `tests/unit/docker.sh` tests the docker CLI wrapper of the images,
+  `base/docker.sh`, against a fake client in `tests/fixtures/docker`.
+  `tests/unit/workflows.sh` tests the helpers of the image workflows, in
+  `.github/workflows/helpers`, against a fake github.com in
+  `tests/fixtures/github`, and a fake registry in `tests/fixtures/registry`.
 - `tests/smoke/` runs the real `runner.sh` and `orchestrator.sh` end to end
   against a fake `podman` and `krun` from `tests/fixtures/bin`. The smoke tests
   pin the `podman+krun` runtime, so that a real `msb` on the host is never
@@ -65,7 +87,8 @@ Tests are plain POSIX shell, with no dependencies. Run them with
   simulates what `entrypoint.sh` does inside the microVM: it consumes the
   `.env` file and writes the `.tkn` and `.brk` files. Nothing is started, and
   neither the network nor KVM is needed. What the fake VM does depends on
-  `FAKE_VM_MODE`: `ok` (the default), `brk` or `brkbad`. Each test function
+  `FAKE_VM_MODE`: `ok` (the default), `brk`, `brkbad`, or `long`, where the
+  microVM runs until stopped, or asked to terminate. Each test function
   sets it as it needs. `tests/run.sh` unsets it before every test, so setting
   it in your shell does not change the mode of a test run.
 
@@ -77,7 +100,8 @@ dash and bash on Ubuntu, and with busybox ash in Alpine. To run them with ash
 locally:
 
 ```sh
-podman run --rm -v "$PWD:/src:Z,ro" -w /src alpine:3.20 sh tests/run.sh
+podman run --rm -v "$PWD:/src:Z,ro" -w /src alpine:3.20 \
+  sh -c 'apk add --no-cache jq >/dev/null && sh tests/run.sh'
 ```
 
 ## Changes to the Installation Scripts

@@ -83,16 +83,13 @@ while [ "$#" -gt 0 ]; do
     --)
         shift; break;;
     -*)
-        exec "$__DOCKER_DOCKER" "$@";;
+        # Unknown option: stop parsing, and pass it, and all that follows, to
+        # the client, with the options parsed so far.
+        break;;
     *)
         break;;
   esac
 done
-
-# Nothing more? Show the help
-if [ "$#" = 0 ]; then
-  exec "$__DOCKER_DOCKER" help
-fi
 
 # Run the docker client with the options we have parsed
 run_docker() {
@@ -133,16 +130,28 @@ run_docker() {
   exec "$__DOCKER_DOCKER" "$@"
 }
 
+# Nothing more? Print the version when requested, show the help otherwise.
+if [ "$#" = 0 ]; then
+  if [ "${__DOCKER_VERSION:-0}" = 1 ]; then
+    run_docker
+  fi
+  run_docker help
+fi
+
 # Pick the command (and perhaps sub command). When it is a container run
 # command, automatically add --network host. Otherwise, just run as-is.
 cmd=$1; shift
 case "$cmd" in
   container)
-    sub=$1; shift
+    sub=${1:-}
+    [ "$#" -gt 0 ] && shift
     case "$sub" in
       run)
         set -- "$cmd" "$sub" --network host "$@"
         run_docker "$@"
+        ;;
+      "")
+        run_docker "$cmd"
         ;;
       *)
         set -- "$cmd" "$sub" "$@"

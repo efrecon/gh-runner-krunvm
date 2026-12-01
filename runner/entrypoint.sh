@@ -225,33 +225,41 @@ runner_configure() {
 runner_unregister() {
   trap - INT TERM EXIT
 
-  # Remember or request (again) a runner registration token
+  # Unregister the runner, then let the loop know whether to stop
   if [ "${1:-0}" = "1" ]; then
     verbose "Caught termination signal/request, unregistering runner"
   else
     verbose "Caught regular exit signal, unregistering runner"
   fi
+  # Registration tokens expire after one hour: prefer a fresh remove token, when
+  # a PAT is available. Otherwise, fall back to the registration token, read
+  # (back) from the token file, when it exists.
+  _remove_token=
   if [ -n "${RUNNER_PAT:-}" ]; then
+    verbose "Requesting runner remove token with PAT"
+    if ! _remove_token=$( TOKEN_VERBOSE=$RUNNER_VERBOSE \
+                          "$RUNNER_ROOTDIR/token.sh" \
+                            -g "$RUNNER_GITHUB" \
+                            -k remove \
+                            -l "$RUNNER_LOG" \
+                            -p "$RUNNER_PRINCIPAL" \
+                            -s "$RUNNER_SCOPE" \
+                            -T "$RUNNER_PAT" ); then
+      warn "Could not acquire a runner remove token, using registration token"
+      _remove_token=
+    fi
+  fi
+  if [ -z "$_remove_token" ]; then
     if [ -n "${RUNNER_TOKENFILE:-}" ] && [ -f "$RUNNER_TOKENFILE" ]; then
       verbose "Reading runner token from $RUNNER_TOKENFILE"
       RUNNER_TOKEN=$(cat "$RUNNER_TOKENFILE")
     fi
-
-    if [ -z "${RUNNER_TOKEN:-}" ]; then
-      verbose "Requesting (back) runner token with PAT"
-      RUNNER_TOKEN=$( TOKEN_VERBOSE=$RUNNER_VERBOSE \
-                      "$RUNNER_ROOTDIR/token.sh" \
-                        -g "$RUNNER_GITHUB" \
-                        -l "$RUNNER_LOG" \
-                        -p "$RUNNER_PRINCIPAL" \
-                        -s "$RUNNER_SCOPE" \
-                        -T "$RUNNER_PAT" )
-    fi
+    _remove_token=${RUNNER_TOKEN:-}
   fi
 
   # Remove the runner from GitHub
   verbose "Removing runner at GitHub"
-  runner_control config.sh remove --token "$RUNNER_TOKEN"
+  runner_control config.sh remove --token "$_remove_token"
 
   # Remove the runner token file, this is so callers can detect removal and act
   # accordingly -- if necessary.
@@ -335,6 +343,32 @@ docker_daemon() {
   else
     error "No docker/podman daemon found"
   fi
+}
+
+
+# Succeed when the runner is busy with a job, i.e. one of its descendants is a
+# Runner.Worker process. This is a snapshot, not synchronised with job
+# acceptance: a job accepted between this check and stopping the runner is
+# cancelled. Neither the runner nor GitHub offer such a synchronisation:
+# Runner.Listener cancels its job on TERM, has no mode to stop accepting jobs,
+# and GitHub forces the removal of runners, busy or not.
+runner_busy() {
+  # PIDs of the runner, and of its descendants, padded with spaces for matching.
+  _tree=" $(ps_tree "$RUNNER_PID" | tr '\n' ' ') "
+  # Capture first: reading ps through a pipe and leaving the loop early could
+  # kill ps with SIGPIPE, and fail the pipeline under pipefail.
+  _procs=$(ps -A -o pid,args 2>/dev/null) || return 1
+  while read -r _pid _args; do
+    case "$_tree" in
+      *" $_pid "*)
+        case "$_args" in
+          *Runner.Worker*) return 0;;
+        esac;;
+    esac
+  done <<EOF
+$_procs
+EOF
+  return 1
 }
 
 
@@ -442,10 +476,20 @@ if [ "$#" = 0 ]; then
   set -- "${RUNNER_BINROOT%/}/bin/Runner.Listener" run --startuptype service
 fi
 
+# Stop the runner, if started, then unregister it and ask the loop to stop. On
+# INT or TERM, e.g. the microVM being stopped: dumb-init forwards them to the
+# process group, but the runner might not be part of it, or not get them.
+runner_terminate() {
+  if [ -n "${RUNNER_PID:-}" ]; then
+    kill "$RUNNER_PID" 2>/dev/null || true
+  fi
+  runner_unregister 1
+}
+
 # Capture termination signals. Pass a boolean to runner_unregister: don't break
 # the runners microVM creation loop on regular EXIT signals, but break on INT or
 # TERM (i.e. ctrl-c or kill).
-trap 'runner_unregister 1' INT TERM
+trap 'runner_terminate' INT TERM
 trap 'runner_unregister 0' EXIT
 
 # Start the docker daemon. Prefer podman if available (it will be the only one
@@ -470,7 +514,12 @@ case "$RUNNER_USER" in
     if id "$RUNNER_USER" >/dev/null 2>&1; then
       if [ "$(id -u)" = "0" ]; then
         verbose "Starting runner as $RUNNER_USER"
-        chown -R "$RUNNER_USER" "$RUNNER_WORKDIR" "$RUNNER_BINROOT"
+        # Only change the files that need it, e.g. created by config.sh. The
+        # installation is already owned by the user in the image, and chown -R
+        # would copy all its files to the upper layer of the overlay root
+        # filesystem: minutes, and hundreds of MB, for every runner.
+        find "$RUNNER_WORKDIR" "$RUNNER_BINROOT" ! -user "$RUNNER_USER" \
+          -exec chown -h "$RUNNER_USER" {} +
         runas "$@" > "$RUNNER_LOGDIR/runner.log" 2>&1 &
         RUNNER_PID=$!
       elif [ "$(id -un)" = "$RUNNER_USER" ]; then
@@ -490,10 +539,33 @@ if [ -n "$RUNNER_PID" ]; then
   sublog "$RUNNER_LOGDIR/runner.log" "runner" &
   SUBLOG_PID=$!
 
+  expiring=0
   while [ -n "$(running "$RUNNER_PID")" ]; do
     if [ -n "${RUNNER_TOKENFILE:-}" ] && [ -n "${RUNNER_SECRET:-}" ]; then
+      # The runner has reached its lifetime: stop it once idle, i.e. without
+      # cancelling a job, and do not ask the loop to stop.
+      if [ -f "${RUNNER_TOKENFILE%.*}.xpr" ]; then
+        expire=$(cat "${RUNNER_TOKENFILE%.*}.xpr")
+        if [ "$expire" != "$RUNNER_SECRET" ]; then
+          rm -f "${RUNNER_TOKENFILE%.*}.xpr"
+          warn "Expiration found at ${RUNNER_TOKENFILE%.*}.xpr, but it does not match the secret"
+        elif runner_busy; then
+          if [ "$expiring" = 0 ]; then
+            verbose "Runner reached its lifetime, stopping it once its job is done"
+            expiring=1
+          fi
+        else
+          rm -f "${RUNNER_TOKENFILE%.*}.xpr"
+          verbose "Runner reached its lifetime, stopping it"
+          kill "$RUNNER_PID"
+          runner_unregister 0
+        fi
+      fi
       if [ -f "${RUNNER_TOKENFILE%.*}.trm" ]; then
         break=$(cat "${RUNNER_TOKENFILE%.*}.trm")
+        # Handle the request once: the runner might take time to stop, e.g.
+        # finishing a job, and must neither be killed nor unregistered again.
+        rm -f "${RUNNER_TOKENFILE%.*}.trm"
         if [ "$break" = "$RUNNER_SECRET" ]; then
           verbose "Termination file found, stopping runner"
           kill "$RUNNER_PID"

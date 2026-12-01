@@ -48,3 +48,39 @@ test_invalid_runner_count() {
   assert_contains "$TEST_TMP/stderr" "must be a positive number"
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.runs")"
 }
+
+# Stopping the orchestrator while microVMs run: every loop terminates its
+# runner, and everything is cleaned up. Termination is requested through the
+# .trm file while the token file exists, but the orchestrator removes it for
+# all loops but the last: the microVM is then stopped.
+test_term_terminates_all_runners() {
+  mkdir -p "$TEST_TMP/tmp"
+  env \
+    TMPDIR="$TEST_TMP/tmp" \
+    RUNNER_PAT=ghp_smokesecret123 \
+    RUNNER_PRINCIPAL=o/r \
+    ORCHESTRATOR_RUNTIME=podman \
+    FAKE_VM_MODE=long \
+      "$REPO_ROOTDIR/orchestrator.sh" -v -n 2 \
+        > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr" &
+  pid=$!
+  trap 'kill -KILL "$pid" 2>/dev/null || true' EXIT
+  ticks=200
+  until [ "$(count_lines "$TEST_TMP/podman.running")" = 2 ]; do
+    ticks=$((ticks-1))
+    [ "$ticks" -gt 0 ] || { cat "$TEST_TMP/stderr" >&2; fail "both microVMs should run"; }
+    sleep 0.1
+  done
+  kill -TERM "$pid"
+  ticks=200
+  while kill -0 "$pid" 2>/dev/null; do
+    ticks=$((ticks-1))
+    [ "$ticks" -gt 0 ] || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh should end"; }
+    sleep 0.1
+  done
+  while IFS= read -r vm; do
+    assert_match "$(cat "$TEST_TMP/podman.log")" "(wait|stop) $vm" "$vm should be terminated, not only removed"
+  done < "$TEST_TMP/podman.runs"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "all microVMs should be removed"
+  assert_eq "" "$(ls -A "$TEST_TMP/tmp")" "isolation directory should be removed"
+}

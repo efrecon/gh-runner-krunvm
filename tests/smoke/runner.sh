@@ -25,6 +25,7 @@ run_runner() {
     RUNNER_KEEP="${RUNNER_KEEP:-2}" \
     RUNNER_ENVIRONMENT="${RUNNER_ENVIRONMENT:-}" \
     FAKE_VM_MODE="${FAKE_VM_MODE:-ok}" \
+    FAKE_PODMAN_STOP_STATUS="${FAKE_PODMAN_STOP_STATUS:-0}" \
       "$REPO_ROOTDIR/runner.sh" -v "$@" \
         > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr"
 }
@@ -114,7 +115,7 @@ test_msb_runs_image_by_digest() {
   PATH="$TESTS_ROOTDIR/fixtures/msb:$TESTS_ROOTDIR/fixtures/curl:$PATH"
   RUNNER_RUNTIME=msb run_runner -i ghcr.io/o/i:latest -r 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
   assert_contains "$TEST_TMP/msb.log" "pull ghcr.io/o/i@sha256:feedface"
-  assert_eq 2 "$(grep '^run ' "$TEST_TMP/msb.log" | grep -c 'ghcr.io/o/i@sha256:feedface')" "both runners by digest"
+  assert_eq 2 "$(grep '^create ' "$TEST_TMP/msb.log" | grep -c 'ghcr.io/o/i@sha256:feedface')" "both runners by digest"
   assert_eq 1 "$(grep -c '^-sSI' "$TEST_TMP/curl.log")" "resolved once within the refresh period"
 }
 
@@ -142,4 +143,169 @@ test_msb_prunes_old_images() {
   assert_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:feedface"
   assert_not_contains "$TEST_TMP/msb.images" "ghcr.io/o/i@sha256:old"
   assert_eq 1 "$(grep -c '^image remove' "$TEST_TMP/msb.log")" "pruned once, for the new image only"
+}
+
+# Start runner.sh in the background, as run_runner does. Its PID is in
+# RUNNER_SH_PID, and it is killed at the end of the test.
+start_runner() {
+  env \
+    RUNNER_PAT="$PAT" \
+    RUNNER_PRINCIPAL=o/r \
+    RUNNER_RUNTIME=podman \
+    RUNNER_ENVIRONMENT="${RUNNER_ENVIRONMENT:-}" \
+    FAKE_VM_MODE="${FAKE_VM_MODE:-ok}" \
+    FAKE_VM_STOP_DELAY="${FAKE_VM_STOP_DELAY:-0}" \
+      "$REPO_ROOTDIR/runner.sh" -v "$@" \
+        > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr" &
+  RUNNER_SH_PID=$!
+  trap 'kill -KILL "$RUNNER_SH_PID" 2>/dev/null || true' EXIT
+}
+
+# wait_for <seconds> <cmd> [args...]: wait for the command to succeed.
+wait_for() {
+  _wf_ticks=$(( $1 * 10 )); shift
+  until "$@"; do
+    _wf_ticks=$((_wf_ticks-1))
+    if [ "$_wf_ticks" -le 0 ]; then
+      cat "$TEST_TMP/stderr" >&2 || true
+      fail "timeout waiting for: $*"
+    fi
+    sleep 0.1
+  done
+}
+
+vm_running() { [ -s "$TEST_TMP/podman.running" ]; }
+runner_ended() { ! kill -0 "$RUNNER_SH_PID" 2>/dev/null; }
+
+# -k: terminate each runner after some seconds, and start a new one. Without
+# isolation, the microVM is stopped.
+test_lifetime_stops_runner() {
+  start=$(date +%s)
+  FAKE_VM_MODE=long RUNNER_ENVIRONMENT='' run_runner -r 2 -k 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  [ $(( $(date +%s) - start )) -lt 20 ] || fail "runners should have been terminated after 2s"
+  assert_eq 2 "$(count_lines "$TEST_TMP/podman.runs")" "a new runner after the first"
+  assert_eq 2 "$(grep -c 'has run for 2 seconds, terminating it' "$TEST_TMP/stderr")"
+  assert_eq 2 "$(grep -c '^stop GH-runner-0-' "$TEST_TMP/podman.log")"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVMs should be removed"
+}
+
+# With isolation, the entrypoint is asked to stop the runner once idle,
+# through the .xpr file, so jobs are not cancelled, and the loop goes on.
+test_lifetime_requests_termination() {
+  setup_envdir
+  FAKE_VM_MODE=long run_runner -r 3 -k 1 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_eq 3 "$(count_lines "$TEST_TMP/podman.runs")" "the loop should go on"
+  assert_eq 3 "$(grep -c 'terminating it once idle' "$TEST_TMP/stderr")"
+  assert_not_contains "$TEST_TMP/stderr" "Break file found"
+  assert_not_contains "$TEST_TMP/podman.log" "stop "
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVMs should be removed"
+  assert_eq "" "$(find "$TEST_TMP/env" -name '*.brk' -o -name '*.xpr' -o -name '.*')" "nothing left behind"
+}
+
+# The token file is not needed, e.g. once removed by the orchestrator.
+test_lifetime_without_token_file() {
+  setup_envdir
+  FAKE_VM_MODE=long start_runner -r 2 -k 2
+  wait_for 20 vm_running
+  find "$TEST_TMP/env" -name '*.tkn' -exec rm -f {} +
+  wait_for 30 runner_ended
+  assert_eq 2 "$(count_lines "$TEST_TMP/podman.runs")" "the loop should go on"
+  assert_not_contains "$TEST_TMP/podman.log" "stop "
+  assert_not_contains "$TEST_TMP/stderr" "Break file found"
+}
+
+# The loop still stops when asked to for other reasons than the lifetime.
+test_lifetime_keeps_other_break_requests() {
+  setup_envdir
+  FAKE_VM_MODE=brk run_runner -r 3 -k 30 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_eq 1 "$(count_lines "$TEST_TMP/podman.runs")" "loop should stop after first runner"
+  assert_contains "$TEST_TMP/stderr" "Break file found, stopping runner loop"
+}
+
+# A runner ending before its lifetime cancels the timer: it must not terminate
+# the next runner, nor pile up.
+test_lifetime_timer_is_cancelled() {
+  RUNNER_ENVIRONMENT='' run_runner -r 2 -k 3 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  sleep 4
+  assert_not_contains "$TEST_TMP/stderr" "terminating it"
+  assert_not_contains "$TEST_TMP/podman.log" "stop "
+}
+
+test_lifetime_must_be_a_number() {
+  if run_runner -r 1 -k soon; then fail "runner.sh should reject -k soon"; fi
+  assert_contains "$TEST_TMP/stderr" "invalid number"
+}
+
+# Stopping runner.sh, e.g. from the orchestrator, while a microVM runs: with
+# isolation, termination is requested through the .trm file, and waited for.
+test_term_requests_termination_of_running_vm() {
+  setup_envdir
+  FAKE_VM_MODE=long start_runner -r 1
+  wait_for 20 vm_running
+  kill -TERM "$RUNNER_SH_PID"
+  wait_for 20 runner_ended
+  assert_contains "$TEST_TMP/stderr" "Requesting termination via"
+  assert_match "$(grep '^wait ' "$TEST_TMP/podman.log")" '^wait GH-runner-0-'
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVM should be removed"
+  assert_eq "" "$(find "$TEST_TMP/env" -name '*.trm' -o -name '*.tkn' -o -name '.*')" "termination handled"
+}
+
+# Without isolation, the microVM is stopped. INT, i.e. ctrl+c, is trapped as
+# TERM, but cannot be tested: a background process ignores INT, and shells
+# cannot trap signals ignored when they start.
+test_term_stops_running_vm() {
+  FAKE_VM_MODE=long RUNNER_ENVIRONMENT='' start_runner -r 1
+  wait_for 20 vm_running
+  kill -TERM "$RUNNER_SH_PID"
+  wait_for 20 runner_ended
+  assert_match "$(grep '^stop ' "$TEST_TMP/podman.log")" '^stop GH-runner-0-'
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVM should be removed"
+}
+
+# The microVM runs in the background of runner.sh: when stopped, runner.sh
+# waits for it to end, rather than leaving it behind.
+test_term_waits_for_vm_to_end() {
+  FAKE_VM_MODE=long FAKE_VM_STOP_DELAY=2 RUNNER_ENVIRONMENT='' start_runner -r 1
+  wait_for 20 vm_running
+  kill -TERM "$RUNNER_SH_PID"
+  wait_for 20 runner_ended
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.running")" "podman run should have ended"
+}
+
+# Cancelling the timer of runners that end before their lifetime must not
+# leave its sleep behind: one per runner otherwise. 37 is only used here.
+test_lifetime_timer_leaves_nothing_behind() {
+  RUNNER_ENVIRONMENT='' run_runner -r 2 -k 37 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  sleep 0.5
+  # Count with ps and grep: busybox pgrep cannot count.
+  procs=$(ps -A -o args)
+  assert_eq 0 "$(printf %s\\n "$procs" | grep -cx 'sleep 37' || true)" "sleep of cancelled timers"
+}
+
+# Failing before the loop starts must not leave the directory used by the
+# lifetime timers behind.
+test_lifetime_early_failure_leaves_no_directory() {
+  mkdir -p "$TEST_TMP/tmp"
+  TMPDIR=$TEST_TMP/tmp
+  export TMPDIR
+  if RUNNER_RUNTIME=bogus run_runner -r 1 -k 60; then fail "runner.sh should reject an unknown runtime"; fi
+  assert_contains "$TEST_TMP/stderr" "Unknown microVM runtime"
+  assert_eq "" "$(ls -A "$TEST_TMP/tmp")" "temporary directory left behind"
+}
+
+# The error of a microVM stopped by its lifetime is ignored only once the
+# timer confirmed it stopped it: a failure to stop it ends the loop.
+test_lifetime_stop_failure_ends_loop() {
+  if FAKE_VM_MODE=long FAKE_PODMAN_STOP_STATUS=125 RUNNER_ENVIRONMENT='' run_runner -r 2 -k 1; then
+    fail "runner.sh should fail when the microVM could not be stopped"
+  fi
+  assert_eq 1 "$(count_lines "$TEST_TMP/podman.runs")" "no new runner after the failure"
+}
+
+# Failures of the microVM before its lifetime still end the loop.
+test_lifetime_keeps_runner_failures() {
+  if FAKE_VM_MODE=fail RUNNER_ENVIRONMENT='' run_runner -r 2 -k 30; then
+    fail "runner.sh should fail when the microVM fails"
+  fi
+  assert_eq 1 "$(count_lines "$TEST_TMP/podman.runs")" "no new runner after the failure"
 }

@@ -125,7 +125,8 @@ RUNNER_REPEAT=${RUNNER_REPEAT:-"-1"}
 # Secret to be used to request for loop end. Good default is a random string.
 RUNNER_SECRET=${RUNNER_SECRET:-"$(random_string)"}
 
-# Number of seconds after which to terminate (empty for never, the good default)
+# Lifetime of each runner, in seconds: terminate it after that long, and start
+# a new one. Empty for never, the good default.
 RUNNER_TERMINATE=${RUNNER_TERMINATE:-""}
 
 # Runtime to use when managing microVMs.
@@ -164,7 +165,7 @@ while getopts "c:d:D:g:G:i:l:L:m:M:p:k:r:R:s:S:T:u:Uvh-" opt; do
       fi;;
     p) # Principal to authorise the runner for, name of repo, org or enterprise
       RUNNER_PRINCIPAL="$OPTARG";;
-    k) # Kill and terminate after this many seconds
+    k) # Lifetime of each runner in seconds, terminate it then and start a new one
       RUNNER_TERMINATE="$OPTARG";;
     r) # Number of times to repeat the runner loop
       RUNNER_REPEAT="$OPTARG";;
@@ -210,6 +211,9 @@ check_positive_number "$RUNNER_CPUS" "Number of vCPUs"
 check_positive_number "$RUNNER_MEMORY" "Memory (in MB)"
 check_number "$RUNNER_REFRESH" "Image refresh period (in seconds)"
 check_number "$RUNNER_KEEP" "Number of images to keep"
+if [ -n "$RUNNER_TERMINATE" ]; then
+  check_positive_number "$RUNNER_TERMINATE" "Runner lifetime (in seconds)"
+fi
 
 # Decide which runner.sh implementation (this is the "entrypoint" of the
 # microVM) to use: the one from the mount point, or the built-in one.
@@ -299,7 +303,35 @@ EOF
   fi
 
   trace "Running microVM with: $*"
-  microvm_run "$@"
+  # Run in the background and wait: a trapped signal interrupts wait at once,
+  # whereas it would only be handled once a command in the foreground ends,
+  # i.e. the microVM. The EXIT trap then terminates the microVM.
+  microvm_run "$@" &
+  _vm_pid=$!
+  _status=0
+  wait "$_vm_pid" || _status=$?
+  _vm_pid=
+  # A microVM stopped by the lifetime timer ends with an error, e.g. 143 for
+  # podman: this is expected, and must not end the loop. The marker only tells
+  # that the timer started to stop it: the timer, whose last command is
+  # vm_terminate, confirms it stopped it by succeeding. Wait for it, it might
+  # still be stopping the microVM. Its failure is a failure of the runner.
+  if [ -n "${RUNNER_TIMERDIR:-}" ] && [ -f "${RUNNER_TIMERDIR}/${_id}" ]; then
+    rm -f "${RUNNER_TIMERDIR}/${_id}"
+    _timer_status=0
+    if [ -n "${RUNNER_TIMER:-}" ]; then
+      wait "$RUNNER_TIMER" || _timer_status=$?
+      RUNNER_TIMER=
+    fi
+    if [ "$_timer_status" != 0 ]; then
+      warn "Could not stop runner $_id at the end of its lifetime, status: $_timer_status"
+      if [ "$_status" = 0 ]; then _status=$_timer_status; fi
+    elif [ "$_status" != 0 ]; then
+      debug "Runner $_id stopped at the end of its lifetime, status: $_status"
+      _status=0
+    fi
+  fi
+  return "$_status"
 }
 
 
@@ -318,6 +350,16 @@ vm_delete() {
   fi
 }
 
+# Write the secret to the request file passed as an argument, e.g. .trm or .xpr,
+# for the entrypoint to read. Write to a temporary file in the same directory,
+# then rename it: the entrypoint polls for the file, and would otherwise read an
+# empty or partial secret, and discard the request.
+request() {
+  _tmp="$(dirname "$1")/.$(basename "$1").$$"
+  printf %s\\n "$RUNNER_SECRET" > "$_tmp"
+  mv -f "$_tmp" "$1"
+}
+
 vm_terminate() {
   # Request for termination through .trm file, whenever possible. Otherwise,
   # just stop the VM.
@@ -325,7 +367,7 @@ vm_terminate() {
       && [ -f "${RUNNER_ENVIRONMENT}/${1}.tkn" ] \
       && [ -n "${RUNNER_SECRET:-}" ]; then
     verbose "Requesting termination via ${RUNNER_ENVIRONMENT}/${1}.trm"
-    printf %s\\n "$RUNNER_SECRET" > "${RUNNER_ENVIRONMENT}/${1}.trm"
+    request "${RUNNER_ENVIRONMENT}/${1}.trm"
     microvm_wait "${RUNNER_PREFIX}-$1"
   else
     microvm_stop "${RUNNER_PREFIX}-$1"
@@ -333,18 +375,69 @@ vm_terminate() {
 }
 
 
+# Terminate the runner which identifier is passed as an argument after
+# RUNNER_TERMINATE seconds. Run in the background, see RUNNER_TIMER. With an
+# isolation environment, ask the entrypoint to stop the runner once idle, so
+# that a job is not cancelled, through the .xpr file. Otherwise, stop the
+# microVM, job or not: mark the runner first, see vm_run.
+terminate_after() {
+  sleep "$RUNNER_TERMINATE"
+  if [ -n "$RUNNER_ENVIRONMENT" ]; then
+    verbose "Runner $1 has run for $RUNNER_TERMINATE seconds, terminating it once idle"
+    request "${RUNNER_ENVIRONMENT}/${1}.xpr"
+  else
+    verbose "Runner $1 has run for $RUNNER_TERMINATE seconds, terminating it"
+    : > "${RUNNER_TIMERDIR}/$1"
+    vm_terminate "$1"
+  fi
+}
+
+# Cancel the termination timer, if any. kill_background only signals it while
+# it is a child of this script: it might have ended long ago, e.g. after
+# requesting the end of a busy runner, and its PID been reused.
+cancel_timer() {
+  if [ -n "${RUNNER_TIMER:-}" ]; then
+    kill_background "$RUNNER_TIMER"
+    RUNNER_TIMER=
+  fi
+}
+
 cleanup() {
   trap '' EXIT
+  cancel_timer
 
   if [ -n "${RUNNER_ID:-}" ]; then
     vm_terminate "$RUNNER_ID"
+    # The microVM runs in the background, see vm_run. Now that it has been
+    # terminated, wait for that process to end, at most 30 seconds, so it
+    # does not outlive this script, e.g. printing after it has exited.
+    if [ -n "${_vm_pid:-}" ]; then
+      ( sleep 30; kill "$_vm_pid" 2>/dev/null ) &
+      _watchdog=$!
+      wait "$_vm_pid" 2>/dev/null || true
+      kill_background "$_watchdog"
+    fi
     vm_delete "$RUNNER_ID"
   fi
 
+  if [ -n "${RUNNER_TIMERDIR:-}" ]; then
+    rm -rf "$RUNNER_TIMERDIR"
+  fi
   microvm_cleanup
 }
 
 trap cleanup EXIT
+# Exit on signals, so the EXIT trap runs: dash does not run it when killed by a
+# signal that is not trapped, e.g. TERM from the orchestrator.
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# Where the termination timers mark the runners they stop, see vm_run. Not in
+# the isolation environment: it is shared with the microVMs. Created once the
+# EXIT trap removes it.
+if [ -n "$RUNNER_TERMINATE" ]; then
+  RUNNER_TIMERDIR=$(mktemp -d)
+fi
 
 
 iteration=0
@@ -382,30 +475,29 @@ while true; do
     pruned=$RUNNER_IMAGE_RUN
   fi
 
-  # Terminate in xx seconds. This is mostly used for demo purposes, but might
-  # help keeping the machines "warm" and actualised (as per the pull above).
+  RUNNER_ID="${loop}-$(random_string)"
+
+  # Terminate the runner in xx seconds, the loop then starts a new one. This
+  # keeps runners waiting for jobs "warm" and actualised (as per the pull
+  # above), and is used for demo purposes. Start the timer once the identifier
+  # of the runner is known, and cancel it when the runner ends before.
   if [ -n "$RUNNER_TERMINATE" ]; then
     verbose "Terminating runner in $RUNNER_TERMINATE seconds"
-    sleep "$RUNNER_TERMINATE" && cleanup &
+    terminate_after "$RUNNER_ID" &
+    RUNNER_TIMER=$!
   fi
 
-  RUNNER_ID="${loop}-$(random_string)"
   vm_run "${RUNNER_ID}"
+  cancel_timer
   vm_delete "${RUNNER_ID}"
   # Remember the ID for the break file check below.
   last_id=$RUNNER_ID
   RUNNER_ID=
 
-  if [ "$RUNNER_REPEAT" -gt 0 ]; then
-    iteration=$((iteration+1))
-    if [ "$iteration" -ge "$RUNNER_REPEAT" ]; then
-      verbose "Reached maximum number of iterations ($RUNNER_REPEAT)"
-      break
-    fi
-  fi
-
   if [ -n "$RUNNER_ENVIRONMENT" ]; then
     brkfile="${RUNNER_ENVIRONMENT}/${last_id}.brk"
+    # Remove a lifetime request the runner ended before handling.
+    rm -f "${RUNNER_ENVIRONMENT}/${last_id}.xpr"
     if [ -f "$brkfile" ]; then
       break=$(cat "$brkfile")
       rm -f "$brkfile"
@@ -415,6 +507,15 @@ while true; do
       else
         warn "Break file found at $brkfile, but it does not match the secret"
       fi
+    fi
+  fi
+
+  # After the break file check, so it is consumed for the last runner too.
+  if [ "$RUNNER_REPEAT" -gt 0 ]; then
+    iteration=$((iteration+1))
+    if [ "$iteration" -ge "$RUNNER_REPEAT" ]; then
+      verbose "Reached maximum number of iterations ($RUNNER_REPEAT)"
+      break
     fi
   fi
 done

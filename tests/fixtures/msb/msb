@@ -9,6 +9,21 @@
 #   msb.images one line per cached image: <pull time> <reference>, pulls add
 #              to it, with an increasing pull time
 #   msb.inuse  references of images used by sandboxes, cannot be removed
+#   msb.stopped  names of stopped sandboxes, the others are running
+#   msb.entrypoint  names of sandboxes whose entrypoint is (still) running
+#   msb.job    output of the last detached job, i.e. its command line
+#   msb.job.status  exit status of the last detached job
+#   msb.jobs.queries  number of msb jobs calls so far
+# msb exec fails when the sandbox does not exist. Otherwise, it prints its
+# command to stdout, and exits with $FAKE_MSB_EXEC_STATUS (default 0). With -d,
+# this happens through the job: exec prints a job ID, logs prints the output,
+# and exits with $FAKE_MSB_LOGS_STATUS (default 0, e.g. 130 for interrupted).
+# msb jobs --format json reports the job as running while the sandbox is listed
+# in msb.entrypoint, or for the first $FAKE_MSB_JOB_LAGS queries (default 0).
+# Otherwise, and with -a only, as exited with the status of the job. The first
+# $FAKE_MSB_JOBS_FAILS queries (default 0) fail, as on errors reaching msb. The kill
+# commands sent by lib/microvm.sh act on msb.entrypoint: TERM ends the
+# entrypoint, unless $FAKE_MSB_ENTRYPOINT_IGNORES_TERM is set.
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
@@ -20,6 +35,21 @@ LOG=$FAKE_DIR/msb.log
 STATE=$FAKE_DIR/msb.state
 IMAGES=$FAKE_DIR/msb.images
 INUSE=$FAKE_DIR/msb.inuse
+STOPPED=$FAKE_DIR/msb.stopped
+ENTRYPOINT=$FAKE_DIR/msb.entrypoint
+
+# Succeed when the line passed as the first argument is in the file passed as
+# the second argument.
+listed() { [ -f "$2" ] && grep -qxF -- "$1" "$2"; }
+
+# Remove the line passed as the first argument from the file passed as the
+# second argument.
+unlist() {
+  if [ -f "$2" ]; then
+    grep -vxF -- "$1" "$2" > "$2.tmp" || true
+    mv -f "$2.tmp" "$2"
+  fi
+}
 
 printf '%s\n' "$*" >> "$LOG"
 
@@ -75,25 +105,115 @@ case "$cmd" in
       printf 'fake msb: timed out\n' >&2
       exit 1
     fi
+    while [ "$#" -gt 1 ]; do shift; done
+    printf '%s\n' "$1" >> "$STOPPED"
+    unlist "$1" "$ENTRYPOINT"
+    ;;
+  inspect)
+    json=0
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --format) [ "$2" = "json" ] && json=1; shift 2;;
+        *) name=$1; shift;;
+      esac
+    done
+    if ! listed "$name" "$STATE"; then
+      printf 'error: sandbox not found: %s\n' "$name" >&2
+      exit 1
+    fi
+    status=Running
+    if listed "$name" "$STOPPED"; then
+      status=Stopped
+    fi
+    # Same layout as the real msb, with fewer fields.
+    if [ "$json" = 1 ]; then
+      printf '{\n  "name": "%s",\n  "status": "%s"\n}\n' "$name" "$status"
+    else
+      printf 'Name:                 %s\nStatus:               %s\n' "$name" "$status"
+    fi
     ;;
   list)
     if [ -f "$STATE" ]; then cat "$STATE"; fi
     ;;
   remove)
     [ "${1:-}" = "-f" ] && shift
-    if [ -f "$STATE" ]; then
-      grep -vxF -- "$1" "$STATE" > "$STATE.tmp" || true
-      mv -f "$STATE.tmp" "$STATE"
-    fi
+    unlist "$1" "$STATE"
+    unlist "$1" "$STOPPED"
+    unlist "$1" "$ENTRYPOINT"
     ;;
-  run)
+  create)
     while [ "$#" -gt 0 ]; do
       case "$1" in
-        --name) printf '%s\n' "$2" >> "$STATE"; shift 2;;
-        --) break;;
+        --name) printf '%s\n' "$2" >> "$STATE"; unlist "$2" "$STOPPED"; shift 2;;
         *) shift;;
       esac
     done
+    ;;
+  exec)
+    detach=0
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --) shift; break;;
+        -d) detach=1; shift;;
+        -*) shift;;
+        *) name=$1; shift;;
+      esac
+    done
+    if ! listed "${name:-}" "$STATE"; then
+      printf 'error: sandbox not found: %s\n' "${name:-}" >&2
+      exit 1
+    fi
+    # Signals sent to the entrypoint by lib/microvm.sh: sh -c 'kill -SIG ...'
+    if [ "${1:-}" = "sh" ] && [ "${2:-}" = "-c" ]; then
+      case "${3:-}" in
+        "kill -"*)
+          listed "$name" "$ENTRYPOINT" || exit 1
+          sig=${3#kill -}; sig=${sig%% *}
+          if [ "$sig" = "TERM" ] && [ -z "${FAKE_MSB_ENTRYPOINT_IGNORES_TERM:-}" ]; then
+            unlist "$name" "$ENTRYPOINT"
+          fi
+          exit 0
+          ;;
+      esac
+    fi
+    if [ "$detach" = 1 ]; then
+      printf 'fake exec: %s\n' "$*" > "$FAKE_DIR/msb.job"
+      printf '%s\n' "${FAKE_MSB_EXEC_STATUS:-0}" > "$FAKE_DIR/msb.job.status"
+      printf 'job_fake\n'
+      exit 0
+    fi
+    printf 'fake exec: %s\n' "$*"
+    exit "${FAKE_MSB_EXEC_STATUS:-0}"
+    ;;
+  logs)
+    if [ -f "$FAKE_DIR/msb.job" ]; then cat "$FAKE_DIR/msb.job"; fi
+    exit "${FAKE_MSB_LOGS_STATUS:-0}"
+    ;;
+  jobs)
+    all=0
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        -a) all=1; shift;;
+        --format) shift 2;;
+        *) name=$1; shift;;
+      esac
+    done
+    queries=$(( $(cat "$FAKE_DIR/msb.jobs.queries" 2>/dev/null || echo 0) + 1 ))
+    printf '%s\n' "$queries" > "$FAKE_DIR/msb.jobs.queries"
+    if [ "$queries" -le "${FAKE_MSB_JOBS_FAILS:-0}" ]; then
+      printf 'error: control client error: connection refused\n' >&2
+      exit 1
+    fi
+    if listed "$name" "$STOPPED"; then
+      # Jobs are gone with the sandbox.
+      printf '{"items":[]}\n'
+    elif listed "$name" "$ENTRYPOINT" || [ "$queries" -le "${FAKE_MSB_JOB_LAGS:-0}" ]; then
+      printf '{"items":[{"id":"job_fake","state":"running","exit_code":null}]}\n'
+    elif [ "$all" = 1 ] && [ -f "$FAKE_DIR/msb.job.status" ]; then
+      printf '{"items":[{"id":"job_fake","state":"exited","exit_code":%s}]}\n' "$(cat "$FAKE_DIR/msb.job.status")"
+    else
+      printf '{"items":[]}\n'
+    fi
     ;;
   *)
     printf 'fake msb: unsupported command %s\n' "$cmd" >&2

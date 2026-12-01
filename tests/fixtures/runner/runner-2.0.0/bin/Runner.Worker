@@ -1,0 +1,15 @@
+#!/bin/sh
+
+# Fake Runner.Worker of the GitHub runner, used by the entrypoint tests: the
+# real runner starts it for every job. Runs a "job" for as many seconds as
+# passed as an argument, and records it in $TEST_TMP/listener.log.
+
+# Shell sanity. Stop on errors and undefined variables.
+set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
+
+LOG=${TEST_TMP:?"TEST_TMP must be set"}/listener.log
+printf 'job started\n' >> "$LOG"
+sleep "${1:-1}"
+printf 'job done\n' >> "$LOG"

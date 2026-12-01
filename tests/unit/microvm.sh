@@ -48,12 +48,59 @@ test_run_builds_msb_command() {
   use_fake_msb
   microvm_runtime msb
   microvm_run -n vm -c 2 -m 512 -d 9.9.9.9 -e /ep -v /a:/b -v /c:/d:ro -- img -x y
-  log=$TEST_TMP/msb.log
-  assert_contains "$log" "run "
-  assert_contains "$log" "--volume /a:/b "
-  assert_contains "$log" "--volume /c:/d:ro "
-  assert_contains "$log" "--cpus 2 --memory 512M --name vm --no-stdin --dns-nameserver 9.9.9.9 --net public --entrypoint /ep img -- -x y"
+  # Create an idle sandbox, run the entrypoint as a detached job, recording its
+  # PID, follow its output, get its state and exit status, then stop the
+  # sandbox. Checks that the sandbox runs (inspect) are left out.
+  # shellcheck disable=SC2016 # Literal command line, as logged
+  assert_eq 'create --name vm --dns-nameserver 9.9.9.9 --net public --cpus 2 --memory 512M --volume /a:/b --volume /c:/d:ro img
+exec -d --no-stdin vm -- sh -c echo "$$" > "$0" && exec "$@" /run/gh-runner-krunvm.pid /ep -x y
+logs -f --job job_fake vm
+jobs -a --format json vm
+jobs -a --format json vm
+stop -f vm' "$(grep -v '^inspect ' "$TEST_TMP/msb.log")"
   assert_eq "vm" "$(cat "$TEST_TMP/msb.state")"
+}
+
+test_run_msb_relays_entrypoint_output_and_status() {
+  use_fake_msb
+  microvm_runtime msb
+  FAKE_MSB_EXEC_STATUS=3
+  export FAKE_MSB_EXEC_STATUS
+  status=0
+  microvm_run -n vm -e /ep -- img a b > "$TEST_TMP/out" || status=$?
+  assert_eq 3 "$status" "exit status of the entrypoint"
+  assert_contains "$TEST_TMP/out" "/run/gh-runner-krunvm.pid /ep a b"
+  assert_contains "$TEST_TMP/msb.log" "stop -f vm" "sandbox stopped even on failure"
+}
+
+# msb logs interrupted, e.g. ctrl+c: the entrypoint still runs, and must be
+# left to the caller to terminate (microvm_stop), so it can clean up.
+test_run_msb_leaves_running_entrypoint_when_interrupted() {
+  use_fake_msb
+  microvm_runtime msb
+  FAKE_MSB_LOGS_STATUS=130
+  export FAKE_MSB_LOGS_STATUS
+  # The entrypoint of the job keeps running.
+  printf 'vm\n' > "$TEST_TMP/msb.entrypoint"
+  status=0
+  microvm_run -n vm -e /ep -- img > /dev/null || status=$?
+  assert_eq 130 "$status" "status of the interrupted msb logs"
+  assert_not_contains "$TEST_TMP/msb.log" "stop " "entrypoint must get the chance to clean up"
+  assert_eq "vm" "$(cat "$TEST_TMP/msb.entrypoint")"
+}
+
+# The state of the job might lag behind the end of its output: an ended
+# entrypoint must not be mistaken for an interrupted one.
+test_run_msb_job_state_lagging_behind() {
+  use_fake_msb
+  microvm_runtime msb
+  FAKE_MSB_JOB_LAGS=2
+  FAKE_MSB_EXEC_STATUS=3
+  export FAKE_MSB_JOB_LAGS FAKE_MSB_EXEC_STATUS
+  status=0
+  microvm_run -n vm -e /ep -- img > /dev/null || status=$?
+  assert_eq 3 "$status" "exit status of the entrypoint"
+  assert_contains "$TEST_TMP/msb.log" "stop -f vm" "ended entrypoint, sandbox stopped"
 }
 
 test_msb_volume_drops_selinux_options() {
@@ -79,7 +126,7 @@ test_run_msb_omits_zero_resources() {
   KRUNVM_RUNNER_MSB_NET=all
   microvm_run -n vm -e /ep -- img
   log=$TEST_TMP/msb.log
-  assert_contains "$log" "run --name vm --no-stdin --dns-nameserver 1.1.1.1 --net all --entrypoint /ep img --"
+  assert_contains "$log" "create --name vm --dns-nameserver 1.1.1.1 --net all img"
   assert_not_contains "$log" "--cpus"
   assert_not_contains "$log" "--memory"
 }
@@ -97,12 +144,61 @@ test_msb_list_delete_pull() {
   microvm_pull some/image:tag other/image:tag
   assert_contains "$TEST_TMP/msb.log" "pull some/image:tag"
   assert_contains "$TEST_TMP/msb.log" "pull other/image:tag"
+}
 
-  microvm_wait GH-runner-2-b
-  assert_contains "$TEST_TMP/msb.log" "wait GH-runner-2-b"
-  microvm_stop GH-runner-2-b
-  assert_contains "$TEST_TMP/msb.log" "stop -t 10 GH-runner-2-b"
-  assert_not_contains "$TEST_TMP/msb.log" "stop -f"
+# msb stop does not wait for processes to clean up: the entrypoint gets TERM
+# first, as with podman stop, and the sandbox is stopped once it has ended.
+test_msb_stop_terms_entrypoint_first() {
+  use_fake_msb
+  microvm_runtime msb
+  printf 'vm\n' > "$TEST_TMP/msb.state"
+  printf 'vm\n' > "$TEST_TMP/msb.entrypoint"
+  microvm_stop vm 2> "$TEST_TMP/err"
+  assert_contains "$TEST_TMP/msb.log" "inspect --format json vm" "machine-readable status"
+  assert_contains "$TEST_TMP/msb.log" "exec --no-stdin vm -- sh -c kill -TERM"
+  assert_eq "" "$(cat "$TEST_TMP/msb.entrypoint")" "entrypoint should have ended"
+  assert_eq "stop -t 10 vm" "$(tail -n 1 "$TEST_TMP/msb.log")" "sandbox stopped last"
+  assert_not_contains "$TEST_TMP/err" "did not end"
+}
+
+test_msb_stop_gives_up_on_entrypoint_after_timeout() {
+  use_fake_msb
+  microvm_runtime msb
+  printf 'vm\n' > "$TEST_TMP/msb.state"
+  printf 'vm\n' > "$TEST_TMP/msb.entrypoint"
+  FAKE_MSB_ENTRYPOINT_IGNORES_TERM=1
+  # shellcheck disable=SC2034 # Used in lib/microvm.sh
+  KRUNVM_RUNNER_MSB_STOP_TIMEOUT=1
+  export FAKE_MSB_ENTRYPOINT_IGNORES_TERM
+  microvm_stop vm 2> "$TEST_TMP/err"
+  assert_contains "$TEST_TMP/err" "did not end within 1s"
+  assert_eq "stop -t 1 vm" "$(tail -n 1 "$TEST_TMP/msb.log")" "sandbox stopped anyway"
+}
+
+# msb exec boots stopped sandboxes: nothing must be executed in them.
+test_msb_stop_and_wait_exec_nothing_in_stopped_sandbox() {
+  use_fake_msb
+  microvm_runtime msb
+  printf 'vm\n' > "$TEST_TMP/msb.state"
+  printf 'vm\n' > "$TEST_TMP/msb.stopped"
+  microvm_wait vm
+  microvm_stop vm
+  assert_not_contains "$TEST_TMP/msb.log" "exec "
+}
+
+# The sandbox idles once its entrypoint has ended: wait for the entrypoint,
+# then stop the sandbox.
+test_msb_wait_waits_for_entrypoint() {
+  use_fake_msb
+  microvm_runtime msb
+  printf 'vm\n' > "$TEST_TMP/msb.state"
+  printf 'vm\n' > "$TEST_TMP/msb.entrypoint"
+  ( sleep 2; : > "$TEST_TMP/msb.entrypoint" ) &
+  start=$(date +%s)
+  microvm_wait vm
+  [ $(( $(date +%s) - start )) -ge 1 ] || fail "microvm_wait returned before the entrypoint ended"
+  assert_eq "stop -f vm" "$(tail -n 1 "$TEST_TMP/msb.log")" "idle sandbox stopped"
+  assert_eq "vm" "$(cat "$TEST_TMP/msb.stopped")"
 }
 
 test_msb_stop_kills_after_timeout() {
@@ -316,4 +412,56 @@ test_resolve_token_fields() {
       "resolved with $FAKE_CURL_TOKEN_FIELDS only"
     assert_contains "$TEST_TMP/curl.log" "Authorization: Bearer faketoken"
   done
+}
+
+# A failed query of the jobs leaves the state of the entrypoint unknown: never
+# stop the sandbox then, the runner might still run, and need to unregister.
+test_run_msb_job_query_failure_is_not_completion() {
+  use_fake_msb
+  microvm_runtime msb
+  FAKE_MSB_JOBS_FAILS=100
+  export FAKE_MSB_JOBS_FAILS
+  status=0
+  microvm_run -n vm -e /ep -- img > /dev/null || status=$?
+  [ "$status" != 0 ] || fail "microvm_run should fail when the end cannot be confirmed"
+  assert_not_contains "$TEST_TMP/msb.log" "stop " "sandbox must not be stopped"
+}
+
+# Transient failures are retried, and the exit status of the job kept.
+test_run_msb_job_query_transient_failure() {
+  use_fake_msb
+  microvm_runtime msb
+  FAKE_MSB_JOBS_FAILS=2
+  FAKE_MSB_EXEC_STATUS=3
+  export FAKE_MSB_JOBS_FAILS FAKE_MSB_EXEC_STATUS
+  status=0
+  microvm_run -n vm -e /ep -- img > /dev/null || status=$?
+  assert_eq 3 "$status" "exit status of the entrypoint"
+  assert_contains "$TEST_TMP/msb.log" "stop -f vm" "ended entrypoint, sandbox stopped"
+}
+
+# Waiting goes on while the state of the entrypoint is unknown.
+test_msb_wait_through_job_query_failures() {
+  use_fake_msb
+  microvm_runtime msb
+  printf 'vm\n' > "$TEST_TMP/msb.state"
+  FAKE_MSB_JOBS_FAILS=2
+  export FAKE_MSB_JOBS_FAILS
+  microvm_wait vm
+  assert_eq 3 "$(grep -c '^jobs ' "$TEST_TMP/msb.log")" "two failed queries, then not running"
+  assert_eq "stop -f vm" "$(tail -n 1 "$TEST_TMP/msb.log")" "idle sandbox stopped"
+}
+
+# Stopping still asks the entrypoint to end when its state is unknown.
+test_msb_stop_terms_entrypoint_in_unknown_state() {
+  use_fake_msb
+  microvm_runtime msb
+  printf 'vm\n' > "$TEST_TMP/msb.state"
+  printf 'vm\n' > "$TEST_TMP/msb.entrypoint"
+  FAKE_MSB_JOBS_FAILS=1
+  export FAKE_MSB_JOBS_FAILS
+  microvm_stop vm 2> "$TEST_TMP/err"
+  assert_contains "$TEST_TMP/msb.log" "exec --no-stdin vm -- sh -c kill -TERM"
+  assert_eq "" "$(cat "$TEST_TMP/msb.entrypoint")" "entrypoint should have ended"
+  assert_eq "stop -t 10 vm" "$(tail -n 1 "$TEST_TMP/msb.log")" "sandbox stopped last"
 }

@@ -14,6 +14,8 @@
 # token and access_token).
 # When FAKE_CURL_PROXY is set, registry answers are preceded by the answer of a
 # HTTPS proxy to CONNECT, as curl outputs it.
+# When FAKE_CURL_FAIL_URL is set, requests to URLs containing it fail with an
+# HTTP error, as curl -f does, whatever the mode.
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
@@ -34,6 +36,17 @@ for arg; do
     "Authorization: Bearer "*) auth=1;;
   esac
 done
+
+if [ -n "${FAKE_CURL_FAIL_URL:-}" ]; then
+  for arg; do
+    case "$arg" in
+      *"$FAKE_CURL_FAIL_URL"*)
+        printf 'curl: (22) The requested URL returned error: 403\n' >&2
+        exit 22
+        ;;
+    esac
+  done
+fi
 
 if [ "$mode" = "fail" ]; then
   printf 'curl: (6) Could not resolve host\n' >&2

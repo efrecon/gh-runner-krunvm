@@ -1,0 +1,12 @@
+#!/bin/sh
+
+# Fake docker client, used by the tests of the base/docker.sh wrapper. It lives
+# in its own directory, so that it is only found when a test explicitly adds it
+# to the PATH. Prints its arguments on a single line.
+
+# Shell sanity. Stop on errors and undefined variables.
+set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
+
+printf '%s\n' "$*"
