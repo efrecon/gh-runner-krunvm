@@ -313,6 +313,13 @@ EOF
   _vm_pid=$!
   _status=0
   wait "$_vm_pid" || _status=$?
+  _vm_pid=
+  # A microVM stopped by the lifetime timer ends with an error, e.g. 143 for
+  # podman: this is expected, and must not end the loop.
+  if [ "$_status" != 0 ] && [ -n "${RUNNER_TIMERDIR:-}" ] && [ -f "${RUNNER_TIMERDIR}/${_id}" ]; then
+    debug "Runner $_id stopped at the end of its lifetime, status: $_status"
+    _status=0
+  fi
   return "$_status"
 }
 
