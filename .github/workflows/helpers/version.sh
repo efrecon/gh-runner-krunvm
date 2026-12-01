@@ -22,7 +22,7 @@ VERSION_GITHUB=${VERSION_GITHUB:-"github.com"}
 # Project to resolve the version of, owner/repo at the GitHub host
 VERSION_PROJECT=${VERSION_PROJECT:-"actions/runner"}
 
-# shellcheck source=lib/common.sh
+# shellcheck source=SCRIPTDIR/../../../lib/common.sh
 . "$VERSION_ROOTDIR/../../../lib/common.sh"
 
 # shellcheck disable=SC2034 # Used in sourced scripts

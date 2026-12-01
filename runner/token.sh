@@ -32,7 +32,7 @@ TOKEN_SCOPE=${TOKEN_SCOPE:-"repo"}
 # relevant scope.
 TOKEN_PRINCIPAL=${TOKEN_PRINCIPAL:-""}
 
-# shellcheck source=lib/common.sh
+# shellcheck source=SCRIPTDIR/../lib/common.sh
 . "$TOKEN_ROOTDIR/../lib/common.sh"
 
 # shellcheck disable=SC2034 # Used in sourced scripts

@@ -31,9 +31,9 @@ abspath() {
 # links resolved.
 RUNNER_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")")")" && pwd -P )
 
-# shellcheck source=lib/common.sh
+# shellcheck source=SCRIPTDIR/lib/common.sh
 . "$RUNNER_ROOTDIR/lib/common.sh"
-# shellcheck source=lib/microvm.sh
+# shellcheck source=SCRIPTDIR/lib/microvm.sh
 . "$RUNNER_ROOTDIR/lib/microvm.sh"
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the

@@ -9,7 +9,7 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 # links resolved.
 INSTALL_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
-# shellcheck source=lib/common.sh
+# shellcheck source=SCRIPTDIR/../lib/common.sh
 . "$INSTALL_ROOTDIR/../lib/common.sh"
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the

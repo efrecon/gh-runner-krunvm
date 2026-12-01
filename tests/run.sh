@@ -65,7 +65,7 @@ for file; do
         KRUNVM_RUNNER_MSB_STOP_TIMEOUT FAKE_MSB_STOP_HANGS \
         RUNNER_REFRESH RUNNER_KEEP RUNNER_IMAGE FAKE_CURL_MODE FAKE_CURL_DIGEST FAKE_CURL_PROXY FAKE_CURL_TOKEN_FIELDS
       cd "$TEST_TMP" || exit 1
-      # shellcheck source=tests/lib.sh
+      # shellcheck source=SCRIPTDIR/lib.sh
       . "$TESTS_ROOTDIR/lib.sh"
       # shellcheck disable=SC1090 # Test file discovered dynamically
       . "$file"

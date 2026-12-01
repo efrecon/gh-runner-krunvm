@@ -7,7 +7,7 @@ set -eu
 # shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
 if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
-# shellcheck source=lib/common.sh
+# shellcheck source=SCRIPTDIR/../../lib/common.sh
 . "$REPO_ROOTDIR/lib/common.sh"
 
 test_is_true_accepts_truthy() {
@@ -153,6 +153,7 @@ test_running_and_waitpid() {
 # Force the kill -0 fallback (busybox ps), by shadowing ps with a function that
 # rejects -p, as busybox does.
 test_running_without_ps_p() {
+  # shellcheck disable=SC2329 # Called indirectly, through running()
   ps() {
     for _a; do [ "$_a" = "-p" ] && return 1; done
     command ps "$@"
