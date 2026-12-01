@@ -126,7 +126,7 @@ FreeBSD tools are more recent, `ps` is the one of procps-ng, and the kernel is
 Linux. To run it locally:
 
 ```sh
-podman run --rm -v "$PWD:/src:Z,ro" -w /src docker.io/library/bash:3.2 \
+podman run --rm -v "$PWD:/src:Z,ro" -w /src docker.io/library/bash:3.2.57-alpine3.22 \
   sh .github/workflows/helpers/macos.sh
 ```
 

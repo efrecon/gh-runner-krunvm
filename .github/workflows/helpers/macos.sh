@@ -16,8 +16,9 @@ MACOS_VERBOSE=${MACOS_VERBOSE:-0}
 # Where to send logs
 MACOS_LOG=${MACOS_LOG:-2}
 
-# Alpine edge repositories: chimerautils is only in edge/testing.
-MACOS_EDGE=${MACOS_EDGE:-"https://dl-cdn.alpinelinux.org/alpine/edge"}
+# Alpine repository with chimerautils, and libxo it depends on. They are only
+# in edge/testing, not in the stable releases.
+MACOS_TESTING=${MACOS_TESTING:-"https://dl-cdn.alpinelinux.org/alpine/edge/testing"}
 
 # Location of bash 3.2, as in the docker.io/library/bash:3.2 image.
 MACOS_BASH=${MACOS_BASH:-"/usr/local/bin/bash"}
@@ -28,14 +29,14 @@ MACOS_BASH=${MACOS_BASH:-"/usr/local/bin/bash"}
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Turn an Alpine container into a macOS-like environment, and run the tests in it"
 
-while getopts "b:e:l:vh-" opt; do
+while getopts "b:l:t:vh-" opt; do
   case "$opt" in
     b) # Location of bash 3.2
       MACOS_BASH="$OPTARG";;
-    e) # Alpine edge repositories, where chimerautils is
-      MACOS_EDGE="$OPTARG";;
     l) # Where to send logs
       MACOS_LOG="$OPTARG";;
+    t) # Alpine repository with chimerautils
+      MACOS_TESTING="$OPTARG";;
     v) # Increase verbosity, will otherwise log on errors/warnings only
       MACOS_VERBOSE=$((MACOS_VERBOSE+1));;
     h) # Print help and exit
@@ -63,10 +64,13 @@ check_command apk
 # chimerautils is Chimera Linux's port of the FreeBSD userland, which the macOS
 # tools derive from. It has no ps: procps-ng provides one that supports -p, as
 # on macOS, so the scripts do not take their busybox fallbacks.
-verbose "Installing chimerautils, procps-ng and jq"
-apk add --no-cache \
-  -X "$MACOS_EDGE/main" -X "$MACOS_EDGE/community" -X "$MACOS_EDGE/testing" \
-  chimerautils procps-ng jq >/dev/null
+verbose "Installing procps-ng and jq"
+apk add --no-cache procps-ng jq >/dev/null
+# Only add the testing repository, not the rest of edge: the other dependencies
+# of chimerautils come from the release of the container, which edge packages
+# would otherwise replace.
+verbose "Installing chimerautils from $MACOS_TESTING"
+apk add --no-cache -X "$MACOS_TESTING" chimerautils >/dev/null
 
 # As on macOS, sh is bash 3.2, in POSIX mode when called as sh. Remove the sh
 # of chimerautils, FreeBSD's.

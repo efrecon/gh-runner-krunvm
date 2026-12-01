@@ -50,9 +50,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      # Pinned, so the release of Alpine, which chimerautils is installed on
+      # top of, does not change under our feet.
       - name: Host tests (bash 3.2, BSD tools)
+        env:
+          IMAGE: docker.io/library/bash:3.2.57-alpine3.22@sha256:2556c2da19c32c1614d318645c73a7bf64d38be21cf69e98e3ca51f053983719
         run: |
-          docker run --rm -v "$PWD:/src:ro" -w /src docker.io/library/bash:3.2 \
+          docker run --rm -v "$PWD:/src:ro" -w /src "$IMAGE" \
             sh .github/workflows/helpers/macos.sh
 
   # runner.sh and orchestrator.sh might run on macOS, where /bin/sh is bash 3.2
