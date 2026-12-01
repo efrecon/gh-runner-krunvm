@@ -3,6 +3,11 @@
 # Smoke tests for runner.sh: run the real loop end-to-end against the fake
 # podman/krun in tests/fixtures/bin. Sourced by tests/run.sh.
 
+# Shell sanity. Stop on errors and undefined variables.
+set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
+
 # Distinctive PAT, so we can check where it leaks (or not).
 PAT=ghp_smokesecret123
 

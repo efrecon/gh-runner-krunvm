@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034 # Colors are for the scripts sourcing this one
 
 ###############################################################################
 #

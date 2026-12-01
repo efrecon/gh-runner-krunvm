@@ -1,0 +1,5 @@
+# Follow sourced files without requiring -x, so that results are the same from
+# the command line and editors. Paths in source= directives are relative to the
+# directory of the script (SCRIPTDIR).
+external-sources=true
+source-path=SCRIPTDIR

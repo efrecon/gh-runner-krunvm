@@ -2,6 +2,7 @@
 
 DEMO_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$0")")" && pwd -P )
 
+# shellcheck source=SCRIPTDIR/demo-magic/demo-magic.sh
 . "$DEMO_ROOTDIR/demo-magic/demo-magic.sh"
 
 #DEMO_PROMPT="${GREEN}➜ ${CYAN}\W ${COLOR_RESET}"

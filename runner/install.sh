@@ -2,12 +2,14 @@
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 # Resolve the root directory hosting this script to an absolute path, symbolic
 # links resolved.
 INSTALL_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
-# shellcheck source=lib/common.sh
+# shellcheck source=SCRIPTDIR/../lib/common.sh
 . "$INSTALL_ROOTDIR/../lib/common.sh"
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the

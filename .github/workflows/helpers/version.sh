@@ -2,6 +2,8 @@
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 # Resolve the root directory hosting this script to an absolute path, symbolic
 # links resolved.
@@ -20,7 +22,7 @@ VERSION_GITHUB=${VERSION_GITHUB:-"github.com"}
 # Project to resolve the version of, owner/repo at the GitHub host
 VERSION_PROJECT=${VERSION_PROJECT:-"actions/runner"}
 
-# shellcheck source=lib/common.sh
+# shellcheck source=SCRIPTDIR/../../../lib/common.sh
 . "$VERSION_ROOTDIR/../../../lib/common.sh"
 
 # shellcheck disable=SC2034 # Used in sourced scripts

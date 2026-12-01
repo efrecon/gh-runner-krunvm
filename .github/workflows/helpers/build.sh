@@ -2,6 +2,8 @@
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 # Resolve the root directory hosting this script to an absolute path, symbolic
 # links resolved.
@@ -31,7 +33,7 @@ BUILD_DISTROS=${BUILD_DISTROS:-"ubuntu fedora"}
 # Build even if all images already exist
 BUILD_FORCE=${BUILD_FORCE:-0}
 
-# shellcheck source=lib/common.sh
+# shellcheck source=SCRIPTDIR/../../../lib/common.sh
 . "$BUILD_ROOTDIR/../../../lib/common.sh"
 
 # shellcheck disable=SC2034 # Used in sourced scripts

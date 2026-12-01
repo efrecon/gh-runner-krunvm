@@ -2,6 +2,8 @@
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 # This is a readlink -f implementation so this script can (perhaps) run on MacOS
 abspath() {
@@ -29,9 +31,9 @@ abspath() {
 # links resolved.
 RUNNER_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")")")" && pwd -P )
 
-# shellcheck source=lib/common.sh
+# shellcheck source=SCRIPTDIR/lib/common.sh
 . "$RUNNER_ROOTDIR/lib/common.sh"
-# shellcheck source=lib/microvm.sh
+# shellcheck source=SCRIPTDIR/lib/microvm.sh
 . "$RUNNER_ROOTDIR/lib/microvm.sh"
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
@@ -308,7 +310,9 @@ vm_delete() {
     warn "Removing isolation environment ${RUNNER_ENVIRONMENT}/${1}.env"
     rm -f "${RUNNER_ENVIRONMENT}/${1}.env"
   fi
-  if microvm_list | grep -qE "^${RUNNER_PREFIX}-$1"; then
+  # Not grep -q: exiting early could kill microvm_list with SIGPIPE, and fail
+  # the pipeline under pipefail.
+  if microvm_list | grep -E "^${RUNNER_PREFIX}-$1" >/dev/null; then
     verbose "Removing microVM '${RUNNER_PREFIX}-$1'"
     microvm_delete "${RUNNER_PREFIX}-$1"
   fi

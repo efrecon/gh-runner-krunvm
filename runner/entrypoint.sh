@@ -3,12 +3,14 @@
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 # Resolve the root directory hosting this script to an absolute path, symbolic
 # links resolved.
 RUNNER_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
-# shellcheck source=lib/common.sh
+# shellcheck source=SCRIPTDIR/../lib/common.sh
 . "$RUNNER_ROOTDIR/../lib/common.sh"
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
@@ -322,7 +324,7 @@ docker_daemon() {
     chgrp "docker" /var/run/docker.sock
     chmod g+rw /var/run/docker.sock
     # Forwards podman's log file (picked containers.conf)
-    logpath=$(grep "^events_logfile_path" "$RUNNER_CONTAINERS_CONF"|
+    logpath=$({ grep "^events_logfile_path" "$RUNNER_CONTAINERS_CONF" || true; }|
               cut -d = -f 2|
               sed -E -e 's/^\s//g' -e 's/\s$//g' -e 's/^"//g' -e 's/"$//g')
     [ -n "$logpath" ] && sublog "$logpath" podmand &

@@ -2,6 +2,8 @@
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 # Resolve the root directory hosting this script to an absolute path, symbolic
 # links resolved.
@@ -30,7 +32,7 @@ TOKEN_SCOPE=${TOKEN_SCOPE:-"repo"}
 # relevant scope.
 TOKEN_PRINCIPAL=${TOKEN_PRINCIPAL:-""}
 
-# shellcheck source=lib/common.sh
+# shellcheck source=SCRIPTDIR/../lib/common.sh
 . "$TOKEN_ROOTDIR/../lib/common.sh"
 
 # shellcheck disable=SC2034 # Used in sourced scripts
