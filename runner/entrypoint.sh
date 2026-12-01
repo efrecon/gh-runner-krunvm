@@ -470,7 +470,12 @@ case "$RUNNER_USER" in
     if id "$RUNNER_USER" >/dev/null 2>&1; then
       if [ "$(id -u)" = "0" ]; then
         verbose "Starting runner as $RUNNER_USER"
-        chown -R "$RUNNER_USER" "$RUNNER_WORKDIR" "$RUNNER_BINROOT"
+        # Only change the files that need it, e.g. created by config.sh. The
+        # installation is already owned by the user in the image, and chown -R
+        # would copy all its files to the upper layer of the overlay root
+        # filesystem: minutes, and hundreds of MB, for every runner.
+        find "$RUNNER_WORKDIR" "$RUNNER_BINROOT" ! -user "$RUNNER_USER" \
+          -exec chown -h "$RUNNER_USER" {} +
         runas "$@" > "$RUNNER_LOGDIR/runner.log" 2>&1 &
         RUNNER_PID=$!
       elif [ "$(id -un)" = "$RUNNER_USER" ]; then
