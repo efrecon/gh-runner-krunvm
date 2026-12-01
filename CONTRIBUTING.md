@@ -129,12 +129,7 @@ podman run --rm -v "$PWD:/src:Z,ro" -w /src docker.io/library/bash:3.2 \
   sh .github/workflows/helpers/macos.sh
 ```
 
-CI also runs these tests in [Darling], which runs the macOS userland,
-from Apple's open-source releases, on Linux. This is experimental: the job
-cannot fail the run, and its failures might be Darling's.
-
   [chimerautils]: https://github.com/chimera-linux/chimerautils
-  [Darling]: https://www.darlinghq.org/
 
 ## Changes to the Installation Scripts
 
