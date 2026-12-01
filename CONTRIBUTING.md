@@ -97,7 +97,8 @@ directory.
 
 To skip tests, e.g. that cannot work in an environment, set `TESTS_SKIP` to a
 space-separated list of patterns, matched against the `file:test` of every test,
-e.g. `TESTS_SKIP='unit/common.sh:test_random_* *:test_foo'`.
+e.g. `TESTS_SKIP='unit/common.sh:test_random_* *:test_foo'`. The file is
+relative to `tests/`, or absolute for test files elsewhere.
 
 The scripts under test run with whatever `/bin/sh` is. CI runs the tests with
 dash and bash on Ubuntu, and with busybox ash in Alpine. To run them with ash

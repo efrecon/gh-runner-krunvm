@@ -8,7 +8,8 @@
 #
 # TESTS_SKIP is a space-separated list of patterns, matched against the
 # file:test of every test, e.g. unit/common.sh:test_random_* or *:test_foo,
-# to skip, e.g. when they cannot work in an environment.
+# to skip, e.g. when they cannot work in an environment. The file is relative to
+# tests/, or absolute for files elsewhere.
 #
 # Every test file defines functions named test_*. Each function is run in its
 # own subshell, with a fresh temporary directory in $TEST_TMP and the fake
