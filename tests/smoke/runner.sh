@@ -270,3 +270,11 @@ test_term_waits_for_vm_to_end() {
   wait_for 20 runner_ended
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.running")" "podman run should have ended"
 }
+
+# Cancelling the timer of runners that end before their lifetime must not
+# leave its sleep behind: one per runner otherwise. 37 is only used here.
+test_lifetime_timer_leaves_nothing_behind() {
+  RUNNER_ENVIRONMENT='' run_runner -r 2 -k 37 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  sleep 0.5
+  assert_eq 0 "$(pgrep -fxc 'sleep 37' || true)" "sleep of cancelled timers"
+}

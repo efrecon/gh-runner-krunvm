@@ -374,10 +374,19 @@ terminate_after() {
   fi
 }
 
+# Kill the background process which PID is passed as an argument, and all its
+# descendants, children first. Killing the process only would leave them
+# behind, e.g. its sleep.
+kill_background() {
+  for _pid in $(ps_tree "$1" | tac); do
+    kill "$_pid" 2>/dev/null || true
+  done
+}
+
 # Cancel the termination timer, if any.
 cancel_timer() {
   if [ -n "${RUNNER_TIMER:-}" ]; then
-    kill "$RUNNER_TIMER" 2>/dev/null || true
+    kill_background "$RUNNER_TIMER"
     RUNNER_TIMER=
   fi
 }
@@ -392,16 +401,10 @@ cleanup() {
     # terminated, wait for that process to end, at most 30 seconds, so it
     # does not outlive this script, e.g. printing after it has exited.
     if [ -n "${_vm_pid:-}" ]; then
-      # Sleep in the background, so that killing the watchdog kills its sleep.
-      (
-        trap 'kill "$_sleep" 2>/dev/null; exit 0' TERM
-        sleep 30 & _sleep=$!
-        wait "$_sleep"
-        kill "$_vm_pid" 2>/dev/null
-      ) &
+      ( sleep 30; kill "$_vm_pid" 2>/dev/null ) &
       _watchdog=$!
       wait "$_vm_pid" 2>/dev/null || true
-      kill "$_watchdog" 2>/dev/null || true
+      kill_background "$_watchdog"
     fi
     vm_delete "$RUNNER_ID"
   fi
