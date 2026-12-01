@@ -202,17 +202,97 @@ install_gh() {
   esac
 }
 
+# Print the tag of the latest release of the GitHub repository $1, read from
+# the redirect of its latest release page to avoid API rate limits.
+latest_release() {
+  _lr_url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest") || true
+  _lr_tag=${_lr_url##*/tag/}
+  [ -n "$_lr_tag" ] && [ "$_lr_tag" != "$_lr_url" ] || error "Cannot resolve latest release of $1 from '$_lr_url'"
+  printf %s\\n "$_lr_tag"
+  unset _lr_url _lr_tag
+}
+
+# Fail unless file $1 has SHA-256 $2.
+check_sha256() {
+  [ -n "$2" ] || error "No SHA-256 to check $1 against"
+  printf '%s  %s\n' "$2" "$1" | sha256sum -c - >/dev/null || error "SHA-256 mismatch for $1"
+  debug "Verified SHA-256 of $1"
+}
+
 install_yq() {
   verbose "Installing yq"
   # Pick the binary for the architecture of the image being built.
   case "$(uname -m)" in
-    x86_64) _arch=amd64;;
-    aarch64 | arm64) _arch=arm64;;
-    armv7l) _arch=arm;;
+    x86_64) _iy_arch=amd64;;
+    aarch64 | arm64) _iy_arch=arm64;;
+    armv7l) _iy_arch=arm;;
     *) error "Unsupported architecture for yq: $(uname -m)";;
   esac
-  wget -qO /usr/local/bin/yq "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_${_arch}"
-  chmod a+x /usr/local/bin/yq
+  _iy_tag=$(latest_release mikefarah/yq)
+  _iy_url=https://github.com/mikefarah/yq/releases/download/$_iy_tag
+  _iy_tmp=$(mktemp -d)
+  wget -qO "$_iy_tmp/yq" "$_iy_url/yq_linux_${_iy_arch}"
+  wget -qO "$_iy_tmp/checksums" "$_iy_url/checksums"
+  wget -qO "$_iy_tmp/order" "$_iy_url/checksums_hashes_order"
+
+  # checksums has one column per algorithm, in the order of
+  # checksums_hashes_order, after the file name.
+  _iy_col=$(grep -nx 'SHA-256' "$_iy_tmp/order" | cut -d: -f1) || true
+  [ -n "$_iy_col" ] || error "No SHA-256 in yq checksums"
+  _iy_sum=$(grep "^yq_linux_${_iy_arch} " "$_iy_tmp/checksums" | tr -s ' ' | cut -d' ' -f$((_iy_col + 1))) || true
+  check_sha256 "$_iy_tmp/yq" "$_iy_sum"
+
+  install -m 755 "$_iy_tmp/yq" /usr/local/bin/yq
+  rm -rf "$_iy_tmp"
+  unset _iy_arch _iy_tag _iy_url _iy_tmp _iy_col _iy_sum
+}
+
+# Install the latest PowerShell from its release tarball: Microsoft's apt and
+# rpm repositories only carry x64 packages, while images are also built for arm64.
+install_pwsh() {
+  verbose "Installing PowerShell"
+  case "$(uname -m)" in
+    x86_64) _ip_arch=x64;;
+    aarch64 | arm64) _ip_arch=arm64;;
+    armv7l) _ip_arch=arm32;;
+    *) error "Unsupported architecture for PowerShell: $(uname -m)";;
+  esac
+
+  # .NET needs ICU, whose Ubuntu package name carries the ICU version.
+  case "$BASE_DISTRO" in
+    fedora)
+      dnf -y install libicu
+      ;;
+    ubuntu)
+      _ip_icu=$(apt-cache pkgnames libicu | grep -E '^libicu[0-9]+$' | sort -V | tail -n 1) || true
+      [ -n "$_ip_icu" ] || error "No libicu package found"
+      apt_install "$_ip_icu"
+      ;;
+    *)
+      error "Unsupported distribution: $BASE_DISTRO";;
+  esac
+
+  _ip_tag=$(latest_release PowerShell/PowerShell)
+  _ip_version=${_ip_tag#v}
+  _ip_file=powershell-${_ip_version}-linux-${_ip_arch}.tar.gz
+  _ip_url=https://github.com/PowerShell/PowerShell/releases/download/$_ip_tag
+  debug "Installing PowerShell $_ip_version for $_ip_arch"
+  _ip_tmp=$(mktemp -d)
+  wget -qO "$_ip_tmp/$_ip_file" "$_ip_url/$_ip_file"
+  wget -qO "$_ip_tmp/hashes.sha256" "$_ip_url/hashes.sha256"
+
+  # Lines are "<sha256> *<file>", in UTF-16 with a BOM and CRLF endings: keep
+  # the ASCII characters only.
+  _ip_sum=$(tr -cd '0-9A-Za-z *._\n-' < "$_ip_tmp/hashes.sha256" | grep -F " *$_ip_file" | cut -d' ' -f1) || true
+  check_sha256 "$_ip_tmp/$_ip_file" "$_ip_sum"
+
+  _ip_dir=/opt/microsoft/powershell/${_ip_version%%.*}
+  mkdir -p "$_ip_dir"
+  tar -xzf "$_ip_tmp/$_ip_file" -C "$_ip_dir"
+  chmod a+x "$_ip_dir/pwsh"
+  ln -sf "$_ip_dir/pwsh" /usr/bin/pwsh
+  rm -rf "$_ip_tmp"
+  unset _ip_arch _ip_icu _ip_tag _ip_version _ip_file _ip_url _ip_tmp _ip_sum _ip_dir
 }
 
 create_user() {
@@ -249,6 +329,7 @@ install_base
 [ "$BASE_DOCKER" = "1" ] && install_docker
 install_gh
 install_yq
+install_pwsh
 clean_packages
 
 create_user
