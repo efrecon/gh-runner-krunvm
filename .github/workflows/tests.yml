@@ -32,4 +32,6 @@ jobs:
           shellcheck -x \
             orchestrator.sh runner.sh lib/*.sh \
             base/*.sh runner/*.sh .github/workflows/helpers/*.sh \
-            tests/*.sh tests/unit/*.sh tests/smoke/*.sh tests/fixtures/*/*
+            tests/*.sh tests/unit/*.sh tests/smoke/*.sh \
+            tests/fixtures/bin/* tests/fixtures/curl/* tests/fixtures/msb/* \
+            tests/fixtures/runner/*/config.sh tests/fixtures/runner/*/bin/*

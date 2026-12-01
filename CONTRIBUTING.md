@@ -56,7 +56,13 @@ Tests are plain POSIX shell, with no dependencies. Run them with
 `tests/run.sh tests/unit`), or
 `tests/run.sh tests/smoke/runner.sh` for a single file.
 
-- `tests/unit/` tests the helpers in `lib/`.
+- `tests/unit/` tests the helpers in `lib/`, and the scripts that run inside
+  the microVMs: `runner/token.sh` against a fake `curl` in
+  `tests/fixtures/curl`, and `runner/entrypoint.sh` against a fake runner
+  installation in `tests/fixtures/runner`, where `config.sh` and
+  `Runner.Listener` record how they are called. The entrypoint runs as the
+  current user, without a docker daemon. These tests need `jq`, as
+  `token.sh` does, and pass without running when it is not installed.
 - `tests/smoke/` runs the real `runner.sh` and `orchestrator.sh` end to end
   against a fake `podman` and `krun` from `tests/fixtures/bin`. The smoke tests
   pin the `podman+krun` runtime, so that a real `msb` on the host is never

@@ -1,0 +1,25 @@
+#!/bin/sh
+
+# Fake Runner.Listener of the GitHub runner, used by the entrypoint tests.
+# Records its arguments, and the signals it gets, in $TEST_TMP/listener.log.
+# FAKE_RUNNER_MODE selects the behaviour:
+#   exit  exit at once, as after an ephemeral job (default)
+#   wait  run until TERM, then exit after $FAKE_RUNNER_TERM_DELAY seconds
+#         (default 0), as when finishing a job
+
+# Shell sanity. Stop on errors and undefined variables.
+set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
+
+LOG=${TEST_TMP:?"TEST_TMP must be set"}/listener.log
+printf 'started %s\n' "$*" >> "$LOG"
+case "${FAKE_RUNNER_MODE:-exit}" in
+  exit)
+    ;;
+  wait)
+    trap 'printf "got TERM\n" >> "$LOG"; sleep "${FAKE_RUNNER_TERM_DELAY:-0}"; exit 0' TERM
+    # Sleep in the background, so the trap runs as soon as TERM arrives.
+    while :; do sleep 1 & wait "$!" || true; done
+    ;;
+esac

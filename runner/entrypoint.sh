@@ -507,6 +507,9 @@ if [ -n "$RUNNER_PID" ]; then
     if [ -n "${RUNNER_TOKENFILE:-}" ] && [ -n "${RUNNER_SECRET:-}" ]; then
       if [ -f "${RUNNER_TOKENFILE%.*}.trm" ]; then
         break=$(cat "${RUNNER_TOKENFILE%.*}.trm")
+        # Handle the request once: the runner might take time to stop, e.g.
+        # finishing a job, and must neither be killed nor unregistered again.
+        rm -f "${RUNNER_TOKENFILE%.*}.trm"
         if [ "$break" = "$RUNNER_SECRET" ]; then
           verbose "Termination file found, stopping runner"
           kill "$RUNNER_PID"
