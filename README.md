@@ -19,7 +19,7 @@ The project will create [microVMs][microvm] using either [msb], [krunvm] or [kru
   [krunvm]: https://github.com/containers/krunvm
   [crun]: https://github.com/containers/crun
   [podman]: https://github.com/containers/podman
-  [demo]: ./demo/demo.gif
+  [demo]: https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/demo/demo.gif
 
 ## Installation
 
@@ -31,8 +31,8 @@ VERSION=v1.0.0  # Replace with the latest release
 URL=https://github.com/efrecon/gh-runner-krunvm/releases/download/$VERSION
 curl -fsSLO "$URL/gh-runner-krunvm-$VERSION.tar.gz"
 curl -fsSLO "$URL/SHA256SUMS"
-sha256sum -c SHA256SUMS  # shasum -a 256 -c SHA256SUMS on macOS
-tar -xzf "gh-runner-krunvm-$VERSION.tar.gz"
+# On macOS, use shasum -a 256 -c instead of sha256sum -c
+sha256sum -c SHA256SUMS && tar -xzf "gh-runner-krunvm-$VERSION.tar.gz"
 cd "gh-runner-krunvm-$VERSION"
 ```
 
@@ -127,7 +127,7 @@ Set the `KRUNVM_RUNNER_MSB_NET` environment variable to another `msb create --ne
 e.g. `public,private` to also reach LAN hosts such as internal registries.
 `all` also exposes the services of the host: avoid it unless you trust all jobs.
 
-  [built]: ./.github/workflows/images.yml
+  [built]: https://github.com/efrecon/gh-runner-krunvm/blob/main/.github/workflows/images.yml
   [issue]: https://github.com/efrecon/gh-runner-krunvm/issues/22
   [requirements]: https://github.com/containers/krunvm#installation
 
@@ -207,14 +207,15 @@ The organisation might require fine-grained tokens to be approved before they ca
   This is alleviated by a docker [shim][docker-sh]
 
 [emulation]: https://docs.podman.io/en/latest/markdown/podman-system-service.1.html
-[docker-sh]: ./base/docker.sh
+[docker-sh]: https://github.com/efrecon/gh-runner-krunvm/blob/main/base/docker.sh
 
 ## Architecture and Design
 
 The [orchestrator] creates as many loops of ephemeral runners as requested.
 These loops are implemented as part of the [runner.sh][runner] script:
 the script will create a microVM based on the default image (see below), memory and vCPU requirement.
-It will then start that microVM using `krunvm` or `podman` and the VM will start an (ephemeral) GitHub [runner][self].
+It will then start that microVM using `msb`, `krunvm` or `podman`
+and the VM will start an (ephemeral) GitHub [runner][self].
 As soon as a job has been executed on that runner, the microVM will end and a new will be created.
 
 The OCI image is built in two parts:
@@ -267,12 +268,12 @@ to avoid starting up several runners at the same time from the main orchestrator
 The tokens are automatically removed as soon as the runner is up,
 they are also protected so that the `runner` user cannot read their content.
 
-  [dockerfile-fedora]: ./Dockerfile.base.fedora
-  [dockerfile-ubuntu]: ./Dockerfile.base.ubuntu
-  [dockerfile]: ./Dockerfile
+  [dockerfile-fedora]: https://github.com/efrecon/gh-runner-krunvm/blob/main/Dockerfile.base.fedora
+  [dockerfile-ubuntu]: https://github.com/efrecon/gh-runner-krunvm/blob/main/Dockerfile.base.ubuntu
+  [dockerfile]: https://github.com/efrecon/gh-runner-krunvm/blob/main/Dockerfile
   [example]: https://github.com/gpsgate/github-runner
-  [entrypoint]: ./runner/entrypoint.sh
-  [token-sh]: ./runner/token.sh
+  [entrypoint]: https://github.com/efrecon/gh-runner-krunvm/blob/main/runner/entrypoint.sh
+  [token-sh]: https://github.com/efrecon/gh-runner-krunvm/blob/main/runner/token.sh
 
 ## History
 
