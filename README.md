@@ -1,25 +1,25 @@
 # krun-based GitHub Runner(s)
 
-This project creates [self-hosted][self] (ephemeral) GitHub [runners] based on
-[libkrun]. [libkrun] creates [microVM]s, so the project enables fully isolated
-[runners] inside your infrastruture. MicroVMs boot fast, providing an experience
-close to running containers. [libkrun] creates and starts VMs based on the
-multi-platform OCI images created for this project -- [ubuntu] (default) or
-[fedora]. The project will create [microVM]s using either [msb], [krunvm] or
-[krun][crun] and [podman].
+This project creates [self-hosted][self] (ephemeral) GitHub [runners] based on [libkrun].
+[libkrun] creates [microVMs][microvm], so the project enables fully isolated [runners] inside your infrastruture.
+MicroVMs boot fast, providing an experience close to running containers.
+[libkrun] creates and starts VMs based on the multi-platform OCI images created for this project --
+[ubuntu] (default) or [fedora].
+The project will create [microVMs][microvm] using either [msb], [krunvm] or [krun][crun] and [podman].
 
-![Demo](./demo/demo.gif)
+![Demo][demo]
 
   [self]: https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/about-self-hosted-runners
   [runners]: https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners/about-github-hosted-runners
   [libkrun]: https://github.com/containers/libkrun
-  [msb]: https://github.com/superradcompany/microsandbox
-  [krunvm]: https://github.com/containers/krunvm
-  [microVM]: https://github.com/infracloudio/awesome-microvm
+  [microvm]: https://github.com/infracloudio/awesome-microvm
   [ubuntu]: https://github.com/efrecon/gh-runner-krunvm/pkgs/container/runner-krunvm-ubuntu
   [fedora]: https://github.com/efrecon/gh-runner-krunvm/pkgs/container/runner-krunvm-fedora
+  [msb]: https://github.com/superradcompany/microsandbox
+  [krunvm]: https://github.com/containers/krunvm
   [crun]: https://github.com/containers/crun
   [podman]: https://github.com/containers/podman
+  [demo]: ./demo/demo.gif
 
 ## Installation
 
@@ -40,158 +40,147 @@ cd "gh-runner-krunvm-$VERSION"
 They print `dev` from a clone of this repository.
 
   [releases]: https://github.com/efrecon/gh-runner-krunvm/releases
+  [orchestrator]: ./orchestrator.sh
+  [runner]: ./runner.sh
 
 ## Example
 
-Provided you are at the root directory of this project, the following would
-create two runner loops (the `-n` option) that are bound to *this* repository
-(the `efrecon/gh-runner-krunvm` principal). Runners can also be registered at
-the `organization` or `enterprise` scope using the `-s` option. In the example
-below, the value of the `-T` option should be an access [token](#github-token).
-In each loop, as soon as one job has been picked up and executed, a new pristine
-runner will be created and registered.
+Provided you are at the root directory of this project, the following would create two runner loops (the `-n` option)
+that are bound to *this* repository (the `efrecon/gh-runner-krunvm` principal).
+Runners can also be registered at the `organization` or `enterprise` scope using the `-s` option.
+In the example below, the value of the `-T` option should be an access [token][github-token].
+In each loop, as soon as one job has been picked up and executed, a new pristine runner will be created and registered.
 
 ```bash
 ./orchestrator.sh -v -n 2 -- -T ghp_XXXX -p efrecon/gh-runner-krunvm
 ```
 
-The project tries to have good default options and behaviour. For example, nor
-the value of the token, nor the value of the runner registration token will be
-visible to the workflows using your runners. The default is to create far-less
-capable runners than the GitHub [runners], i.e. 1G or memory and 2 vCPUs. Unless
-otherwise specified, runners have random names and carry labels with the name of
-the base repository, e.g. `ubuntu` and `krunvm`. The GitHub runner
-implementation will automatically add other labels in addition to those.
+The project tries to have good default options and behaviour.
+For example, nor the value of the token, nor the value of the runner registration token
+will be visible to the workflows using your runners.
+The default is to create far-less capable runners than the GitHub [runners], i.e. 1G or memory and 2 vCPUs.
+Unless otherwise specified, runners have random names and carry labels with the name of the base repository,
+e.g. `ubuntu` and `krunvm`.
+The GitHub runner implementation will automatically add other labels in addition to those.
 
-In the example above, the double-dash `--` separates options given to the
-user-facing [orchestrator] from options to the loop implementation [runner]
-script. All options appearing after the `--` will be blindly passed to the
-[runner] loop and script. All scripts within the project accepts short options
-only and can either be controlled through options or environment variables --
-but CLI options have precedence. Running scripts with the `-h` option will
-provide help and a list of those variables. Variables starting with
-`ORCHESTRATOR_` will affect the behaviour of the [orchestrator], while variables
-starting with `RUNNER_` will affect the behaviour of each [runner] (loop).
+In the example above, the double-dash `--` separates options given to the user-facing [orchestrator]
+from options to the loop implementation [runner] script.
+All options appearing after the `--` will be blindly passed to the [runner] loop and script.
+All scripts within the project accepts short options only and can either be controlled through options
+or environment variables -- but CLI options have precedence.
+Running scripts with the `-h` option will provide help and a list of those variables.
+Variables starting with `ORCHESTRATOR_` will affect the behaviour of the [orchestrator],
+while variables starting with `RUNNER_` will affect the behaviour of each [runner] (loop).
 
-  [orchestrator]: ./orchestrator.sh
-  [runner]: ./runner.sh
+  [github-token]: #github-token
 
 ## Features
 
-+ Fully isolated GitHub [runners] on your [infrastructure][self], through
-  microVM.
-+ container-like experience: microVMs boot quickly.
-+ No special network configuration
-+ Ephemeral runners, i.e. will start from a pristine "empty" state at each run.
-+ Secrets isolation to avoid leaking to workflows.
-+ Run on amd64 and arm64 platforms, probably able to run on macOS with [msb].
-+ Standard "medium-sized" base OS installations (node, python, PowerShell, dev
-  tools, etc.)
-+ Run on top of any OCI image -- base "OS" separated from runner installation.
-+ Support for registration at the repository, organisation and enterprise level.
-+ Support for github.com, but also local installations of the forge.
-+ Ability to mount local directories to cache local runner-based requirements or
-  critical software tools.
-+ Good compatibility with the regular GitHub [runners]: same user ID, member of
-  the `docker` group, password-less `sudo`, etc.
-+ Supports [msb] ([microsandbox]), [krunvm] or the [krun][crun] runtime under
-  [podman]. When no runtime is specified, `msb` is preferred when available.
-+ In theory, the main [ubuntu] and [fedora] images should be able to be used in
-  more traditional container-based solutions -- perhaps [sysbox]? Reports and/or
-  changes are welcome.
-+ Relaying of the container daemon logs to provide for improved debugging of
-  complex workflows.
+- Fully isolated GitHub [runners] on your [infrastructure][self], through microVM.
+- container-like experience: microVMs boot quickly.
+- No special network configuration
+- Ephemeral runners, i.e. will start from a pristine "empty" state at each run.
+- Secrets isolation to avoid leaking to workflows.
+- Run on amd64 and arm64 platforms, probably able to run on macOS with [msb].
+- Standard "medium-sized" base OS installations (node, python, PowerShell, dev tools, etc.)
+- Run on top of any OCI image -- base "OS" separated from runner installation.
+- Support for registration at the repository, organisation and enterprise level.
+- Support for github.com, but also local installations of the forge.
+- Ability to mount local directories to cache local runner-based requirements or critical software tools.
+- Good compatibility with the regular GitHub [runners]: same user ID, member of the `docker` group,
+  password-less `sudo`, etc.
+- Supports [msb] ([microsandbox][msb]), [krunvm] or the [krun][crun] runtime under [podman].
+  When no runtime is specified, `msb` is preferred when available.
+- In theory, the main [ubuntu] and [fedora] images should be able to be used
+  in more traditional container-based solutions -- perhaps [sysbox]?
+  Reports and/or changes are welcome.
+- Relaying of the container daemon logs to provide for improved debugging of complex workflows.
 
-  [sysbox]: https://github.com/nestybox/sysbox
+[sysbox]: https://github.com/nestybox/sysbox
 
 ## Requirements
 
-This project is coded in pure POSIX shell and has only been tested on Linux. The
-images are automatically [built] both for amd64 and arm64. On macOS, only [msb]
-is supported, on Apple Silicon: podman runs containers in a Linux VM of its own,
-and [krunvm] is used behind `buildah unshare`, which requires Linux. CI runs the
-tests of the scripts that run on the host on macOS, but no runner has been run
-there yet. Reports and PRs are welcome.
+This project is coded in pure POSIX shell and has only been tested on Linux.
+The images are automatically [built] both for amd64 and arm64.
+On macOS, only [msb] is supported, on Apple Silicon: podman runs containers in a Linux VM of its own,
+and [krunvm] is used behind `buildah unshare`, which requires Linux.
+CI runs the tests of the scripts that run on the host on macOS, but no runner has been run there yet.
+Reports and PRs are welcome.
 
-Apart from the standard UNIX binary utilities, you will need the following
-installed on the host. Installation is easiest on Fedora (see original [issue]
-for installation on older versions).
+Apart from the standard UNIX binary utilities, you will need the following installed on the host.
+Installation is easiest on Fedora (see original [issue] for installation on older versions).
 
-+ `curl`
-+ `jq`
-+ A compatible runtime, i.e. either (in order of preference when
-  auto-detecting):
-  + [`msb`][msb], the microsandbox CLI, version 0.7.9 or later. Avoid versions
-    0.8.2 and 0.8.3: they cannot pull images pinned to the digest of a
-    multi-platform index, as runners are.
-  + `krun` and [`podman`][podman].
-  + `krunvm`, its [requirements] and `buildah`
+- `curl`
+- `jq`
+- A compatible runtime, i.e. either (in order of preference when auto-detecting):
+  - [`msb`][msb], the microsandbox CLI, version 0.7.9 or later.
+    Avoid versions 0.8.2 and 0.8.3:
+    they cannot pull images pinned to the digest of a multi-platform index, as runners are.
+  - `krun` and [`podman`][podman].
+  - `krunvm`, its [requirements] and `buildah`
 
 Note: When opting for `msb` or `krunvm`, you do not need `podman`.
 
-With `msb`, sandboxes are created with `--net public`: jobs, which may be
-untrusted, can only reach the public internet, not hosts on private networks
-nor the host itself. Set the `KRUNVM_RUNNER_MSB_NET` environment variable to
-another `msb create --net` profile to widen this, e.g. `public,private` to also
-reach LAN hosts such as internal registries. `all` also exposes the services
-of the host: avoid it unless you trust all jobs.
+With `msb`, sandboxes are created with `--net public`: jobs, which may be untrusted, can only reach the public internet,
+not hosts on private networks nor the host itself.
+Set the `KRUNVM_RUNNER_MSB_NET` environment variable to another `msb create --net` profile to widen this,
+e.g. `public,private` to also reach LAN hosts such as internal registries.
+`all` also exposes the services of the host: avoid it unless you trust all jobs.
 
   [built]: ./.github/workflows/images.yml
-  [requirements]: https://github.com/containers/krunvm#installation
   [issue]: https://github.com/efrecon/gh-runner-krunvm/issues/22
+  [requirements]: https://github.com/containers/krunvm#installation
 
 ## Breaking Changes
 
 ### `msb` is the preferred runtime
 
-When no runtime is given (no `-R` option, the default), the scripts now pick
-[`msb`][msb] first, before `podman+krun` and `krunvm`. Hosts that have `msb`
-installed, even for other purposes, switch to it on upgrade. The log says which
-runtime was selected: look for `Automatically selected msb`.
+When no runtime is given (no `-R` option, the default), the scripts now pick [`msb`][msb] first,
+before `podman+krun` and `krunvm`.
+Hosts that have `msb` installed, even for other purposes, switch to it on upgrade.
+The log says which runtime was selected: look for `Automatically selected msb`.
 
-To keep the previous behaviour, pass the runtime explicitly, e.g. `-R podman`
-to [`orchestrator.sh`](./orchestrator.sh) or [`runner.sh`](./runner.sh), or set
-`ORCHESTRATOR_RUNTIME=podman` or `RUNNER_RUNTIME=podman`.
+To keep the previous behaviour, pass the runtime explicitly, e.g. `-R podman` to [`orchestrator.sh`][orchestrator]
+or [`runner.sh`][runner], or set `ORCHESTRATOR_RUNTIME=podman` or `RUNNER_RUNTIME=podman`.
 
 To migrate to `msb`, check the following:
 
-+ **Network**: contrary to `podman+krun` and `krunvm`, jobs can only reach the
-  public internet by default. Jobs that reach internal hosts, e.g. private
-  registries, need a wider profile in `KRUNVM_RUNNER_MSB_NET`, see
-  [Requirements](#requirements).
-+ **Mounts**: `-M` mounts are passed to `msb create --volume`. The SELinux
-  relabelling options `z` and `Z` are not supported by `msb` and are dropped;
-  `ro` and `rw` are kept. Relative host directories that exist are made
-  absolute. Any other source that is not an absolute path, e.g. `cache` when
-  there is no `./cache`, is a named `msb` volume, and a warning is logged.
-+ **Images**: `msb` keeps its own image cache. The first run pulls the runner
-  image again. Clean it with `msb image prune` rather than through `podman`.
-  `msb` never refreshes a tag it already has in its cache. Instead, the image
-  tag is resolved to the digest it points to at the registry, and runners are
-  started from `image@sha256:...`, so a new version is only downloaded when
-  the tag has moved. The tag is resolved again every `RUNNER_REFRESH` seconds
-  (default `3600`, `0` for before every runner). When the tag has moved, older
-  digests of the image are removed from the cache, except the
-  `RUNNER_KEEP` (default `2`, `0` to keep all) most recently pulled ones, and
-  the ones still in use. When the registry cannot be queried, e.g. a private
-  image, the tag is used as is.
-+ **Stopping**: `msb stop` powers sandboxes off without giving their processes
-  time to clean up. Instead, the entrypoint gets `TERM` first, so the runner
-  can unregister from GitHub, and the sandbox is stopped once it has ended, or
-  after `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`). A sandbox that
-  does not stop within the same time is killed. The entrypoint runs as a
-  detached `msb` job: interrupting the scripts, e.g. with `ctrl+c`, does not
-  kill it before it has unregistered.
+- **Network**: contrary to `podman+krun` and `krunvm`, jobs can only reach the public internet by default.
+  Jobs that reach internal hosts, e.g. private registries, need a wider profile in `KRUNVM_RUNNER_MSB_NET`,
+  see [Requirements][reqs].
+- **Mounts**: `-M` mounts are passed to `msb create --volume`.
+  The SELinux relabelling options `z` and `Z` are not supported by `msb` and are dropped; `ro` and `rw` are kept.
+  Relative host directories that exist are made absolute.
+  Any other source that is not an absolute path, e.g. `cache` when there is no `./cache`, is a named `msb` volume,
+  and a warning is logged.
+- **Images**: `msb` keeps its own image cache.
+  The first run pulls the runner image again.
+  Clean it with `msb image prune` rather than through `podman`.
+  `msb` never refreshes a tag it already has in its cache.
+  Instead, the image tag is resolved to the digest it points to at the registry,
+  and runners are started from `image@sha256:...`, so a new version is only downloaded when the tag has moved.
+  The tag is resolved again every `RUNNER_REFRESH` seconds (default `3600`, `0` for before every runner).
+  When the tag has moved, older digests of the image are removed from the cache,
+  except the `RUNNER_KEEP` (default `2`, `0` to keep all) most recently pulled ones, and the ones still in use.
+  When the registry cannot be queried, e.g. a private image, the tag is used as is.
+- **Stopping**: `msb stop` powers sandboxes off without giving their processes time to clean up.
+  Instead, the entrypoint gets `TERM` first, so the runner can unregister from GitHub,
+  and the sandbox is stopped once it has ended, or after `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`).
+  A sandbox that does not stop within the same time is killed.
+  The entrypoint runs as a detached `msb` job: interrupting the scripts, e.g. with `ctrl+c`,
+  does not kill it before it has unregistered.
+
+[reqs]: #requirements
 
 ## GitHub Token
 
-The [runner] script requires a [PAT] to register the runners at the principal.
-The token is only used to request short-lived tokens from the repository,
-organisation or enterprise: a [registration token] to register runners, and a
-[remove token] to unregister them. Both require the same permissions. Its owner
-must be an administrator of the principal.
-Give the token the following permissions, depending on the scope (`-s`) of the
-runners. Nothing else is needed.
+The [runner] script requires a [PAT][pat] to register the runners at the principal.
+The token is only used to request short-lived tokens from the repository, organisation or enterprise:
+a [registration token][register] to register runners, and a [remove token][remove] to unregister them.
+Both require the same permissions.
+Its owner must be an administrator of the principal.
+Give the token the following permissions, depending on the scope (`-s`) of the runners.
+Nothing else is needed.
 
 | Scope        | Classic token               | Fine-grained token                                              |
 |--------------|-----------------------------|-----------------------------------------------------------------|
@@ -199,95 +188,95 @@ runners. Nothing else is needed.
 | `org`        | `admin:org`                 | Organization permissions: *Self-hosted runners*, read and write |
 | `enterprise` | `manage_runners:enterprise` | Not supported, use a classic token                              |
 
-With a fine-grained token, choose the organisation or the owner of the
-repository as the *resource owner*. Restrict access to the repository when
-using the `repo` scope. The organisation might require fine-grained tokens to be
-approved before they can be used. *Metadata* read access is always included.
+With a fine-grained token, choose the organisation or the owner of the repository as the *resource owner*.
+Restrict access to the repository when using the `repo` scope.
+The organisation might require fine-grained tokens to be approved before they can be used.
+*Metadata* read access is always included.
 
-  [PAT]: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
-  [registration token]: https://docs.github.com/en/rest/actions/self-hosted-runners#create-a-registration-token-for-a-repository
-  [remove token]: https://docs.github.com/en/rest/actions/self-hosted-runners#create-a-remove-token-for-a-repository
+  [pat]: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
+  [register]: https://docs.github.com/en/rest/actions/self-hosted-runners#create-a-registration-token-for-a-repository
+  [remove]: https://docs.github.com/en/rest/actions/self-hosted-runners#create-a-remove-token-for-a-repository
 
 ## Limitations
 
-+ Linux host installation easiest on Fedora
-+ Inside the runners: Docker not supported. Replaced by `podman` in [emulation]
-  mode.
-+ Inside the runners: No support for docker network, containers run in "host"
-  (but: inside the microVM) networking mode only. This is alleviated by a docker
-  [shim](./base/docker.sh)
+- Linux host installation easiest on Fedora
+- Inside the runners: Docker not supported.
+  Replaced by `podman` in [emulation] mode.
+- Inside the runners: No support for docker network,
+  containers run in "host" (but: inside the microVM) networking mode only.
+  This is alleviated by a docker [shim][docker-sh]
 
-  [emulation]: https://docs.podman.io/en/latest/markdown/podman-system-service.1.html
+[emulation]: https://docs.podman.io/en/latest/markdown/podman-system-service.1.html
+[docker-sh]: ./base/docker.sh
 
 ## Architecture and Design
 
 The [orchestrator] creates as many loops of ephemeral runners as requested.
-These loops are implemented as part of the [runner.sh][runner] script: the
-script will create a microVM based on the default image (see below), memory and
-vCPU requirement. It will then start that microVM using `krunvm` or `podman` and
-the VM will start an (ephemeral) GitHub [runner][self]. As soon as a job has
-been executed on that runner, the microVM will end and a new will be created.
+These loops are implemented as part of the [runner.sh][runner] script:
+the script will create a microVM based on the default image (see below), memory and vCPU requirement.
+It will then start that microVM using `krunvm` or `podman` and the VM will start an (ephemeral) GitHub [runner][self].
+As soon as a job has been executed on that runner, the microVM will end and a new will be created.
 
 The OCI image is built in two parts:
 
-+ The base images -- [fedora](./Dockerfile.base.fedora) and
-  [ubuntu](./Dockerfile.base.ubuntu) -- install a minimal set of binaries and
-  packages, both the ones necessary to execute the runner, but also a sane
-  minimal default for workflows. Regular GitHub [runners] have a wide number of
-  installed packages. The base images have much less.
-+ The [main](./Dockerfile) installs the runner binaries and scripts and creates
-  a directory structure that is used by the rest of the project.
+- The base images -- [fedora][dockerfile-fedora] and [ubuntu][dockerfile-ubuntu] -- install a minimal set of binaries
+  and packages, both the ones necessary to execute the runner, but also a sane minimal default for workflows.
+  Regular GitHub [runners] have a wide number of installed packages.
+  The base images have much less.
+- The [main][dockerfile] installs the runner binaries and scripts
+  and creates a directory structure that is used by the rest of the project.
 
-Images contain the latest release of the GitHub runner. They are built at every
-change to the `main` branch, at night as soon as a new runner version is
-released, and every week to pick up security updates of the OS. They are
-tagged with:
+Images contain the latest release of the GitHub runner.
+They are built at every change to the `main` branch, at night as soon as a new runner version is released,
+and every week to pick up security updates of the OS.
+They are tagged with:
 
-+ `latest` (and `main`): the latest build, i.e. latest runner and latest code.
+- `latest` (and `main`): the latest build, i.e. latest runner and latest code.
   `runner.sh` uses `ghcr.io/efrecon/runner-krunvm-ubuntu:latest` by default.
-+ The version of the runner, e.g. `v2.338.2`: the latest build with that
-  runner version.
-+ The version of the runner and the short commit of this project, e.g.
-  `v2.338.2-1a2b3c4`: the latest build of that commit with that runner version.
-  This tag still moves when the same commit is built again, e.g. by the weekly
-  build for OS security updates.
+- The version of the runner, e.g. `v2.338.2`: the latest build with that runner version.
+- The version of the runner and the short commit of this project, e.g. `v2.338.2-1a2b3c4`:
+  the latest build of that commit with that runner version.
+  This tag still moves when the same commit is built again, e.g. by the weekly build for OS security updates.
 
-Use `-i` to pick another image or tag. Tags move: to pin an exact image, use its
-digest instead, e.g.
-`ghcr.io/efrecon/runner-krunvm-ubuntu@sha256:<digest>`. Find the digest of a tag
-with `docker buildx imagetools inspect` or `skopeo inspect`.
+Use `-i` to pick another image or tag.
+Tags move: to pin an exact image, use its digest instead, e.g. `ghcr.io/efrecon/runner-krunvm-ubuntu@sha256:<digest>`.
+Find the digest of a tag with `docker buildx imagetools inspect` or `skopeo inspect`.
 
-As Docker-in-Docker does not work in krunvm microVMs, the base image installs
-podman and associated binaries. This should be transparent to the workflows as
-podman will be run in the background, in compatibility mode, and listening to
-the Docker socket at its standard location. The Docker client (and compose and
-buildx plugins) are however installed on the base image. This is to ensure that
-most workflows should work without changes. The microVM also limits to running
-containers with the `--network host` option. This is made transparent through a
-docker CLI [wrapper](./base/docker.sh) that will automatically add this option
-to all (relevant) commands.
+As Docker-in-Docker does not work in krunvm microVMs, the base image installs podman and associated binaries.
+This should be transparent to the workflows as podman will be run in the background, in compatibility mode,
+and listening to the Docker socket at its standard location.
+The Docker client (and compose and buildx plugins) are however installed on the base image.
+This is to ensure that most workflows should work without changes.
+The microVM also limits to running containers with the `--network host` option.
+This is made transparent through a docker CLI [wrapper][docker-sh]
+that will automatically add this option to all (relevant) commands.
 
-When the microVM starts, the [entrypoint.sh](./runner/entrypoint.sh) script will
-be started. This script will pick its options using an `.env` file, shared from
-the host. The file will be sourced and removed at once. This ensures that
-secrets are not leaked to the workflows through the process table or a file.
-Upon start, the script will [request](./runner/token.sh) a runner token,
-configure the runner and then start the actions runner .NET implementation,
-under the `runner` user. The `runner` user shares the same id as the one at
-GitHub and is also a member of the `docker` group. Similarily to GitHub runners,
-the user is capable of `sudo` without a password.
+When the microVM starts, the [entrypoint.sh][entrypoint] script will be started.
+This script will pick its options using an `.env` file, shared from the host.
+The file will be sourced and removed at once.
+This ensures that secrets are not leaked to the workflows through the process table or a file.
+Upon start, the script will [request][token-sh] a runner token, configure the runner
+and then start the actions runner .NET implementation, under the `runner` user.
+The `runner` user shares the same id as the one at GitHub and is also a member of the `docker` group.
+Similarily to GitHub runners, the user is capable of `sudo` without a password.
 
-Runner tokens are written to the directory that is shared with the host. This is
-used during initial synchronisation, to avoid starting up several runners at the
-same time from the main orchestrator loop. The tokens are automatically removed
-as soon as the runner is up, they are also protected so that the `runner` user
-cannot read their content.
+Runner tokens are written to the directory that is shared with the host.
+This is used during initial synchronisation,
+to avoid starting up several runners at the same time from the main orchestrator loop.
+The tokens are automatically removed as soon as the runner is up,
+they are also protected so that the `runner` user cannot read their content.
+
+  [dockerfile-fedora]: ./Dockerfile.base.fedora
+  [dockerfile-ubuntu]: ./Dockerfile.base.ubuntu
+  [dockerfile]: ./Dockerfile
+  [entrypoint]: ./runner/entrypoint.sh
+  [token-sh]: ./runner/token.sh
 
 ## History
 
-This project was written to control my anxeity to face my daughter's newly
-discovered eating disorder and start helping her out of it. It started as a
-rewrite of [this] project after having failed to run those images inside the
-microVMs generated by [krunvm].
+This project was written to control my anxeity to face my daughter's newly discovered eating disorder
+and start helping her out of it.
+It started as a rewrite of [this] project after having failed to run those images
+inside the microVMs generated by [krunvm].
 
   [this]: https://github.com/myoung34/docker-github-actions-runner
