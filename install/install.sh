@@ -21,8 +21,21 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 # 1 to download and verify the release, but only log what would change on disk
 : "${INSTALL_DRYRUN:=0}"
 
+# 1 to also link the scripts as krun-orchestrator and krun-runner into a bin
+# directory, TARGET then defaulting to a data directory
+: "${INSTALL_LINK:=0}"
+
+# Prefix of the data and bin directories when run as root
+: "${INSTALL_PREFIX:="/usr/local"}"
+
 # Log level: 0=error, 1=warn, 2=info, 3=debug, 4=trace
 : "${INSTALL_VERBOSE:=1}"
+
+# Per-user data directory, from the XDG Base Directory specification
+: "${XDG_DATA_HOME:="${HOME}/.local/share"}"
+
+# Per-user executables, the ~/.local/bin of the XDG specification
+: "${XDG_BIN_HOME:="${HOME}/.local/bin"}"
 
 
 # Inline rather than grepped from $0, which is only "sh" when piped from curl.
@@ -31,14 +44,18 @@ usage() {
 Download, verify and extract a release of $INSTALL_PROJECT into TARGET.
 TARGET is created when it does not exist.
 
-Usage: install.sh [-r VERSION] [-n] [-v] [-h] [--] TARGET
+Usage: install.sh [-r VERSION] [-i] [-n] [-v] [-h] [--] [TARGET]
   -r VERSION  Release to install, e.g. v1.2.0, the latest stable one by default
+  -i          Link the scripts as krun-orchestrator and krun-runner into
+              \$XDG_BIN_HOME, or into \$INSTALL_PREFIX/bin as root. TARGET
+              defaults to \$XDG_DATA_HOME/${INSTALL_PROJECT##*/}, or to
+              \$INSTALL_PREFIX/share/${INSTALL_PROJECT##*/} as root
   -n          Dry run: download and verify, only log what would change on disk
   -v          Increase verbosity each time repeated
   -h          Show this help
-  TARGET      Directory to install into, created when missing
+  TARGET      Directory to install into, created when missing, required without -i
 
-From curl: curl -fsSL <url>/install.sh | sh -s -- [OPTIONS] TARGET
+From curl: curl -fsSL <url>/install.sh | sh -s -- [OPTIONS] [TARGET]
 
 Environment:
     INSTALL_VERSION=$INSTALL_VERSION
@@ -46,16 +63,22 @@ Environment:
     INSTALL_GITHUB=$INSTALL_GITHUB
     INSTALL_RETRIES=$INSTALL_RETRIES
     INSTALL_DRYRUN=$INSTALL_DRYRUN
+    INSTALL_LINK=$INSTALL_LINK
+    INSTALL_PREFIX=$INSTALL_PREFIX
     INSTALL_VERBOSE=$INSTALL_VERBOSE
+    XDG_DATA_HOME=$XDG_DATA_HOME
+    XDG_BIN_HOME=$XDG_BIN_HOME
 EOF
   exit "${1:-0}"
 }
 
 # No "-" option: getopts ends at a bare "--", and "--foo" must reach usage.
-while getopts ":r:nvh" opt; do
+while getopts ":r:invh" opt; do
   case "$opt" in
     r) # Release to install, e.g. v1.2.0, the latest stable one by default
       INSTALL_VERSION=$OPTARG;;
+    i) # Link the scripts into a bin directory, TARGET defaults to a data directory
+      INSTALL_LINK=1;;
     n) # Dry run: download and verify, only log what would change on disk
       INSTALL_DRYRUN=1;;
     v) # Increase verbosity each time repeated
@@ -191,9 +214,40 @@ existing_ancestor() {
 }
 
 
+# Link the scripts of directory $1 as krun-orchestrator and krun-runner into
+# bin directory $2.
+link_scripts() {
+  as_root "$(existing_ancestor "$2")" mkdir -p "$2"
+  for _ls_name in orchestrator runner; do
+    as_root "$(existing_ancestor "$2")" ln -sf "$1/${_ls_name}.sh" "$2/krun-${_ls_name}"
+  done
+  [ "$INSTALL_DRYRUN" = 1 ] || info "Linked krun-orchestrator and krun-runner into %s" "$2"
+  case ":${PATH}:" in
+    *":$2:"*) ;;
+    *) warn "%s is not in the PATH, add it to run krun-orchestrator" "$2";;
+  esac
+  unset _ls_name
+}
+
+
 main() {
-  [ "$#" -ge 1 ] || error "No target directory given, e.g. ... | sh -s -- \"\$HOME/gh-runner-krunvm\""
-  _m_target=$1
+  if [ "$INSTALL_LINK" = 1 ]; then
+    if [ "$(id -u)" = 0 ]; then
+      _m_bindir=$INSTALL_PREFIX/bin
+      _m_target=${1:-"$INSTALL_PREFIX/share/${INSTALL_PROJECT##*/}"}
+    else
+      _m_bindir=$XDG_BIN_HOME
+      _m_target=${1:-"$XDG_DATA_HOME/${INSTALL_PROJECT##*/}"}
+    fi
+    # Relative symlinks would point at the bin directory.
+    case "$_m_target" in
+      /*) ;;
+      *) _m_target=$(pwd)/$_m_target;;
+    esac
+  else
+    [ "$#" -ge 1 ] || error "No target directory given, e.g. ... | sh -s -- \"\$HOME/gh-runner-krunvm\", or -i"
+    _m_target=$1
+  fi
 
   [ "$INSTALL_RETRIES" -ge 0 ] 2>/dev/null ||
     error "Invalid number of retries: %s" "$INSTALL_RETRIES"
@@ -238,19 +292,24 @@ main() {
     --strip-components=1 \
     --no-same-owner \
     -C "$_m_target"
+  _m_orchestrator=$_m_target/orchestrator.sh
+  if [ "$INSTALL_LINK" = 1 ]; then
+    link_scripts "$_m_target" "$_m_bindir"
+    _m_orchestrator=$_m_bindir/krun-orchestrator
+  fi
   if [ "$INSTALL_DRYRUN" = 1 ]; then
     printf '%s\n' "$_m_version"
-    unset _m_target _m_version _m_archive _m_url
+    unset _m_target _m_version _m_archive _m_url _m_bindir _m_orchestrator
     return 0
   fi
   info "Installed %s in %s" "$_m_version" "$_m_target"
 
-  _m_installed=$("$_m_target/orchestrator.sh" -V) ||
-    error "Cannot run %s/orchestrator.sh" "$_m_target"
+  _m_installed=$("$_m_orchestrator" -V) ||
+    error "Cannot run %s" "$_m_orchestrator"
   [ "$_m_installed" = "$_m_version" ] ||
     warn "Installed scripts report version %s, expected %s" "$_m_installed" "$_m_version"
   printf '%s\n' "$_m_installed"
-  unset _m_target _m_version _m_archive _m_url _m_installed
+  unset _m_target _m_version _m_archive _m_url _m_bindir _m_orchestrator _m_installed
 }
 
 

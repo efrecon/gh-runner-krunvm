@@ -76,6 +76,39 @@ test_install_double_dash_ends_options() {
   assert_file "$TEST_TMP/target/orchestrator.sh"
 }
 
+test_install_link_into_xdg_directories() {
+  skip_as_root
+  publish v1.2.0
+  PATH="$TEST_TMP/bin:$PATH" XDG_DATA_HOME=$TEST_TMP/data XDG_BIN_HOME=$TEST_TMP/bin run_install -i ||
+    { cat "$TEST_TMP/err" >&2; fail "install.sh failed"; }
+  assert_eq "v1.2.0" "$(cat "$TEST_TMP/out")"
+  assert_file "$TEST_TMP/data/gh-runner-krunvm/orchestrator.sh"
+  assert_eq "$TEST_TMP/data/gh-runner-krunvm/orchestrator.sh" "$(readlink "$TEST_TMP/bin/krun-orchestrator")"
+  assert_eq "$TEST_TMP/data/gh-runner-krunvm/runner.sh" "$(readlink "$TEST_TMP/bin/krun-runner")"
+  assert_not_contains "$TEST_TMP/err" "not in the PATH"
+}
+
+test_install_link_relative_target() {
+  skip_as_root
+  publish v1.2.0
+  if ! ( cd "$TEST_TMP" && XDG_BIN_HOME=$TEST_TMP/bin run_install -i target ); then
+    cat "$TEST_TMP/err" >&2
+    fail "install.sh failed"
+  fi
+  assert_eq "$TEST_TMP/target/orchestrator.sh" "$(readlink "$TEST_TMP/bin/krun-orchestrator")"
+  assert_contains "$TEST_TMP/err" "$TEST_TMP/bin is not in the PATH"
+}
+
+test_install_link_dry_run() {
+  skip_as_root
+  publish v1.2.0
+  XDG_DATA_HOME=$TEST_TMP/data XDG_BIN_HOME=$TEST_TMP/bin run_install -i -n ||
+    { cat "$TEST_TMP/err" >&2; fail "install.sh failed"; }
+  assert_contains "$TEST_TMP/err" "would run: ln -sf $TEST_TMP/data/gh-runner-krunvm/runner.sh $TEST_TMP/bin/krun-runner"
+  assert_no_file "$TEST_TMP/data"
+  assert_no_file "$TEST_TMP/bin"
+}
+
 test_install_latest_into_existing_directory() {
   publish v1.2.0
   mkdir "$TEST_TMP/target"

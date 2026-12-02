@@ -47,6 +47,17 @@ curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/insta
   sh -s -- -r v1.2.0 /opt/gh-runner-krunvm
 ```
 
+With `-i`, the directory is optional and the scripts are linked as `krun-orchestrator` and `krun-runner`.
+For a user, the release goes to `$XDG_DATA_HOME/gh-runner-krunvm` and the links to `$XDG_BIN_HOME`,
+i.e. `~/.local/share/gh-runner-krunvm` and `~/.local/bin` by default.
+As root, they go to `/usr/local/share/gh-runner-krunvm` and `/usr/local/bin`, or under `INSTALL_PREFIX`:
+
+```bash
+set -o pipefail
+curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
+  sh -s -- -i
+```
+
 To install without the installer, download the archive and its `SHA256SUMS`, check them, and extract the archive:
 
 ```bash
