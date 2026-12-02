@@ -17,7 +17,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # /bin/sh is dash on Ubuntu, so the scripts under test run with dash.
       - name: Unit and smoke tests (dash)
         run: dash tests/run.sh
@@ -49,7 +49,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Pinned, so the release of Alpine, which chimerautils is installed on
       # top of, does not change under our feet.
       - name: Host tests (bash 3.2, BSD tools)
@@ -73,6 +73,6 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Host tests (sh)
         run: sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh smoke
