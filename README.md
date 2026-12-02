@@ -21,6 +21,26 @@ multi-platform OCI images created for this project -- [ubuntu] (default) or
   [crun]: https://github.com/containers/crun
   [podman]: https://github.com/containers/podman
 
+## Installation
+
+Download the archive of the latest [release][releases] and its `SHA256SUMS`, check them, and extract the archive.
+The archive holds the scripts that run on the host, i.e. the [orchestrator] and the [runner], and their libraries.
+
+```bash
+VERSION=v1.0.0  # Replace with the latest release
+URL=https://github.com/efrecon/gh-runner-krunvm/releases/download/$VERSION
+curl -fsSLO "$URL/gh-runner-krunvm-$VERSION.tar.gz"
+curl -fsSLO "$URL/SHA256SUMS"
+sha256sum -c SHA256SUMS  # shasum -a 256 -c SHA256SUMS on macOS
+tar -xzf "gh-runner-krunvm-$VERSION.tar.gz"
+cd "gh-runner-krunvm-$VERSION"
+```
+
+`./orchestrator.sh -V` and `./runner.sh -V` print the version of the release.
+They print `dev` from a clone of this repository.
+
+  [releases]: https://github.com/efrecon/gh-runner-krunvm/releases
+
 ## Example
 
 Provided you are at the root directory of this project, the following would

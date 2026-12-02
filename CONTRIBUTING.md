@@ -151,6 +151,38 @@ mount the [`runner`](./runner/) directory into the microVM at `/local` and run
 the scripts that it contains from there instead. Which "entrypoint" to use is
 driven by the `RUNNER_ENTRYPOINT` variable in [`runner.sh`](./runner.sh).
 
+## Releases
+
+Push a `vX.Y.Z` tag, or `vX.Y.Z-suffix` for a pre-release, to make a release:
+
+```bash
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+The [`release.yml`][release-yml] workflow creates a draft release for the tag, with generated notes.
+It attaches `gh-runner-krunvm-v1.2.0.tar.gz` and its `SHA256SUMS` to the draft.
+[`release.sh`][release-sh] builds the archive, with the version stamped in `lib/common.sh`, so that `-V` prints it.
+Review the notes of the draft, then publish it on GitHub.
+
+The assets are attached to the draft because no workflow runs while a release is a draft.
+Once published, an immutable release refuses new assets.
+
+A release published at once, e.g. from the GitHub UI, also gets its assets, unless the repository has immutable releases.
+The workflow never replaces the assets of a published release.
+A rebuilt archive has another checksum, which would break the checks of those who downloaded it.
+To rebuild the assets of a draft, e.g. after moving its tag, run:
+
+```bash
+gh workflow run release.yml -f tag=v1.2.0
+```
+
+The archive only holds the scripts that run on the host and their libraries.
+`runner.sh -D` needs the [`runner`](./runner/) directory, so it only works from a clone of the repository.
+
+  [release-yml]: ./.github/workflows/release.yml
+  [release-sh]: ./.github/workflows/helpers/release.sh
+
 ## Cleanup
 
 During development, many images might be created. To clean them away, you can
