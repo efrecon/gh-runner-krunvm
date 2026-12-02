@@ -239,6 +239,7 @@ They are tagged with:
   This tag still moves when the same commit is built again, e.g. by the weekly build for OS security updates.
 
 Use `-i` to pick another image or tag.
+You can use this to warm up your runners and minimize runtime, for [example]
 Tags move: to pin an exact image, use its digest instead, e.g. `ghcr.io/efrecon/runner-krunvm-ubuntu@sha256:<digest>`.
 Find the digest of a tag with `docker buildx imagetools inspect` or `skopeo inspect`.
 
@@ -269,6 +270,7 @@ they are also protected so that the `runner` user cannot read their content.
   [dockerfile-fedora]: ./Dockerfile.base.fedora
   [dockerfile-ubuntu]: ./Dockerfile.base.ubuntu
   [dockerfile]: ./Dockerfile
+  [example]: https://github.com/gpsgate/github-runner
   [entrypoint]: ./runner/entrypoint.sh
   [token-sh]: ./runner/token.sh
 
