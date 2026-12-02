@@ -23,8 +23,28 @@ The project will create [microVMs][microvm] using either [msb], [krunvm] or [kru
 
 ## Installation
 
-Download the archive of the latest [release][releases] and its `SHA256SUMS`, check them, and extract the archive.
-The archive holds the scripts that run on the host, i.e. the [orchestrator] and the [runner], and their libraries.
+Each [release][releases] has an archive with the scripts that run on the host,
+i.e. the [orchestrator] and the [runner], and their libraries.
+The [installer] downloads the archive of the latest release, checks it against its `SHA256SUMS`,
+and extracts it into the directory given as an argument:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
+  sh -s -- "$HOME/gh-runner-krunvm"
+```
+
+The directory is created when it does not exist.
+The installer uses `sudo` when it cannot write there, e.g. for `/opt/gh-runner-krunvm`.
+It ends by printing the version of the installed scripts.
+`-n` is a dry run: it downloads and checks the release, but only logs what it would change on disk.
+Pass `-r v1.2.0` before the directory to install another release, and `-h` to list all options:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
+  sh -s -- -r v1.2.0 /opt/gh-runner-krunvm
+```
+
+To install without the installer, download the archive and its `SHA256SUMS`, check them, and extract the archive:
 
 ```bash
 VERSION=v1.0.0  # Replace with the latest release
@@ -42,6 +62,7 @@ They print `dev` from a clone of this repository.
   [releases]: https://github.com/efrecon/gh-runner-krunvm/releases
   [orchestrator]: ./orchestrator.sh
   [runner]: ./runner.sh
+  [installer]: ./install/install.sh
 
 ## Example
 

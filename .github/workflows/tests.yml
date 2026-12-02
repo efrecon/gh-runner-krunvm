@@ -33,11 +33,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           shellcheck -x \
-            orchestrator.sh runner.sh lib/*.sh \
+            orchestrator.sh runner.sh lib/*.sh install/*.sh \
             docker/base/*.sh docker/runner/*.sh .github/workflows/helpers/*.sh \
             tests/*.sh tests/unit/*.sh tests/smoke/*.sh \
             tests/fixtures/bin/* tests/fixtures/curl/* tests/fixtures/docker/* \
-            tests/fixtures/github/* tests/fixtures/msb/* tests/fixtures/registry/* \
+            tests/fixtures/github/* tests/fixtures/msb/* tests/fixtures/registry/* tests/fixtures/sudo/* \
             tests/fixtures/runner/*/config.sh tests/fixtures/runner/*/bin/*
 
   # The tests of the scripts that run on the host, with bash 3.2 and BSD tools,
@@ -59,10 +59,10 @@ jobs:
           docker run --rm -v "$PWD:/src:ro" -w /src "$IMAGE" \
             sh .github/workflows/helpers/macos.sh
 
-  # runner.sh and orchestrator.sh might run on macOS, where /bin/sh is bash 3.2
-  # and the tools are the BSD ones. Only the tests of what runs on the host:
-  # the entrypoint, token.sh and docker.sh run in Linux microVMs, the workflow
-  # helpers in Linux CI.
+  # runner.sh, orchestrator.sh and install.sh might run on macOS, where /bin/sh
+  # is bash 3.2 and the tools are the BSD ones. Only the tests of what runs on
+  # the host: the entrypoint, token.sh and docker.sh run in Linux microVMs, the
+  # workflow helpers in Linux CI.
   # Hosted macOS runners are slow to start: not on PRs, where macos-like
   # runs instead, but once merged, and on demand.
   macos:
@@ -75,4 +75,4 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Host tests (sh)
-        run: sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh smoke
+        run: sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh tests/unit/install.sh smoke

@@ -53,7 +53,7 @@ KRUNVM_RUNNER_VERBOSE=$MACOS_VERBOSE
 
 # Suites or files to test, as for tests/run.sh. Default to the tests of the
 # scripts that run on the host, which might be macOS.
-[ "$#" = 0 ] && set -- tests/unit/common.sh tests/unit/microvm.sh smoke
+[ "$#" = 0 ] && set -- tests/unit/common.sh tests/unit/microvm.sh tests/unit/install.sh smoke
 
 # This replaces /bin/sh: only in a container, e.g. not on a development host.
 [ -f /etc/alpine-release ] || error "Only run this in an Alpine container"

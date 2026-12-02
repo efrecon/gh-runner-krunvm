@@ -1,0 +1,246 @@
+#!/bin/sh
+
+# Download, verify and extract a release of gh-runner-krunvm into a directory.
+
+set -eu
+# shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
+if set -o | grep -q 'pipefail'; then set -o pipefail; fi
+
+# Release to install, e.g. v1.2.0. Empty for the latest stable release
+: "${INSTALL_VERSION=""}"
+
+# GitHub project to install from, owner/repo
+: "${INSTALL_PROJECT:="efrecon/gh-runner-krunvm"}"
+
+# GitHub host, e.g. github.com or github.example.com
+: "${INSTALL_GITHUB:="github.com"}"
+
+# Number of retries of each download on transient errors, 0 to not retry
+: "${INSTALL_RETRIES:=3}"
+
+# 1 to download and verify the release, but only log what would change on disk
+: "${INSTALL_DRYRUN:=0}"
+
+# Log level: 0=error, 1=warn, 2=info, 3=debug, 4=trace
+: "${INSTALL_VERBOSE:=1}"
+
+
+# Inline rather than grepped from $0, which is only "sh" when piped from curl.
+usage() {
+  cat <<EOF
+Download, verify and extract a release of $INSTALL_PROJECT into TARGET.
+
+Usage: install.sh [-r VERSION] [-n] [-v] [-h] [--] TARGET
+  -r VERSION  Release to install, e.g. v1.2.0, the latest stable one by default
+  -n          Dry run: download and verify, only log what would change on disk
+  -v          Increase verbosity each time repeated
+  -h          Show this help
+  TARGET      Directory to install into, created when missing
+
+From curl: curl -fsSL <url>/install.sh | sh -s -- [OPTIONS] TARGET
+
+Environment:
+    INSTALL_VERSION=$INSTALL_VERSION
+    INSTALL_PROJECT=$INSTALL_PROJECT
+    INSTALL_GITHUB=$INSTALL_GITHUB
+    INSTALL_RETRIES=$INSTALL_RETRIES
+    INSTALL_DRYRUN=$INSTALL_DRYRUN
+    INSTALL_VERBOSE=$INSTALL_VERBOSE
+EOF
+  exit "${1:-0}"
+}
+
+while getopts ":r:nvh-" opt; do
+  case "$opt" in
+    r) # Release to install, e.g. v1.2.0, the latest stable one by default
+      INSTALL_VERSION=$OPTARG;;
+    n) # Dry run: download and verify, only log what would change on disk
+      INSTALL_DRYRUN=1;;
+    v) # Increase verbosity each time repeated
+      INSTALL_VERBOSE=$(( INSTALL_VERBOSE + 1 ));;
+    h) # Show this help
+      usage 0;;
+    -) # End of options, the target directory follows
+      break;;
+    *)
+      usage 1;;
+  esac
+done
+shift $((OPTIND -1))
+
+# A dry run is only useful when it shows what it would do.
+if [ "$INSTALL_DRYRUN" = 1 ] && [ "$INSTALL_VERBOSE" -lt 2 ]; then
+  INSTALL_VERBOSE=2
+fi
+
+
+# Poor man's logging on stderr: _log TAG FORMAT [ARG...]
+_log() {
+  printf '[%s] [%s] [%s] ' \
+    "install.sh" \
+    "${1:-LOG}" \
+    "$(date +'%Y%m%d-%H%M%S')" \
+    >&2
+  shift
+  _log_fmt="$1"
+  shift
+  # shellcheck disable=SC2059 # the format string comes from the caller
+  printf "${_log_fmt}\n" "$@" >&2
+  unset _log_fmt
+}
+trace() { [ "$INSTALL_VERBOSE" -ge 4 ] && _log TRC "$@" || true; }
+debug() { [ "$INSTALL_VERBOSE" -ge 3 ] && _log DBG "$@" || true; }
+info()  { [ "$INSTALL_VERBOSE" -ge 2 ] && _log NFO "$@" || true; }
+warn()  { [ "$INSTALL_VERBOSE" -ge 1 ] && _log WRN "$@" || true; }
+error() { _log ERR "$@"; exit 1; }
+
+
+silent() { "$@" >/dev/null 2>&1 </dev/null; }
+
+
+# curl retries timeouts, refused connections, 408, 429 and 5xx, not a 404.
+run_curl() {
+  curl \
+    --fail \
+    --silent \
+    --show-error \
+    --location \
+    --retry "$INSTALL_RETRIES" \
+    --retry-connrefused \
+      "$@"
+}
+
+
+cleanup() { rm -rf "${TMPDIR_DL:-}"; }
+
+
+# Print the tag of the latest stable release. The releases/latest page skips
+# drafts and pre-releases, and redirects to the tag page, without the
+# rate-limited API.
+latest_version() {
+  _lv_url=$(run_curl \
+              -o /dev/null \
+              -w '%{url_effective}' \
+              "https://${INSTALL_GITHUB}/${INSTALL_PROJECT}/releases/latest") ||
+    error "Cannot reach the releases of %s" "$INSTALL_PROJECT"
+  _lv_tag=${_lv_url##*/}
+  case "$_lv_tag" in
+    v[0-9]*) ;;
+    *) error "No release found for %s" "$INSTALL_PROJECT";;
+  esac
+  printf '%s\n' "$_lv_tag"
+  unset _lv_url _lv_tag
+}
+
+
+# Check the SHA256SUMS in the current directory.
+checksums_check() {
+  if silent command -v sha256sum; then
+    silent sha256sum -c SHA256SUMS
+  else
+    silent shasum -a 256 -c SHA256SUMS
+  fi
+}
+
+
+# Run a command, through sudo when directory $1 is not writable by the user.
+# In dry-run mode, only log the command.
+as_root() {
+  _ar_dir=$1
+  shift
+  if ! [ -w "$_ar_dir" ] && ! [ "$(id -u)" = 0 ]; then
+    silent command -v sudo || error "Cannot write to %s, and sudo command not found" "$_ar_dir"
+    info "Using sudo to write to %s" "$_ar_dir"
+    set -- sudo "$@"
+  fi
+  unset _ar_dir
+  if [ "$INSTALL_DRYRUN" = 1 ]; then
+    info "Dry run, would run: %s" "$*"
+  else
+    "$@"
+  fi
+}
+
+
+# Print the nearest existing ancestor of path $1.
+existing_ancestor() {
+  _ea_dir=$1
+  while [ ! -e "$_ea_dir" ]; do
+    case "$_ea_dir" in
+      */*)
+        _ea_dir=${_ea_dir%/*}
+        [ -n "$_ea_dir" ] || _ea_dir=/
+        ;;
+      *)
+        _ea_dir=.;;
+    esac
+  done
+  printf '%s\n' "$_ea_dir"
+  unset _ea_dir
+}
+
+
+main() {
+  [ "$#" -ge 1 ] || error "No target directory given, e.g. ... | sh -s -- \"\$HOME/gh-runner-krunvm\""
+  _m_target=$1
+
+  [ "$INSTALL_RETRIES" -ge 0 ] 2>/dev/null ||
+    error "Invalid number of retries: %s" "$INSTALL_RETRIES"
+  silent command -v curl || error "curl command not found"
+  silent command -v tar || error "tar command not found"
+  silent command -v sha256sum || silent command -v shasum ||
+    error "Neither sha256sum nor shasum command found"
+
+  if [ -z "$INSTALL_VERSION" ]; then
+    _m_version=$(latest_version)
+    info "Latest release of %s: %s" "$INSTALL_PROJECT" "$_m_version"
+  else
+    _m_version=v${INSTALL_VERSION#v}
+    printf '%s\n' "$_m_version" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' ||
+      error "Invalid version: %s, should be vX.Y.Z or vX.Y.Z-suffix" "$INSTALL_VERSION"
+  fi
+
+  _m_archive=gh-runner-krunvm-${_m_version}.tar.gz
+  _m_url=https://${INSTALL_GITHUB}/${INSTALL_PROJECT}/releases/download/${_m_version}
+  TMPDIR_DL=$(mktemp -d)
+  trap cleanup EXIT
+  info "Downloading %s" "$_m_url/$_m_archive"
+  run_curl -o "$TMPDIR_DL/$_m_archive" "$_m_url/$_m_archive" ||
+    error "Cannot download release %s of %s" "$_m_version" "$INSTALL_PROJECT"
+  run_curl -o "$TMPDIR_DL/SHA256SUMS" "$_m_url/SHA256SUMS" ||
+    error "Cannot download the checksums of release %s" "$_m_version"
+  ( cd "$TMPDIR_DL" && checksums_check ) ||
+    error "Checksum mismatch for %s, nothing installed" "$_m_archive"
+  debug "Checksum verified for %s" "$_m_archive"
+
+  if [ -e "$_m_target" ]; then
+    [ -d "$_m_target" ] || error "%s exists and is not a directory" "$_m_target"
+  else
+    as_root "$(existing_ancestor "$_m_target")" mkdir -p "$_m_target"
+    [ "$INSTALL_DRYRUN" = 1 ] || info "Created directory %s" "$_m_target"
+  fi
+
+  # Without --no-same-owner, tar run as root keeps the uid of the CI build. The
+  # ancestor stands for a target that a dry run did not create.
+  as_root "$(existing_ancestor "$_m_target")" tar \
+    -xzf "$TMPDIR_DL/$_m_archive" \
+    --strip-components=1 \
+    --no-same-owner \
+    -C "$_m_target"
+  if [ "$INSTALL_DRYRUN" = 1 ]; then
+    printf '%s\n' "$_m_version"
+    unset _m_target _m_version _m_archive _m_url
+    return 0
+  fi
+  info "Installed %s in %s" "$_m_version" "$_m_target"
+
+  _m_installed=$("$_m_target/orchestrator.sh" -V) ||
+    error "Cannot run %s/orchestrator.sh" "$_m_target"
+  [ "$_m_installed" = "$_m_version" ] ||
+    warn "Installed scripts report version %s, expected %s" "$_m_installed" "$_m_version"
+  printf '%s\n' "$_m_installed"
+  unset _m_target _m_version _m_archive _m_url _m_installed
+}
+
+
+main "$@"

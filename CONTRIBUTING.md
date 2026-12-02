@@ -74,6 +74,9 @@ or `tests/run.sh tests/smoke/runner.sh` for a single file.
   `tests/unit/workflows.sh` tests the helpers of the workflows, in `.github/workflows/helpers`:
   `version.sh` against a fake github.com in `tests/fixtures/github`,
   `build.sh` against a fake registry in `tests/fixtures/registry`, and `release.sh`.
+  `tests/unit/install.sh` tests the installer, `install/install.sh`, against the fake github.com,
+  which serves archives built by the tests, and a fake `sudo` in `tests/fixtures/sudo`.
+  The tests that need a read-only directory pass without running as root, to whom permissions do not apply.
 - `tests/smoke/` runs the real `runner.sh` and `orchestrator.sh` end to end against a fake `podman` and `krun`
   from `tests/fixtures/bin`.
   The smoke tests pin the `podman+krun` runtime, so that a real `msb` on the host is never picked.
@@ -102,10 +105,11 @@ podman run --rm -v "$PWD:/src:Z,ro" -w /src alpine:3.24 \
 ```
 
 Once changes are merged, and on demand, CI also runs the tests of the scripts that run on the host,
-i.e. `lib/`, `runner.sh` and `orchestrator.sh`, on macOS, where `/bin/sh` is bash 3.2 and the tools are the BSD ones:
+i.e. `lib/`, `runner.sh`, `orchestrator.sh` and `install/install.sh`, on macOS,
+where `/bin/sh` is bash 3.2 and the tools are the BSD ones:
 
 ```sh
-sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh smoke
+sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh tests/unit/install.sh smoke
 ```
 
 macOS runners are slow to start.
