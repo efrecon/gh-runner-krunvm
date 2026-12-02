@@ -1,8 +1,9 @@
 #!/bin/sh
 
-# Unit tests for the helpers of the image workflows, in .github/workflows/helpers:
-# version.sh against a fake github.com (tests/fixtures/github), and build.sh
-# against a fake registry (tests/fixtures/registry). Sourced by tests/run.sh.
+# Unit tests for the helpers of the workflows, in .github/workflows/helpers:
+# version.sh against a fake github.com (tests/fixtures/github), build.sh
+# against a fake registry (tests/fixtures/registry), and release.sh. Sourced by
+# tests/run.sh.
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
@@ -146,4 +147,67 @@ test_build_requires_version_and_namespace() {
 test_build_writes_step_outputs() {
   GITHUB_OUTPUT=$TEST_TMP/github_output build -f || fail "build.sh failed"
   assert_eq "build=true" "$(cat "$TEST_TMP/github_output")"
+}
+
+# Run release.sh, archive and checksums in $TEST_TMP/dist, output in
+# $TEST_TMP/out, logs in $TEST_TMP/err.
+release() {
+  mkdir -p "$TEST_TMP/dist"
+  GITHUB_OUTPUT="${GITHUB_OUTPUT:-}" \
+    "$HELPERS/release.sh" -d "$TEST_TMP/dist" "$@" > "$TEST_TMP/out" 2> "$TEST_TMP/err"
+}
+
+# Check the checksums in $TEST_TMP/dist, as users would.
+check_sums() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    ( cd "$TEST_TMP/dist" && sha256sum -c SHA256SUMS )
+  else
+    ( cd "$TEST_TMP/dist" && shasum -a 256 -c SHA256SUMS )
+  fi
+}
+
+test_release_archive_content() {
+  release v1.2.0 || { cat "$TEST_TMP/err" >&2; fail "release.sh failed"; }
+  assert_file "$TEST_TMP/dist/gh-runner-krunvm-v1.2.0.tar.gz"
+  assert_eq "gh-runner-krunvm-v1.2.0/LICENSE
+gh-runner-krunvm-v1.2.0/README.md
+gh-runner-krunvm-v1.2.0/lib/common.sh
+gh-runner-krunvm-v1.2.0/lib/microvm.sh
+gh-runner-krunvm-v1.2.0/orchestrator.sh
+gh-runner-krunvm-v1.2.0/runner.sh" \
+    "$(tar -tzf "$TEST_TMP/dist/gh-runner-krunvm-v1.2.0.tar.gz" | grep -v '/$' | LC_ALL=C sort)"
+}
+
+test_release_scripts_report_version() {
+  release v1.2.0-rc.1 || { cat "$TEST_TMP/err" >&2; fail "release.sh failed"; }
+  tar -xzf "$TEST_TMP/dist/gh-runner-krunvm-v1.2.0-rc.1.tar.gz" -C "$TEST_TMP"
+  dir=$TEST_TMP/gh-runner-krunvm-v1.2.0-rc.1
+  [ -x "$dir/orchestrator.sh" ] || fail "orchestrator.sh is not executable"
+  [ -x "$dir/runner.sh" ] || fail "runner.sh is not executable"
+  assert_eq "v1.2.0-rc.1" "$("$dir/orchestrator.sh" -V)"
+  assert_eq "v1.2.0-rc.1" "$("$dir/runner.sh" -V)"
+}
+
+test_release_checksums() {
+  release v1.2.0 || { cat "$TEST_TMP/err" >&2; fail "release.sh failed"; }
+  assert_match "$(cat "$TEST_TMP/dist/SHA256SUMS")" '^[0-9a-f]{64}  gh-runner-krunvm-v1\.2\.0\.tar\.gz$'
+  check_sums >/dev/null 2>&1 || fail "checksums do not match"
+  printf x >> "$TEST_TMP/dist/gh-runner-krunvm-v1.2.0.tar.gz"
+  if check_sums >/dev/null 2>&1; then fail "checksums should not match an altered archive"; fi
+}
+
+test_release_rejects_invalid_versions() {
+  for v in 1.2.0 v1.2 v1.2.0.3 latest "v1.2.0;rm"; do
+    if release "$v"; then fail "release.sh should reject '$v'"; fi
+    assert_contains "$TEST_TMP/err" "Invalid version"
+  done
+  if release; then fail "release.sh should require a version"; fi
+  assert_contains "$TEST_TMP/err" "No version specified"
+}
+
+test_release_writes_step_outputs() {
+  GITHUB_OUTPUT=$TEST_TMP/github_output release v1.2.0 || fail "release.sh failed"
+  dist=$(cd -P "$TEST_TMP/dist" && pwd -P)
+  assert_eq "archive=$dist/gh-runner-krunvm-v1.2.0.tar.gz
+checksums=$dist/SHA256SUMS" "$(cat "$TEST_TMP/github_output")"
 }

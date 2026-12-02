@@ -1,0 +1,85 @@
+name: release
+
+# Attach the release archive and its SHA256SUMS to the release of a version tag.
+# Push a tag to get a draft release with the assets attached, then publish it by
+# hand once its notes are reviewed:
+#   git tag v1.2.0 && git push origin v1.2.0
+# Releases published at once, e.g. from the GitHub UI, also get their assets.
+# Rebuild the assets of an existing draft with:
+#   gh workflow run release.yml -f tag=v1.2.0
+on:
+  push:
+    tags:
+      - 'v*'
+  # Releases published at once also push their tag: this catches them once they
+  # exist, whichever event comes first.
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release, e.g. v1.2.0
+        type: string
+        required: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - name: Archive
+        id: archive
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          .github/workflows/helpers/release.sh -v -d "$RUNNER_TEMP/release" "$TAG"
+      # Drafts get fresh assets. Published releases only get them when they
+      # have none: a rebuilt archive has another checksum, which would break
+      # the checks of those who downloaded it. Immutable releases refuse them.
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE: ${{ steps.archive.outputs.archive }}
+          CHECKSUMS: ${{ steps.archive.outputs.checksums }}
+        run: |
+          if ! draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if gh release create "$TAG" "$ARCHIVE" "$CHECKSUMS" \
+                --draft --verify-tag --generate-notes --title "$TAG"; then
+              exit 0
+            fi
+            # Created meanwhile, e.g. when published at once.
+            draft=$(gh release view "$TAG" --json isDraft --jq .isDraft)
+          fi
+          if [ "$draft" = "true" ]; then
+            gh release upload "$TAG" "$ARCHIVE" "$CHECKSUMS" --clobber
+            exit 0
+          fi
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          present=0
+          for f in "$ARCHIVE" "$CHECKSUMS"; do
+            # Not grep -q: exiting early could kill printf with SIGPIPE under pipefail.
+            if printf '%s\n' "$assets" | grep -xF "${f##*/}" >/dev/null; then
+              present=$((present + 1))
+            fi
+          done
+          case "$present" in
+            0)
+              gh release upload "$TAG" "$ARCHIVE" "$CHECKSUMS";;
+            2)
+              echo "::notice::Release $TAG is published with its assets, left untouched";;
+            *)
+              echo "::error::Release $TAG is published with only some of its assets, fix by hand"
+              exit 1;;
+          esac

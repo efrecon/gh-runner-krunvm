@@ -337,3 +337,8 @@ test_lifetime_keeps_runner_failures() {
   fi
   assert_eq 1 "$(count_lines "$TEST_TMP/podman.runs")" "no new runner after the failure"
 }
+
+test_version_from_repository() {
+  run_runner -V || fail "runner.sh -V failed"
+  assert_eq "dev" "$(cat "$TEST_TMP/stdout")"
+}

@@ -15,4 +15,4 @@ jobs:
       contents: write
     steps:
       - name: keepalive
-        uses: efrecon/gh-action-keepalive@main
+        uses: efrecon/gh-action-keepalive@8b1c059935bb3895cfa64cf305488d089c75cb0d # v2.1.0
