@@ -29,10 +29,12 @@ The [installer] downloads the archive of the latest release, checks it against i
 and extracts it into the directory given as an argument:
 
 ```bash
+set -o pipefail
 curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
   sh -s -- "$HOME/gh-runner-krunvm"
 ```
 
+`pipefail` makes a failed download fail the command, since `sh` succeeds on empty input.
 The directory is created when it does not exist.
 The installer uses `sudo` when it cannot write there, e.g. for `/opt/gh-runner-krunvm`.
 It ends by printing the version of the installed scripts.
@@ -40,6 +42,7 @@ It ends by printing the version of the installed scripts.
 Pass `-r v1.2.0` before the directory to install another release, and `-h` to list all options:
 
 ```bash
+set -o pipefail
 curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
   sh -s -- -r v1.2.0 /opt/gh-runner-krunvm
 ```
