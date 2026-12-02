@@ -51,7 +51,8 @@ EOF
   exit "${1:-0}"
 }
 
-while getopts ":r:nvh-" opt; do
+# No "-" option: getopts ends at a bare "--", and "--foo" must reach usage.
+while getopts ":r:nvh" opt; do
   case "$opt" in
     r) # Release to install, e.g. v1.2.0, the latest stable one by default
       INSTALL_VERSION=$OPTARG;;
@@ -61,8 +62,6 @@ while getopts ":r:nvh-" opt; do
       INSTALL_VERBOSE=$(( INSTALL_VERBOSE + 1 ));;
     h) # Show this help
       usage 0;;
-    -) # End of options, the target directory follows
-      break;;
     *)
       usage 1;;
   esac

@@ -62,6 +62,20 @@ test_install_help_when_piped() {
   assert_contains "$TEST_TMP/out" "INSTALL_PROJECT=efrecon/gh-runner-krunvm"
 }
 
+test_install_rejects_long_options() {
+  publish v1.2.0
+  mkdir "$TEST_TMP/--dry-run"
+  if ( cd "$TEST_TMP" && run_install --dry-run ); then fail "install.sh should reject --dry-run"; fi
+  assert_contains "$TEST_TMP/out" "Usage:"
+  assert_no_file "$TEST_TMP/--dry-run/orchestrator.sh"
+}
+
+test_install_double_dash_ends_options() {
+  publish v1.2.0
+  run_install -- "$TEST_TMP/target" || { cat "$TEST_TMP/err" >&2; fail "install.sh failed"; }
+  assert_file "$TEST_TMP/target/orchestrator.sh"
+}
+
 test_install_latest_into_existing_directory() {
   publish v1.2.0
   mkdir "$TEST_TMP/target"
