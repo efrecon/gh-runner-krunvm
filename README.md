@@ -48,6 +48,7 @@ curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/insta
 ```
 
 With `-i`, the directory is optional and the scripts are linked as `krun-orchestrator` and `krun-runner`.
+`INSTALL_CMD_PREFIX` changes the `krun` prefix, and the installer warns when the PATH does not find the links.
 For a user, the release goes to `$XDG_DATA_HOME/gh-runner-krunvm` and the links to `$XDG_BIN_HOME`,
 i.e. `~/.local/share/gh-runner-krunvm` and `~/.local/bin` by default.
 As root, they go to `/usr/local/share/gh-runner-krunvm` and `/usr/local/bin`, or under `INSTALL_PREFIX`:

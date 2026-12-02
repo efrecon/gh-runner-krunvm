@@ -21,9 +21,12 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 # 1 to download and verify the release, but only log what would change on disk
 : "${INSTALL_DRYRUN:=0}"
 
-# 1 to also link the scripts as krun-orchestrator and krun-runner into a bin
-# directory, TARGET then defaulting to a data directory
+# 1 to also link the scripts as <prefix>-orchestrator and <prefix>-runner into
+# a bin directory, TARGET then defaulting to a data directory
 : "${INSTALL_LINK:=0}"
+
+# Prefix of the linked commands, krun gives krun-orchestrator and krun-runner
+: "${INSTALL_CMD_PREFIX:="krun"}"
 
 # Prefix of the data and bin directories when run as root
 : "${INSTALL_PREFIX:="/usr/local"}"
@@ -46,7 +49,7 @@ TARGET is created when it does not exist.
 
 Usage: install.sh [-r VERSION] [-i] [-n] [-v] [-h] [--] [TARGET]
   -r VERSION  Release to install, e.g. v1.2.0, the latest stable one by default
-  -i          Link the scripts as krun-orchestrator and krun-runner into
+  -i          Link the scripts as $INSTALL_CMD_PREFIX-orchestrator and $INSTALL_CMD_PREFIX-runner into
               \$XDG_BIN_HOME, or into \$INSTALL_PREFIX/bin as root. TARGET
               defaults to \$XDG_DATA_HOME/${INSTALL_PROJECT##*/}, or to
               \$INSTALL_PREFIX/share/${INSTALL_PROJECT##*/} as root
@@ -64,6 +67,7 @@ Environment:
     INSTALL_RETRIES=$INSTALL_RETRIES
     INSTALL_DRYRUN=$INSTALL_DRYRUN
     INSTALL_LINK=$INSTALL_LINK
+    INSTALL_CMD_PREFIX=$INSTALL_CMD_PREFIX
     INSTALL_PREFIX=$INSTALL_PREFIX
     INSTALL_VERBOSE=$INSTALL_VERBOSE
     XDG_DATA_HOME=$XDG_DATA_HOME
@@ -214,19 +218,32 @@ existing_ancestor() {
 }
 
 
-# Link the scripts of directory $1 as krun-orchestrator and krun-runner into
-# bin directory $2.
+# Link the scripts of directory $1 as <prefix>-orchestrator and <prefix>-runner
+# into bin directory $2.
 link_scripts() {
   as_root "$(existing_ancestor "$2")" mkdir -p "$2"
   for _ls_name in orchestrator runner; do
-    as_root "$(existing_ancestor "$2")" ln -sf "$1/${_ls_name}.sh" "$2/krun-${_ls_name}"
+    as_root "$(existing_ancestor "$2")" ln -sf "$1/${_ls_name}.sh" "$2/${INSTALL_CMD_PREFIX}-${_ls_name}"
   done
-  [ "$INSTALL_DRYRUN" = 1 ] || info "Linked krun-orchestrator and krun-runner into %s" "$2"
-  case ":${PATH}:" in
-    *":$2:"*) ;;
-    *) warn "%s is not in the PATH, add it to run krun-orchestrator" "$2";;
-  esac
+  [ "$INSTALL_DRYRUN" = 1 ] ||
+    info "Linked %s-orchestrator and %s-runner into %s" "$INSTALL_CMD_PREFIX" "$INSTALL_CMD_PREFIX" "$2"
   unset _ls_name
+}
+
+
+# Print the version of the orchestrator linked into bin directory $1, run from
+# the PATH to check that it is the one found there.
+linked_version() {
+  _lnv_cmd=${INSTALL_CMD_PREFIX}-orchestrator
+  if _lnv_version=$("$_lnv_cmd" -V 2>/dev/null); then
+    [ "$(command -v "$_lnv_cmd")" = "$1/$_lnv_cmd" ] ||
+      warn "%s in the PATH is %s, not %s" "$_lnv_cmd" "$(command -v "$_lnv_cmd")" "$1/$_lnv_cmd"
+  else
+    warn "Cannot run %s from the PATH, add %s to it" "$_lnv_cmd" "$1"
+    _lnv_version=$("$1/$_lnv_cmd" -V) || error "Cannot run %s" "$1/$_lnv_cmd"
+  fi
+  printf '%s\n' "$_lnv_version"
+  unset _lnv_cmd _lnv_version
 }
 
 
@@ -292,24 +309,24 @@ main() {
     --strip-components=1 \
     --no-same-owner \
     -C "$_m_target"
-  _m_orchestrator=$_m_target/orchestrator.sh
-  if [ "$INSTALL_LINK" = 1 ]; then
-    link_scripts "$_m_target" "$_m_bindir"
-    _m_orchestrator=$_m_bindir/krun-orchestrator
-  fi
+  [ "$INSTALL_LINK" = 1 ] && link_scripts "$_m_target" "$_m_bindir"
   if [ "$INSTALL_DRYRUN" = 1 ]; then
     printf '%s\n' "$_m_version"
-    unset _m_target _m_version _m_archive _m_url _m_bindir _m_orchestrator
+    unset _m_target _m_version _m_archive _m_url _m_bindir
     return 0
   fi
   info "Installed %s in %s" "$_m_version" "$_m_target"
 
-  _m_installed=$("$_m_orchestrator" -V) ||
-    error "Cannot run %s" "$_m_orchestrator"
+  if [ "$INSTALL_LINK" = 1 ]; then
+    _m_installed=$(linked_version "$_m_bindir")
+  else
+    _m_installed=$("$_m_target/orchestrator.sh" -V) ||
+      error "Cannot run %s/orchestrator.sh" "$_m_target"
+  fi
   [ "$_m_installed" = "$_m_version" ] ||
     warn "Installed scripts report version %s, expected %s" "$_m_installed" "$_m_version"
   printf '%s\n' "$_m_installed"
-  unset _m_target _m_version _m_archive _m_url _m_bindir _m_orchestrator _m_installed
+  unset _m_target _m_version _m_archive _m_url _m_bindir _m_installed
 }
 
 
