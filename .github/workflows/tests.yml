@@ -34,7 +34,7 @@ jobs:
         run: |
           shellcheck -x \
             orchestrator.sh runner.sh lib/*.sh \
-            base/*.sh runner/*.sh .github/workflows/helpers/*.sh \
+            docker/base/*.sh docker/runner/*.sh .github/workflows/helpers/*.sh \
             tests/*.sh tests/unit/*.sh tests/smoke/*.sh \
             tests/fixtures/bin/* tests/fixtures/curl/* tests/fixtures/docker/* \
             tests/fixtures/github/* tests/fixtures/msb/* tests/fixtures/registry/* \

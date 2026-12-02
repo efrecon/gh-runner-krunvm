@@ -222,8 +222,8 @@ fi
 if [ -z "$RUNNER_DIR" ]; then
   RUNNER_ENTRYPOINT=/opt/gh-runner-krunvm/bin/entrypoint.sh
 else
-  check_command "${RUNNER_ROOTDIR}/runner/entrypoint.sh"
-  RUNNER_ENTRYPOINT=${RUNNER_DIR%/}/runner/entrypoint.sh
+  check_command "${RUNNER_ROOTDIR}/docker/runner/entrypoint.sh"
+  RUNNER_ENTRYPOINT=${RUNNER_DIR%/}/docker/runner/entrypoint.sh
 fi
 
 # Pass the runtime to the microvm script

@@ -268,9 +268,9 @@ to avoid starting up several runners at the same time from the main orchestrator
 The tokens are automatically removed as soon as the runner is up,
 they are also protected so that the `runner` user cannot read their content.
 
-  [dockerfile-fedora]: https://github.com/efrecon/gh-runner-krunvm/blob/main/Dockerfile.base.fedora
-  [dockerfile-ubuntu]: https://github.com/efrecon/gh-runner-krunvm/blob/main/Dockerfile.base.ubuntu
-  [dockerfile]: https://github.com/efrecon/gh-runner-krunvm/blob/main/Dockerfile
+  [dockerfile-fedora]: https://github.com/efrecon/gh-runner-krunvm/blob/main/docker/Dockerfile.base.fedora
+  [dockerfile-ubuntu]: https://github.com/efrecon/gh-runner-krunvm/blob/main/docker/Dockerfile.base.ubuntu
+  [dockerfile]: https://github.com/efrecon/gh-runner-krunvm/blob/main/docker/Dockerfile
   [example]: https://github.com/gpsgate/github-runner
   [entrypoint]: https://github.com/efrecon/gh-runner-krunvm/blob/main/runner/entrypoint.sh
   [token-sh]: https://github.com/efrecon/gh-runner-krunvm/blob/main/runner/token.sh

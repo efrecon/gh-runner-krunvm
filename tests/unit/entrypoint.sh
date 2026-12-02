@@ -1,8 +1,9 @@
 #!/bin/sh
 
-# Unit tests for runner/entrypoint.sh, i.e. what runs inside the microVMs. The
-# entrypoint runs as the current user, against a fake runner installation in
-# tests/fixtures/runner, and the fake curl. Sourced by tests/run.sh.
+# Unit tests for docker/runner/entrypoint.sh, i.e. what runs inside the
+# microVMs. The entrypoint runs as the current user, against a fake runner
+# installation in tests/fixtures/runner, and the fake curl. Sourced by
+# tests/run.sh.
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
@@ -47,7 +48,7 @@ entrypoint() {
     FAKE_RUNNER_TERM_DELAY="${FAKE_RUNNER_TERM_DELAY:-0}" \
     FAKE_RUNNER_JOB_FOR="${FAKE_RUNNER_JOB_FOR:-}" \
     FAKE_CURL_FAIL_URL="${FAKE_CURL_FAIL_URL:-}" \
-      ${EP_PREFIX:+"$EP_PREFIX"} sh "$REPO_ROOTDIR/runner/entrypoint.sh" -v "$@"
+      ${EP_PREFIX:+"$EP_PREFIX"} sh "$REPO_ROOTDIR/docker/runner/entrypoint.sh" -v "$@"
 }
 
 # Run the entrypoint until it ends, output in $TEST_TMP/stdout and stderr.
