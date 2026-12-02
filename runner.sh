@@ -137,7 +137,7 @@ RUNNER_RUNTIME=${RUNNER_RUNTIME:-""}
 KRUNVM_RUNNER_DESCR="Create runners forever using krunvm"
 
 
-while getopts "c:d:D:g:G:i:l:L:m:M:p:k:r:R:s:S:T:u:Uvh-" opt; do
+while getopts "c:d:D:g:G:i:l:L:m:M:p:k:r:R:s:S:T:u:UVvh-" opt; do
   case "$opt" in
     c) # Number of CPUs to allocate to the VM
       RUNNER_CPUS="$OPTARG";;
@@ -181,6 +181,8 @@ while getopts "c:d:D:g:G:i:l:L:m:M:p:k:r:R:s:S:T:u:Uvh-" opt; do
       RUNNER_USER="$OPTARG";;
     U) # Turn on auto-updating of the runner
       RUNNER_UPDATE=1;;
+    V) # Print version and exit
+      printf %s\\n "$KRUNVM_RUNNER_VERSION"; exit 0;;
     v) # Increase verbosity, will otherwise log on errors/warnings only
       RUNNER_VERBOSE=$((RUNNER_VERBOSE+1));;
     h) # Print help and exit

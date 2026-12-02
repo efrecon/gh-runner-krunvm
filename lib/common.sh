@@ -5,6 +5,9 @@ set -eu
 # shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
 if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
+# Version of the project, replaced in release archives.
+KRUNVM_RUNNER_VERSION="dev"
+
 
 # Find the executable passed as an argument in the PATH variable and print it.
 find_exec() {
@@ -58,7 +61,7 @@ random_string() {
 usage() {
   # This uses the comments behind the options to show the help. Not extremly
   # correct, but effective and simple.
-  echo "$0 -- ${KRUNVM_RUNNER_DESCR:-"Part of the gh-krunvm-runner project"}" && \
+  echo "$0 $KRUNVM_RUNNER_VERSION -- ${KRUNVM_RUNNER_DESCR:-"Part of the gh-krunvm-runner project"}" && \
     grep "[[:space:]].) #" "$0" |
     sed 's/#//' |
     sed -E 's/([a-zA-Z-])\)/-\1/'

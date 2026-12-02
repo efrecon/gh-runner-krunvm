@@ -84,3 +84,8 @@ test_term_terminates_all_runners() {
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "all microVMs should be removed"
   assert_eq "" "$(ls -A "$TEST_TMP/tmp")" "isolation directory should be removed"
 }
+
+test_version_from_repository() {
+  run_orchestrator -V || fail "orchestrator.sh -V failed"
+  assert_eq "dev" "$(cat "$TEST_TMP/stdout")"
+}

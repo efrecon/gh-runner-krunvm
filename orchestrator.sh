@@ -67,7 +67,7 @@ ORCHESTRATOR_RUNTIME=${ORCHESTRATOR_RUNTIME:-""}
 KRUNVM_RUNNER_DESCR="Run libkrun-based GitHub runners on a single host"
 
 
-while getopts "s:Il:n:p:R:vh-" opt; do
+while getopts "s:Il:n:p:R:Vvh-" opt; do
   case "$opt" in
     s) # Number of seconds to sleep between microVM creation at start, when no isolation
       ORCHESTRATOR_SLEEP="$OPTARG";;
@@ -81,6 +81,8 @@ while getopts "s:Il:n:p:R:vh-" opt; do
       ORCHESTRATOR_PREFIX="$OPTARG";;
     R) # Runtime to use when managing microVMs, msb, podman+krun or krunvm. Empty==first available
       ORCHESTRATOR_RUNTIME="$OPTARG";;
+    V) # Print version and exit
+      printf %s\\n "$KRUNVM_RUNNER_VERSION"; exit 0;;
     v) # Increase verbosity, will otherwise log on errors/warnings only
       ORCHESTRATOR_VERBOSE=$((ORCHESTRATOR_VERBOSE+1));;
     h) # Print help and exit
