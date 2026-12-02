@@ -29,6 +29,7 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 usage() {
   cat <<EOF
 Download, verify and extract a release of $INSTALL_PROJECT into TARGET.
+TARGET is created when it does not exist.
 
 Usage: install.sh [-r VERSION] [-n] [-v] [-h] [--] TARGET
   -r VERSION  Release to install, e.g. v1.2.0, the latest stable one by default
@@ -133,13 +134,24 @@ latest_version() {
 }
 
 
-# Check the SHA256SUMS in the current directory.
+# Check archive $1 against its line in the SHA256SUMS of the current directory.
+# Other lines are ignored, since their files were not downloaded.
 checksums_check() {
+  _cc_re=$(printf '%s\n' "$1" | sed 's/\./\\./g')
+  _cc_line=$(grep -E "^[0-9a-f]{64} [ *]${_cc_re}\$" SHA256SUMS) || {
+    warn "No checksum for %s in SHA256SUMS" "$1"
+    unset _cc_re _cc_line
+    return 1
+  }
   if silent command -v sha256sum; then
-    silent sha256sum -c SHA256SUMS
+    printf '%s\n' "$_cc_line" | sha256sum -c - >/dev/null 2>&1
   else
-    silent shasum -a 256 -c SHA256SUMS
-  fi
+    printf '%s\n' "$_cc_line" | shasum -a 256 -c - >/dev/null 2>&1
+  fi || {
+    unset _cc_re _cc_line
+    return 1
+  }
+  unset _cc_re _cc_line
 }
 
 
@@ -209,7 +221,7 @@ main() {
     error "Cannot download release %s of %s" "$_m_version" "$INSTALL_PROJECT"
   run_curl -o "$TMPDIR_DL/SHA256SUMS" "$_m_url/SHA256SUMS" ||
     error "Cannot download the checksums of release %s" "$_m_version"
-  ( cd "$TMPDIR_DL" && checksums_check ) ||
+  ( cd "$TMPDIR_DL" && checksums_check "$_m_archive" ) ||
     error "Checksum mismatch for %s, nothing installed" "$_m_archive"
   debug "Checksum verified for %s" "$_m_archive"
 

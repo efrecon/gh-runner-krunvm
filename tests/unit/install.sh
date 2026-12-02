@@ -118,6 +118,21 @@ test_install_checksum_mismatch() {
   assert_no_file "$TEST_TMP/target"
 }
 
+test_install_checksum_other_files() {
+  publish v1.2.0
+  printf '%064d  gh-runner-krunvm-v1.2.0.tar.gz.sig\n' 0 >> "$TEST_TMP/downloads/v1.2.0/SHA256SUMS"
+  run_install "$TEST_TMP/target" || { cat "$TEST_TMP/err" >&2; fail "install.sh failed"; }
+  assert_eq "v1.2.0" "$(cat "$TEST_TMP/out")"
+}
+
+test_install_checksum_missing() {
+  publish v1.2.0
+  printf '%064d  other.tar.gz\n' 0 > "$TEST_TMP/downloads/v1.2.0/SHA256SUMS"
+  if run_install "$TEST_TMP/target"; then fail "install.sh should fail without a checksum"; fi
+  assert_contains "$TEST_TMP/err" "No checksum for gh-runner-krunvm-v1.2.0.tar.gz"
+  assert_no_file "$TEST_TMP/target"
+}
+
 test_install_no_release() {
   if FAKE_GITHUB_LATEST="" run_install "$TEST_TMP/target"; then fail "install.sh should fail without releases"; fi
   assert_contains "$TEST_TMP/err" "No release found"
@@ -239,7 +254,7 @@ test_install_fails_without_sudo() {
   # Only the tools that the installer needs, so that no sudo is found.
   mkdir -p "$TEST_TMP/tools"
   ln -s "$TESTS_ROOTDIR/fixtures/github/curl" "$TEST_TMP/tools/curl"
-  for tool in tar gzip sha256sum shasum mktemp rm cat grep date id mkdir chmod; do
+  for tool in tar gzip sha256sum shasum mktemp rm cat grep sed date id mkdir chmod; do
     if command -v "$tool" >/dev/null 2>&1; then
       ln -s "$(command -v "$tool")" "$TEST_TMP/tools/$tool"
     fi
