@@ -36,6 +36,10 @@ ORCHESTRATOR_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")
 # shellcheck source=SCRIPTDIR/lib/microvm.sh
 . "$ORCHESTRATOR_ROOTDIR/lib/microvm.sh"
 
+# Secrets go to runner.sh only, not to the commands run from here on, e.g.
+# while reading the env files.
+unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
+
 # Colon-separated directories where to look for env files. Environment only.
 : "${ORCHESTRATOR_PATH:="/etc:/usr/local/etc:${XDG_CONFIG_HOME:-"${HOME:+"$HOME/.config"}"}:${HOME:-}"}"
 
@@ -47,10 +51,11 @@ ORCHESTRATOR_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")
 # the files. Options are not parsed yet: log as per the environment.
 KRUNVM_RUNNER_LOG=${ORCHESTRATOR_LOG:-2}
 KRUNVM_RUNNER_VERBOSE=${ORCHESTRATOR_VERBOSE:-0}
-# Variables already in the environment take precedence over the files. Internal
-# variables are never read: ORCHESTRATOR_ROOTDIR locates the runner.sh to run.
+# Variables already set take precedence over the files: they come from the
+# environment, secrets included once unexported, or are internal and never
+# read, e.g. ORCHESTRATOR_ROOTDIR, which locates the runner.sh to run.
 _env_skip="ORCHESTRATOR_PATH ORCHESTRATOR_ENVFILES ORCHESTRATOR_ROOTDIR ORCHESTRATOR_ENVIRONMENT ORCHESTRATOR_PIDS"
-_env_skip="$_env_skip $(env | { grep -oE '^(ORCHESTRATOR|RUNNER)_[A-Za-z0-9_]*=' || true; } | tr -d = | tr '\n' ' ')"
+_env_skip="$_env_skip $(set | { grep -oE '^(ORCHESTRATOR|RUNNER)_[A-Za-z0-9_]*=' || true; } | tr -d = | tr '\n' ' ')"
 # Split on colons and spaces only: directory and file names are never globbed.
 set -f
 _env_ifs=$IFS; IFS=:
@@ -69,9 +74,6 @@ done
 IFS=$_env_ifs
 set +f
 unset _env_skip _env_ifs _env_dir _env_name
-
-# Secrets go to runner.sh only, not to the other commands run from here.
-unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.

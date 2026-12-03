@@ -197,3 +197,12 @@ test_secrets_from_env_files_stay_away_from_podman() {
   assert_eq "ghp_fromfile" "$(cat "$TEST_TMP/podman.envfile")"
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
 }
+
+test_secrets_from_environment_win_over_env_files() {
+  mkdir -p "$TEST_TMP/etc"
+  printf 'RUNNER_PAT=ghp_fromfile\n' > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  chmod 600 "$TEST_TMP/etc/gh-runner-krunvm.env"
+  run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_eq "ghp_smokesecret123" "$(cat "$TEST_TMP/podman.envfile")"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
+}
