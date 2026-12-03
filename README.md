@@ -25,8 +25,18 @@ The project will create [microVMs][microvm] using either [msb], [krunvm] or [kru
 
 Each [release][releases] has an archive with the scripts that run on the host,
 i.e. the [orchestrator] and the [runner], and their libraries.
-The [installer] downloads the archive of the latest release, checks it against its `SHA256SUMS`,
-and extracts it into the directory given as an argument:
+The [installer] downloads the archive of a release and checks it against its `SHA256SUMS`.
+It then extracts it into a directory, or installs it onto the PATH.
+It ends by printing the version of the installed scripts.
+
+  [releases]: https://github.com/efrecon/gh-runner-krunvm/releases
+  [orchestrator]: ./orchestrator.sh
+  [runner]: ./runner.sh
+  [installer]: ./install/install.sh
+
+### Into a directory
+
+Give the target directory as an argument:
 
 ```bash
 set -o pipefail
@@ -35,9 +45,8 @@ curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/insta
 ```
 
 `pipefail` makes a failed download fail the command, since `sh` succeeds on empty input.
-The directory is created when it does not exist.
+The target directory is created when it does not exist.
 The installer uses `sudo` when it cannot write there, e.g. for `/opt/gh-runner-krunvm`.
-It ends by printing the version of the installed scripts.
 `-n` is a dry run: it downloads and checks the release, but only logs what it would change on disk.
 Pass `-r v1.2.0` before the directory to install another release, and `-h` to list all options:
 
@@ -47,8 +56,10 @@ curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/insta
   sh -s -- -r v1.2.0 /opt/gh-runner-krunvm
 ```
 
+### On the PATH
+
 With `-i`, the directory is optional and the scripts are linked as `ghr-orchestrator` and `ghr-runner`.
-`INSTALL_CMD_PREFIX` changes the `ghr` prefix, for GitHub runner.
+`ghr` stands for GitHub runner, and `INSTALL_CMD_PREFIX` changes it.
 The installer warns when the PATH does not find the links.
 For a user, the release goes to `$XDG_DATA_HOME/gh-runner-krunvm` and the links to `$XDG_BIN_HOME`,
 i.e. `~/.local/share/gh-runner-krunvm` and `~/.local/bin` by default.
@@ -60,7 +71,9 @@ curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/insta
   sh -s -- -i
 ```
 
-To install without the installer, download the archive and its `SHA256SUMS`, check them, and extract the archive:
+### Without the installer
+
+Download the archive and its `SHA256SUMS`, check them, and extract the archive:
 
 ```bash
 VERSION=v1.0.0  # Replace with the latest release
@@ -72,13 +85,10 @@ sha256sum -c SHA256SUMS && tar -xzf "gh-runner-krunvm-$VERSION.tar.gz"
 cd "gh-runner-krunvm-$VERSION"
 ```
 
+### Version
+
 `./orchestrator.sh -V` and `./runner.sh -V` print the version of the release.
 They print `dev` from a clone of this repository.
-
-  [releases]: https://github.com/efrecon/gh-runner-krunvm/releases
-  [orchestrator]: ./orchestrator.sh
-  [runner]: ./runner.sh
-  [installer]: ./install/install.sh
 
 ## Example
 
