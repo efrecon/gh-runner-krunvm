@@ -316,6 +316,7 @@ error() { _log ERR "$@" && exit 1; }
 # Read the env file at $1, made of KEY=VALUE lines. Blank lines, comments and an
 # optional leading "export" are allowed. Values can be single- or double-quoted,
 # unquoted values end at a whitespace-preceded #. Values are never evaluated.
+# Lines with an unterminated quote are ignored, text after a closing quote too.
 # $2 is a space-separated list of names to skip, e.g. those already in the
 # environment. Only names starting with one of the prefixes in $3... are set,
 # and exported so child processes inherit them.
@@ -368,8 +369,23 @@ env_load() {
     _el_value=${_el_line#*=}
     _el_value=${_el_value#"${_el_value%%[![:space:]]*}"}
     case "$_el_value" in
-      \"*) _el_value=${_el_value#\"}; _el_value=${_el_value%%\"*};;
-      \'*) _el_value=${_el_value#\'}; _el_value=${_el_value%%\'*};;
+      \"*|\'*)
+        _el_quote=${_el_value%"${_el_value#?}"}
+        _el_value=${_el_value#?}
+        case "$_el_value" in
+          *"$_el_quote"*) ;;
+          *)
+            warn "%s:%d: Unterminated quote in the value of %s, ignored" "$_el_file" "$_el_lineno" "$_el_name"
+            continue;;
+        esac
+        _el_rest=${_el_value#*"$_el_quote"}
+        _el_rest=${_el_rest#"${_el_rest%%[![:space:]]*}"}
+        case "$_el_rest" in
+          ""|"#"*) ;;
+          *) warn "%s:%d: Text after the closing quote of %s, ignored" "$_el_file" "$_el_lineno" "$_el_name";;
+        esac
+        _el_value=${_el_value%%"$_el_quote"*}
+        ;;
       *)
         # Strip comments before trimming, as "KEY= # comment" is an empty value.
         _el_value=${_el_line#*=}
@@ -382,7 +398,7 @@ env_load() {
     trace "%s:%d: Setting %s" "$_el_file" "$_el_lineno" "$_el_name"
     export "$_el_name=$_el_value"
   done < "$_el_file"
-  unset _el_file _el_skip _el_cr _el_lineno _el_line _el_name _el_known _el_pfx _el_value
+  unset _el_file _el_skip _el_cr _el_lineno _el_line _el_name _el_known _el_pfx _el_value _el_quote _el_rest
 }
 
 # Warn when other users could change the env file at $1: it is not owned by us

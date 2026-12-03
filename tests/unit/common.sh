@@ -365,3 +365,24 @@ test_env_check_warns_on_writable() {
   env_check "$TEST_TMP/test.env" 2> "$TEST_TMP/err"
   assert_contains "$TEST_TMP/err" "can be changed by other users"
 }
+
+test_env_load_warns_on_bad_quotes() {
+  printf '%s\n' \
+    'RUNNER_OPEN="no end' \
+    "RUNNER_SOPEN='no end" \
+    'RUNNER_JUNK="kept" junk' \
+    "RUNNER_COMMENTED='kept' # comment" \
+    'RUNNER_HASHED="kept"# comment' \
+    > "$TEST_TMP/test.env"
+  env_load "$TEST_TMP/test.env" "" RUNNER_ 2> "$TEST_TMP/err"
+  assert_eq "" "${RUNNER_OPEN:-}"
+  assert_eq "" "${RUNNER_SOPEN:-}"
+  assert_contains "$TEST_TMP/err" ":1: Unterminated quote in the value of RUNNER_OPEN"
+  assert_contains "$TEST_TMP/err" ":2: Unterminated quote in the value of RUNNER_SOPEN"
+  assert_eq "kept" "$RUNNER_JUNK"
+  assert_contains "$TEST_TMP/err" ":3: Text after the closing quote of RUNNER_JUNK"
+  assert_eq "kept" "$RUNNER_COMMENTED"
+  assert_eq "kept" "$RUNNER_HASHED"
+  assert_not_contains "$TEST_TMP/err" ":4:"
+  assert_not_contains "$TEST_TMP/err" ":5:"
+}
