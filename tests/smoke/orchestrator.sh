@@ -158,3 +158,11 @@ test_runs_without_home() {
       || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh -V failed without HOME"; }
   assert_eq "dev" "$(cat "$TEST_TMP/stdout")"
 }
+
+test_warns_on_readable_token_file() {
+  mkdir -p "$TEST_TMP/etc"
+  printf 'RUNNER_PAT=ghp_fromfile\n' > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  chmod 644 "$TEST_TMP/etc/gh-runner-krunvm.env"
+  run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_contains "$TEST_TMP/stderr" "gh-runner-krunvm.env sets RUNNER_PAT and can be read by other users"
+}

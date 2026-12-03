@@ -330,3 +330,38 @@ test_env_load_skips_names() {
   assert_eq "from-env" "$RUNNER_KEPT"
   assert_eq "file" "$RUNNER_LOADED"
 }
+
+test_env_check_private_file_is_quiet() {
+  printf 'RUNNER_PAT=ghp_x\n' > "$TEST_TMP/test.env"
+  chmod 600 "$TEST_TMP/test.env"
+  env_check "$TEST_TMP/test.env" RUNNER_PAT 2> "$TEST_TMP/err"
+  assert_eq "" "$(cat "$TEST_TMP/err")"
+}
+
+test_env_check_readable_without_secret_is_quiet() {
+  printf 'RUNNER_IMAGE=example.com/image:1\n' > "$TEST_TMP/test.env"
+  chmod 644 "$TEST_TMP/test.env"
+  env_check "$TEST_TMP/test.env" RUNNER_PAT 2> "$TEST_TMP/err"
+  assert_eq "" "$(cat "$TEST_TMP/err")"
+}
+
+test_env_check_warns_on_readable_secret() {
+  printf '  export RUNNER_PAT = ghp_x\n' > "$TEST_TMP/test.env"
+  chmod 640 "$TEST_TMP/test.env"
+  env_check "$TEST_TMP/test.env" RUNNER_TOKEN RUNNER_PAT 2> "$TEST_TMP/err"
+  assert_contains "$TEST_TMP/err" "sets RUNNER_PAT and can be read by other users"
+  assert_not_contains "$TEST_TMP/err" "RUNNER_TOKEN"
+  chmod 604 "$TEST_TMP/test.env"
+  env_check "$TEST_TMP/test.env" RUNNER_PAT 2> "$TEST_TMP/err"
+  assert_contains "$TEST_TMP/err" "sets RUNNER_PAT and can be read by other users"
+}
+
+test_env_check_warns_on_writable() {
+  printf 'RUNNER_IMAGE=example.com/image:1\n' > "$TEST_TMP/test.env"
+  chmod 620 "$TEST_TMP/test.env"
+  env_check "$TEST_TMP/test.env" 2> "$TEST_TMP/err"
+  assert_contains "$TEST_TMP/err" "can be changed by other users"
+  chmod 602 "$TEST_TMP/test.env"
+  env_check "$TEST_TMP/test.env" 2> "$TEST_TMP/err"
+  assert_contains "$TEST_TMP/err" "can be changed by other users"
+}

@@ -385,6 +385,35 @@ env_load() {
   unset _el_file _el_skip _el_cr _el_lineno _el_line _el_name _el_known _el_pfx _el_value
 }
 
+# Warn when other users could change the env file at $1: it is not owned by us
+# or root, or is group- or world-writable. Also warn when it is group- or
+# world-readable and sets one of the secret variables named in $2...
+env_check() {
+  _ec_file=$1
+  shift
+  # ls output is POSIX, stat options are not. -L checks what is actually read.
+  read -r _ec_mode _ec_links _ec_uid _ec_rest <<EOF
+$(ls -lnL -- "$_ec_file")
+EOF
+  _ec_me=$(id -u)
+  if [ "$_ec_uid" != "$_ec_me" ] && [ "$_ec_uid" != 0 ]; then
+    warn "%s is owned by uid %s, neither you (%s) nor root" "$_ec_file" "$_ec_uid" "$_ec_me"
+  fi
+  case "$_ec_mode" in
+    ?????w*|????????w*) warn "%s can be changed by other users, chmod go-w" "$_ec_file";;
+  esac
+  case "$_ec_mode" in
+    ????r*|???????r*)
+      for _ec_name; do
+        if grep -qE "^[[:space:]]*(export[[:space:]]+)?${_ec_name}[[:space:]]*=" "$_ec_file"; then
+          warn "%s sets %s and can be read by other users, chmod 600" "$_ec_file" "$_ec_name"
+        fi
+      done
+      ;;
+  esac
+  unset _ec_file _ec_mode _ec_links _ec_uid _ec_rest _ec_me _ec_name
+}
+
 sublog() {
   # Eagerly wait for the log file to exist
   while ! [ -f "${1-0}" ]; do sleep 0.1; done

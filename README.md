@@ -142,6 +142,8 @@ RUNNER_PAT=ghp_XXXX
 ```
 
 - Restrict access to files that hold a token, e.g. `chmod 600`.
+  The [orchestrator] warns when a file sets `RUNNER_PAT`, `RUNNER_TOKEN` or `RUNNER_SECRET` and others can read it,
+  when others can write to a file, or when a file is owned by neither you nor root.
 - Set `ORCHESTRATOR_PATH` (colon-separated directories) and `ORCHESTRATOR_ENVFILES` (space-separated names)
   in the environment to change where files are looked for.
   They cannot be set from the files.
