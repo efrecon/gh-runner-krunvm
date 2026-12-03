@@ -9,11 +9,13 @@ set -eu
 if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 # Run orchestrator.sh, capturing output in $TEST_TMP/stdout and stderr. TMPDIR
-# is redirected so we can check that the isolation directory is cleaned up.
+# is redirected so we can check that the isolation directory is cleaned up. Env
+# files are only read from $TEST_TMP/etc, unless ORCHESTRATOR_PATH is set.
 run_orchestrator() {
   mkdir -p "$TEST_TMP/tmp"
   with_timeout 60 env \
     TMPDIR="$TEST_TMP/tmp" \
+    ORCHESTRATOR_PATH="${ORCHESTRATOR_PATH:-"$TEST_TMP/etc"}" \
     RUNNER_PAT=ghp_smokesecret123 \
     RUNNER_PRINCIPAL=o/r \
     ORCHESTRATOR_RUNTIME=podman \
@@ -101,4 +103,106 @@ test_term_terminates_all_runners() {
 test_version_from_repository() {
   run_orchestrator -V || fail "orchestrator.sh -V failed"
   assert_eq "dev" "$(cat "$TEST_TMP/stdout")"
+}
+
+test_reads_env_files() {
+  mkdir -p "$TEST_TMP/etc"
+  printf 'ORCHESTRATOR_PREFIX=FromFile\nRUNNER_IMAGE=example.com/from/file:1\n' \
+    > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  # Options are parsed after the files are read: only the environment sets verbosity.
+  ORCHESTRATOR_VERBOSE=1 \
+    run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_contains "$TEST_TMP/stderr" "Reading env file: $TEST_TMP/etc/gh-runner-krunvm.env"
+  assert_match "$(cat "$TEST_TMP/podman.runs")" '^FromFile-1-[a-zA-Z0-9]+$'
+  assert_contains "$TEST_TMP/podman.log" "example.com/from/file:1"
+}
+
+test_env_files_precedence() {
+  mkdir -p "$TEST_TMP/etc" "$TEST_TMP/home"
+  printf 'ORCHESTRATOR_PREFIX=First\nRUNNER_IMAGE=example.com/first:1\n' \
+    > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  printf 'ORCHESTRATOR_PREFIX=Second\n' > "$TEST_TMP/home/gh-runner-krunvm.env"
+  printf 'ORCHESTRATOR_PREFIX=Hidden\nORCHESTRATOR_PATH=/nowhere\n' > "$TEST_TMP/home/.gh-runner-krunvm.env"
+  ORCHESTRATOR_PATH="$TEST_TMP/etc:$TEST_TMP/missing:$TEST_TMP/home" \
+    run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_match "$(cat "$TEST_TMP/podman.runs")" '^Hidden-1-[a-zA-Z0-9]+$'
+  assert_contains "$TEST_TMP/podman.log" "example.com/first:1"
+}
+
+test_environment_and_options_win_over_env_files() {
+  mkdir -p "$TEST_TMP/etc"
+  printf 'ORCHESTRATOR_PREFIX=FromFile\nRUNNER_IMAGE=example.com/from/file:1\n' \
+    > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  RUNNER_IMAGE=example.com/from/env:1 \
+    run_orchestrator -p FromOption -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_match "$(cat "$TEST_TMP/podman.runs")" '^FromOption-1-[a-zA-Z0-9]+$'
+  assert_contains "$TEST_TMP/podman.log" "example.com/from/env:1"
+  assert_not_contains "$TEST_TMP/podman.log" "example.com/from/file:1"
+}
+
+test_env_files_cannot_set_internal_variables() {
+  mkdir -p "$TEST_TMP/etc" "$TEST_TMP/evil"
+  printf '#!/bin/sh\ntouch "%s/evil/ran"\n' "$TEST_TMP" > "$TEST_TMP/evil/runner.sh"
+  chmod +x "$TEST_TMP/evil/runner.sh"
+  printf 'ORCHESTRATOR_ROOTDIR=%s/evil\nORCHESTRATOR_ENVIRONMENT=%s/evilenv\n' "$TEST_TMP" "$TEST_TMP" \
+    > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  run_orchestrator -I -s 0 -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_no_file "$TEST_TMP/evil/ran"
+  assert_no_file "$TEST_TMP/evilenv"
+  assert_eq 1 "$(count_lines "$TEST_TMP/podman.runs")"
+}
+
+test_runs_without_home() {
+  with_timeout 60 env -u HOME -u XDG_CONFIG_HOME -u ORCHESTRATOR_PATH \
+    "$REPO_ROOTDIR/orchestrator.sh" -V > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr" \
+      || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh -V failed without HOME"; }
+  assert_eq "dev" "$(cat "$TEST_TMP/stdout")"
+}
+
+test_warns_on_readable_token_file() {
+  mkdir -p "$TEST_TMP/etc"
+  printf 'RUNNER_PAT=ghp_fromfile\n' > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  chmod 644 "$TEST_TMP/etc/gh-runner-krunvm.env"
+  run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_contains "$TEST_TMP/stderr" "gh-runner-krunvm.env sets RUNNER_PAT and can be read by other users"
+}
+
+test_env_files_path_is_not_globbed() {
+  mkdir -p "$TEST_TMP/etc"
+  printf 'ORCHESTRATOR_PREFIX=FromGlob\n' > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  ORCHESTRATOR_PATH="$TEST_TMP/e*" \
+    run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_match "$(cat "$TEST_TMP/podman.runs")" '^GH-runner-1-[a-zA-Z0-9]+$'
+}
+
+test_secrets_from_environment_stay_away_from_podman() {
+  run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_eq "ghp_smokesecret123" "$(cat "$TEST_TMP/podman.envfile")"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
+}
+
+# Runs orchestrator.sh by hand, as run_orchestrator sets RUNNER_PAT in the environment.
+test_secrets_from_env_files_stay_away_from_podman() {
+  mkdir -p "$TEST_TMP/etc" "$TEST_TMP/tmp"
+  printf 'RUNNER_PAT=ghp_fromfile\nRUNNER_SECRET=fromfile\n' > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  chmod 600 "$TEST_TMP/etc/gh-runner-krunvm.env"
+  with_timeout 60 env \
+    TMPDIR="$TEST_TMP/tmp" \
+    ORCHESTRATOR_PATH="$TEST_TMP/etc" \
+    RUNNER_PRINCIPAL=o/r \
+    ORCHESTRATOR_RUNTIME=podman \
+      "$REPO_ROOTDIR/orchestrator.sh" -v -n 1 -- -r 1 \
+        > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr" \
+          || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_eq "ghp_fromfile" "$(cat "$TEST_TMP/podman.envfile")"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
+}
+
+test_secrets_from_environment_win_over_env_files() {
+  mkdir -p "$TEST_TMP/etc"
+  printf 'RUNNER_PAT=ghp_fromfile\n' > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  chmod 600 "$TEST_TMP/etc/gh-runner-krunvm.env"
+  run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_eq "ghp_smokesecret123" "$(cat "$TEST_TMP/podman.envfile")"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
 }

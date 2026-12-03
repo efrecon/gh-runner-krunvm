@@ -14,24 +14,24 @@ INSTALL_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
-INSTALL_VERBOSE=${INSTALL_VERBOSE:-0}
+: "${INSTALL_VERBOSE:=0}"
 
 # Name of the runner project at GitHub
-INSTALL_PROJECT=${INSTALL_PROJECT:-"actions/runner"}
+: "${INSTALL_PROJECT:="actions/runner"}"
 
 # Where to send logs
-INSTALL_LOG=${INSTALL_LOG:-2}
+: "${INSTALL_LOG:=2}"
 
 # Where to install the runner tar file
-INSTALL_DIR=${INSTALL_DIR:-"$INSTALL_ROOTDIR/../share/runner"}
+: "${INSTALL_DIR:="$INSTALL_ROOTDIR/../share/runner"}"
 
-INSTALL_TOOL_CACHE=${INSTALL_TOOL_CACHE:-"${RUNNER_TOOL_CACHE:-"${AGENT_TOOLSDIRECTORY:-"/opt/hostedtoolcache"}"}"}
+: "${INSTALL_TOOL_CACHE:="${RUNNER_TOOL_CACHE:-"${AGENT_TOOLSDIRECTORY:-"/opt/hostedtoolcache"}"}"}"
 
 # Directories to create in environment
-INSTALL_DIRECTORIES=${INSTALL_DIRECTORIES:-"/_work $INSTALL_TOOL_CACHE $INSTALL_DIR"}
+: "${INSTALL_DIRECTORIES:="/_work $INSTALL_TOOL_CACHE $INSTALL_DIR"}"
 
 # User to change ownership of directories to
-INSTALL_USER=${INSTALL_USER:-runner}
+: "${INSTALL_USER:=runner}"
 
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Install the GitHub runner"

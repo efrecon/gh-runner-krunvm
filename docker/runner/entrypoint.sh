@@ -15,73 +15,73 @@ RUNNER_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
-RUNNER_VERBOSE=${RUNNER_VERBOSE:-0}
+: "${RUNNER_VERBOSE:=0}"
 
 # Where to send logs
-RUNNER_LOG=${RUNNER_LOG:-2}
+: "${RUNNER_LOG:=2}"
 
 # Name of the runner to register (random prefixed name will be used if empty)
-RUNNER_NAME=${RUNNER_NAME:-""}
+: "${RUNNER_NAME:=""}"
 
 # GitHub host, e.g. github.com or github.example.com
-RUNNER_GITHUB=${RUNNER_GITHUB:-"github.com"}
+: "${RUNNER_GITHUB:="github.com"}"
 
 # Group to attach the runner to
-RUNNER_GROUP=${RUNNER_GROUP:-"Default"}
+: "${RUNNER_GROUP:="Default"}"
 
 # Comma separated list of labels to attach to the runner (good defaults will be used if empty)
-RUNNER_LABELS=${RUNNER_LABELS:-""}
+: "${RUNNER_LABELS:=""}"
 
 # Name of the user to run the runner as, defaults to root. User must exist.
-RUNNER_USER=${RUNNER_USER:-"runner"}
+: "${RUNNER_USER:="runner"}"
 
 # Scope of the runner, one of: repo, org or enterprise
-RUNNER_SCOPE=${RUNNER_SCOPE:-"repo"}
+: "${RUNNER_SCOPE:="repo"}"
 
 # Name of organisation, enterprise or repo to attach the runner to, when
 # relevant scope.
-RUNNER_PRINCIPAL=${RUNNER_PRINCIPAL:-""}
+: "${RUNNER_PRINCIPAL:=""}"
 
 # Should the "docker" (will be podman!) daemon be started.
 if command -v "docker" >/dev/null 2>&1; then
-  RUNNER_DOCKER=${RUNNER_DOCKER:-"1"}
+  : "${RUNNER_DOCKER:="1"}"
 else
-  RUNNER_DOCKER=${RUNNER_DOCKER:-"0"}
+  : "${RUNNER_DOCKER:="0"}"
 fi
 
 # Direct runner token, or PAT to acquire runner token with
-RUNNER_TOKEN=${RUNNER_TOKEN:-""}
-RUNNER_PAT=${RUNNER_PAT:-""}
+: "${RUNNER_TOKEN:=""}"
+: "${RUNNER_PAT:=""}"
 
 # Should the runner be ephemeral
-RUNNER_EPHEMERAL=${RUNNER_EPHEMERAL:-"0"}
+: "${RUNNER_EPHEMERAL:="0"}"
 
 # Root installation of the runner
-RUNNER_INSTALL=${RUNNER_INSTALL:-"/opt/gh-runner-krunvm/share/runner"}
+: "${RUNNER_INSTALL:="/opt/gh-runner-krunvm/share/runner"}"
 
 # Should the runner auto-update
-RUNNER_UPDATE=${RUNNER_UPDATE:-"0"}
+: "${RUNNER_UPDATE:="0"}"
 
 # Environment file to read configuration from (will override command-line
 # options!). The environment file is automatically removed after reading.
-RUNNER_ENVFILE=${RUNNER_ENVFILE:-""}
+: "${RUNNER_ENVFILE:=""}"
 
 # Identifier of the runner (used in logs)
-RUNNER_ID=${RUNNER_ID:-""}
+: "${RUNNER_ID:=""}"
 
 # Location of a file where to store the token
-RUNNER_TOKENFILE=${RUNNER_TOKENFILE:-""}
+: "${RUNNER_TOKENFILE:=""}"
 
 # Location of the podman configuration files. This should match the content of
 # the base/root directory of this repository.
-RUNNER_CONTAINERS_CONFDIR=${RUNNER_CONTAINERS_CONFDIR:-"/etc/containers"}
+: "${RUNNER_CONTAINERS_CONFDIR:="/etc/containers"}"
 RUNNER_CONTAINERS_CONF="${RUNNER_CONTAINERS_CONFDIR%/}/containers.conf"
 
 # Location of the directory where the runner scripts and binaries will log
-RUNNER_LOGDIR=${RUNNER_LOGDIR:-"/var/log/runner"}
+: "${RUNNER_LOGDIR:="/var/log/runner"}"
 
 # Default set of labels to attach to the runner when none set
-RUNNER_DEFAULT_LABELS=${RUNNER_DEFAULT_LABELS:-"krun"}
+: "${RUNNER_DEFAULT_LABELS:="krun"}"
 
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Configure and run the installed GitHub runner, or the command after --, as the relevant user"
@@ -419,7 +419,7 @@ fi
 # variables, so we do it here rather than at the top of the script.
 debug "Setting up missing defaults"
 distro=$(get_env "/etc/os-release" "ID")
-RUNNER_DISTRO=${RUNNER_DISTRO:-"${distro:-"unknown}"}"}
+RUNNER_DISTRO=${RUNNER_DISTRO:-"${distro:-"unknown"}"}
 RUNNER_PREFIX=${RUNNER_PREFIX:-"${RUNNER_DISTRO}-krun"}
 RUNNER_NAME=${RUNNER_NAME:-"${RUNNER_PREFIX}-$RUNNER_ID"}
 

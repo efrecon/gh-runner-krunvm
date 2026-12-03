@@ -36,32 +36,71 @@ ORCHESTRATOR_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")
 # shellcheck source=SCRIPTDIR/lib/microvm.sh
 . "$ORCHESTRATOR_ROOTDIR/lib/microvm.sh"
 
+# Secrets go to runner.sh only, not to the commands run from here on, e.g.
+# while reading the env files.
+unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
+
+# Colon-separated directories where to look for env files. Environment only.
+: "${ORCHESTRATOR_PATH:="/etc:/usr/local/etc:${XDG_CONFIG_HOME:-"${HOME:+"$HOME/.config"}"}:${HOME:-}"}"
+
+# Space-separated names of the env files to look for in each directory, later
+# files override earlier ones. Environment only.
+: "${ORCHESTRATOR_ENVFILES:="gh-runner-krunvm.env .gh-runner-krunvm.env"}"
+
+# Read the env files before the defaults below, so these keep the values from
+# the files. Options are not parsed yet: log as per the environment.
+KRUNVM_RUNNER_LOG=${ORCHESTRATOR_LOG:-2}
+KRUNVM_RUNNER_VERBOSE=${ORCHESTRATOR_VERBOSE:-0}
+# Variables already set take precedence over the files: they come from the
+# environment, secrets included once unexported, or are internal and never
+# read, e.g. ORCHESTRATOR_ROOTDIR, which locates the runner.sh to run.
+_env_skip="ORCHESTRATOR_PATH ORCHESTRATOR_ENVFILES ORCHESTRATOR_ROOTDIR ORCHESTRATOR_ENVIRONMENT ORCHESTRATOR_PIDS"
+_env_skip="$_env_skip $(set | { grep -oE '^(ORCHESTRATOR|RUNNER)_[A-Za-z0-9_]*=' || true; } | tr -d = | tr '\n' ' ')"
+# Split on colons and spaces only: directory and file names are never globbed.
+set -f
+_env_ifs=$IFS; IFS=:
+for _env_dir in $ORCHESTRATOR_PATH; do
+  IFS=$_env_ifs
+  [ -n "$_env_dir" ] && [ -d "$_env_dir" ] || continue
+  for _env_name in $ORCHESTRATOR_ENVFILES; do
+    if [ -f "${_env_dir%/}/$_env_name" ]; then
+      verbose "Reading env file: ${_env_dir%/}/$_env_name"
+      env_check "${_env_dir%/}/$_env_name" RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
+      env_load "${_env_dir%/}/$_env_name" "$_env_skip" "RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET" \
+        ORCHESTRATOR_ RUNNER_
+    fi
+  done
+done
+IFS=$_env_ifs
+set +f
+unset _env_skip _env_ifs _env_dir _env_name
+
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
-ORCHESTRATOR_VERBOSE=${ORCHESTRATOR_VERBOSE:-0}
+: "${ORCHESTRATOR_VERBOSE:=0}"
 
 # Where to send logs
-ORCHESTRATOR_LOG=${ORCHESTRATOR_LOG:-2}
+: "${ORCHESTRATOR_LOG:=2}"
 
 # Number of runners to create
-ORCHESTRATOR_RUNNERS=${ORCHESTRATOR_RUNNERS:-1}
+: "${ORCHESTRATOR_RUNNERS:=1}"
 
 # Prefix to use for the VM name. The VM name will be $ORCHESTRATOR_PREFIX-xxx.
 # All VMs prefixed with this name will be deleted on exit.
-ORCHESTRATOR_PREFIX=${ORCHESTRATOR_PREFIX:-"GH-runner"}
+: "${ORCHESTRATOR_PREFIX:="GH-runner"}"
 
 # Should the runner be isolated in its own environment. This will pass all
 # configuration down to the runner starter script as an environment variable to
 # avoid leaking secrets in the command line. The file will be removed as soon as
 # used.
-ORCHESTRATOR_ISOLATION=${ORCHESTRATOR_ISOLATION:-"1"}
+: "${ORCHESTRATOR_ISOLATION:="1"}"
 
 # Number of seconds to sleep between microVM creation at start, unless isolation
 # has been turned on.
-ORCHESTRATOR_SLEEP=${ORCHESTRATOR_SLEEP:-"30"}
+: "${ORCHESTRATOR_SLEEP:="30"}"
 
 # Runtime to use when managing microVMs.
-ORCHESTRATOR_RUNTIME=${ORCHESTRATOR_RUNTIME:-""}
+: "${ORCHESTRATOR_RUNTIME:=""}"
 
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Run libkrun-based GitHub runners on a single host, arguments after -- go to runner.sh"
@@ -171,7 +210,8 @@ for i in $(seq 1 "$ORCHESTRATOR_RUNNERS"); do
   # Launch a runner loop in the background and collect its PID in the
   # ORCHESTRATOR_PIDS variable.
   verbose "Creating runner loop $i"
-  "$ORCHESTRATOR_ROOTDIR/runner.sh" "$@" -- "$i" &
+  exec_exported RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET -- \
+    "$ORCHESTRATOR_ROOTDIR/runner.sh" "$@" -- "$i" &
   if [ "$i" = "1" ]; then
     ORCHESTRATOR_PIDS="$!"
   else

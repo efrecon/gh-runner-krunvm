@@ -349,3 +349,16 @@ test_version_from_repository() {
   run_runner -V || fail "runner.sh -V failed"
   assert_eq "dev" "$(cat "$TEST_TMP/stdout")"
 }
+
+test_secrets_stay_away_from_podman() {
+  mkdir -p "$TEST_TMP/env"
+  RUNNER_ENVIRONMENT="$TEST_TMP/env" run_runner -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_eq "$PAT" "$(cat "$TEST_TMP/podman.envfile")"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
+}
+
+test_secrets_stay_away_from_podman_without_isolation() {
+  run_runner -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_contains "$(grep '^run ' "$TEST_TMP/podman.log")" "-T $PAT"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
+}

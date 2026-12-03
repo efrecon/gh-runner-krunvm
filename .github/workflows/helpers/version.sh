@@ -11,16 +11,16 @@ VERSION_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
-VERSION_VERBOSE=${VERSION_VERBOSE:-0}
+: "${VERSION_VERBOSE:=0}"
 
 # Where to send logs
-VERSION_LOG=${VERSION_LOG:-2}
+: "${VERSION_LOG:=2}"
 
 # GitHub host, e.g. github.com or github.example.com
-VERSION_GITHUB=${VERSION_GITHUB:-"github.com"}
+: "${VERSION_GITHUB:="github.com"}"
 
 # Project to resolve the version of, owner/repo at the GitHub host
-VERSION_PROJECT=${VERSION_PROJECT:-"actions/runner"}
+: "${VERSION_PROJECT:="actions/runner"}"
 
 # shellcheck source=SCRIPTDIR/../../../lib/common.sh
 . "$VERSION_ROOTDIR/../../../lib/common.sh"

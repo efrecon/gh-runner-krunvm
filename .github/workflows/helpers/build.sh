@@ -11,27 +11,27 @@ BUILD_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
-BUILD_VERBOSE=${BUILD_VERBOSE:-0}
+: "${BUILD_VERBOSE:=0}"
 
 # Where to send logs
-BUILD_LOG=${BUILD_LOG:-2}
+: "${BUILD_LOG:=2}"
 
 # Registry hosting the images
-BUILD_REGISTRY=${BUILD_REGISTRY:-"ghcr.io"}
+: "${BUILD_REGISTRY:="ghcr.io"}"
 
 # Namespace of the images at the registry, defaults to the owner of the
 # repository when running in a GitHub workflow.
-BUILD_NAMESPACE=${BUILD_NAMESPACE:-"${GITHUB_REPOSITORY_OWNER:-}"}
+: "${BUILD_NAMESPACE:="${GITHUB_REPOSITORY_OWNER:-}"}"
 
 # Prefix of the image names. Main images are called <prefix>-<distro> and base
 # images <prefix>-base-<distro>.
-BUILD_PREFIX=${BUILD_PREFIX:-"runner-krunvm"}
+: "${BUILD_PREFIX:="runner-krunvm"}"
 
 # Space separated list of distributions that images are built for
-BUILD_DISTROS=${BUILD_DISTROS:-"ubuntu fedora"}
+: "${BUILD_DISTROS:="ubuntu fedora"}"
 
 # Build even if all images already exist
-BUILD_FORCE=${BUILD_FORCE:-0}
+: "${BUILD_FORCE:=0}"
 
 # shellcheck source=SCRIPTDIR/../../../lib/common.sh
 . "$BUILD_ROOTDIR/../../../lib/common.sh"

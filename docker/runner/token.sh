@@ -11,30 +11,30 @@ TOKEN_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
-TOKEN_VERBOSE=${TOKEN_VERBOSE:-0}
+: "${TOKEN_VERBOSE:=0}"
 
 # Where to send logs
-TOKEN_LOG=${TOKEN_LOG:-2}
+: "${TOKEN_LOG:=2}"
 
 # GitHub host, e.g. github.com or github.example.com
-TOKEN_GITHUB=${TOKEN_GITHUB:-"github.com"}
+: "${TOKEN_GITHUB:="github.com"}"
 
 # Version of the GitHub API to use
-TOKEN_API_VERSION=${TOKEN_API_VERSION:-"v3"}
+: "${TOKEN_API_VERSION:="v3"}"
 
 # PAT to acquire the runner token with
-TOKEN_PAT=${TOKEN_PAT:-""}
+: "${TOKEN_PAT:=""}"
 
 # Scope of the runner, one of: repo, org or enterprise
-TOKEN_SCOPE=${TOKEN_SCOPE:-"repo"}
+: "${TOKEN_SCOPE:="repo"}"
 
 # Name of organisation, enterprise or repo to attach the runner to, when
 # relevant scope.
-TOKEN_PRINCIPAL=${TOKEN_PRINCIPAL:-""}
+: "${TOKEN_PRINCIPAL:=""}"
 
 # Kind of token to request: registration, to register runners, or remove, to
 # unregister them. Both expire after one hour.
-TOKEN_KIND=${TOKEN_KIND:-"registration"}
+: "${TOKEN_KIND:="registration"}"
 
 # shellcheck source=SCRIPTDIR/../lib/common.sh
 . "$TOKEN_ROOTDIR/../lib/common.sh"
