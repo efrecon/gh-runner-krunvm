@@ -386,3 +386,33 @@ test_env_load_warns_on_bad_quotes() {
   assert_not_contains "$TEST_TMP/err" ":4:"
   assert_not_contains "$TEST_TMP/err" ":5:"
 }
+
+test_unexport_keeps_value_but_not_export() {
+  RUNNER_X='  spaced value  '
+  export RUNNER_X
+  unexport RUNNER_X
+  assert_eq '  spaced value  ' "$RUNNER_X"
+  # shellcheck disable=SC2016 # Expanded by the child shell
+  assert_eq "unset" "$(sh -c 'printf %s "${RUNNER_X-unset}"')"
+}
+
+test_unexport_leaves_others_alone() {
+  RUNNER_LOCAL=local
+  unset RUNNER_UNSET
+  unexport RUNNER_LOCAL RUNNER_UNSET
+  assert_eq "local" "$RUNNER_LOCAL"
+  assert_eq "unset" "${RUNNER_UNSET-unset}"
+}
+
+test_exec_exported_exports_to_command_only() {
+  RUNNER_X=secret
+  unset RUNNER_UNSET
+  # shellcheck disable=SC2016 # Expanded by the child shell
+  exec_exported RUNNER_X RUNNER_UNSET -- \
+    sh -c 'printf "%s %s %s\n" "$$" "$RUNNER_X" "${RUNNER_UNSET-unset}"' > "$TEST_TMP/out" &
+  pid=$!
+  wait "$pid"
+  assert_eq "$pid secret unset" "$(cat "$TEST_TMP/out")"
+  # shellcheck disable=SC2016 # Expanded by the child shell
+  assert_eq "unset" "$(sh -c 'printf %s "${RUNNER_X-unset}"')"
+}

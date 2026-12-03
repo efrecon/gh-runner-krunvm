@@ -69,6 +69,9 @@ IFS=$_env_ifs
 set +f
 unset _env_skip _env_ifs _env_dir _env_name
 
+# Secrets go to runner.sh only, not to the other commands run from here.
+unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
+
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
 : "${ORCHESTRATOR_VERBOSE:=0}"
@@ -204,7 +207,8 @@ for i in $(seq 1 "$ORCHESTRATOR_RUNNERS"); do
   # Launch a runner loop in the background and collect its PID in the
   # ORCHESTRATOR_PIDS variable.
   verbose "Creating runner loop $i"
-  "$ORCHESTRATOR_ROOTDIR/runner.sh" "$@" -- "$i" &
+  exec_exported RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET -- \
+    "$ORCHESTRATOR_ROOTDIR/runner.sh" "$@" -- "$i" &
   if [ "$i" = "1" ]; then
     ORCHESTRATOR_PIDS="$!"
   else

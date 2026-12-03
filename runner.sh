@@ -124,6 +124,10 @@ RUNNER_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")")")" 
 # Runtime to use when managing microVMs.
 : "${RUNNER_RUNTIME:=""}"
 
+# Secrets reach the microVM through the env file or options only: keep them
+# away from the other commands run from here, e.g. podman or msb.
+unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
+
 
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Create runners forever using krunvm, the identifier of the runner follows the options"

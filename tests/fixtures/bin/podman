@@ -9,6 +9,9 @@
 #   podman.runs   one line per "podman run", with the container name
 #   podman.running  names of the containers whose "podman run" is ongoing
 #   podman.stopped  names of the containers stopped, or removed, by force
+#   podman.environ  RUNNER_PAT, RUNNER_TOKEN and RUNNER_SECRET as podman
+#                   inherited them, one line per call that had any
+#   podman.envfile  RUNNER_PAT as read from each .env file
 #
 # Behaviour of "podman run" is controlled by $FAKE_VM_MODE:
 #   ok      (default) read and remove the .env file, write the .tkn file
@@ -61,6 +64,7 @@ unlist() {
 
 lock
 printf '%s\n' "$*" >> "$LOG"
+env | grep -E '^RUNNER_(PAT|TOKEN|SECRET)=' >> "$FAKE_DIR/podman.environ" || true
 unlock
 
 cmd=${1:-}
@@ -136,6 +140,8 @@ case "$cmd" in
       if [ -n "$env" ] && [ -f "$envfile" ]; then
         # shellcheck disable=SC1090 # Written by runner.sh
         secret=$( . "$envfile" && printf %s "${RUNNER_SECRET:-}" )
+        # shellcheck disable=SC1090 # Written by runner.sh
+        ( . "$envfile" && printf '%s\n' "${RUNNER_PAT:-}" ) >> "$FAKE_DIR/podman.envfile"
         rm -f "$envfile"
       fi
       if [ -n "$tkn" ]; then

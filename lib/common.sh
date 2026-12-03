@@ -430,6 +430,32 @@ EOF
   unset _ec_file _ec_mode _ec_links _ec_uid _ec_rest _ec_me _ec_name
 }
 
+# Keep the variables named $1... set, but stop exporting them, so the commands
+# run from here do not inherit them. Only single-line values are kept whole.
+unexport() {
+  for _ue_name; do
+    # printenv only sees exported variables, i.e. the ones to change.
+    _ue_value=$(printenv "$_ue_name") || continue
+    unset "$_ue_name"
+    IFS= read -r "$_ue_name" <<EOF || true
+$_ue_value
+EOF
+  done
+  unset _ue_name _ue_value
+}
+
+# Replace the shell with the command after --, exporting the variables named
+# before it. Call it in the background or a subshell, so the caller keeps them
+# unexported and, in the background, $! is the PID of the command.
+exec_exported() {
+  while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+    export "$1"
+    shift
+  done
+  shift
+  exec "$@"
+}
+
 sublog() {
   # Eagerly wait for the log file to exist
   while ! [ -f "${1-0}" ]; do sleep 0.1; done

@@ -129,6 +129,8 @@ in each of `/etc`, `/usr/local/etc`, `$XDG_CONFIG_HOME` (default `~/.config`) an
 All files found are read, and later files override earlier ones.
 Variables already in the environment take precedence over the files, and options over both.
 Variables read from the files are exported, so the [runner] loops see them as well.
+Secrets, i.e. `RUNNER_PAT`, `RUNNER_TOKEN` and `RUNNER_SECRET`, are an exception, wherever they come from:
+only the [runner] loops get them, and no other command the scripts run, e.g. `podman` or `msb`.
 
 Files contain `KEY=VALUE` lines, with optional `export`, quotes and `#` comments.
 Values are never evaluated: `$HOME` stays `$HOME`.

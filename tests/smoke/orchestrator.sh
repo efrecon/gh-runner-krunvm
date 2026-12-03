@@ -174,3 +174,26 @@ test_env_files_path_is_not_globbed() {
     run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
   assert_match "$(cat "$TEST_TMP/podman.runs")" '^GH-runner-1-[a-zA-Z0-9]+$'
 }
+
+test_secrets_from_environment_stay_away_from_podman() {
+  run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_eq "ghp_smokesecret123" "$(cat "$TEST_TMP/podman.envfile")"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
+}
+
+# Runs orchestrator.sh by hand, as run_orchestrator sets RUNNER_PAT in the environment.
+test_secrets_from_env_files_stay_away_from_podman() {
+  mkdir -p "$TEST_TMP/etc" "$TEST_TMP/tmp"
+  printf 'RUNNER_PAT=ghp_fromfile\nRUNNER_SECRET=fromfile\n' > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  chmod 600 "$TEST_TMP/etc/gh-runner-krunvm.env"
+  with_timeout 60 env \
+    TMPDIR="$TEST_TMP/tmp" \
+    ORCHESTRATOR_PATH="$TEST_TMP/etc" \
+    RUNNER_PRINCIPAL=o/r \
+    ORCHESTRATOR_RUNTIME=podman \
+      "$REPO_ROOTDIR/orchestrator.sh" -v -n 1 -- -r 1 \
+        > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr" \
+          || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_eq "ghp_fromfile" "$(cat "$TEST_TMP/podman.envfile")"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
+}
