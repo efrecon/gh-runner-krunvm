@@ -151,3 +151,10 @@ test_env_files_cannot_set_internal_variables() {
   assert_no_file "$TEST_TMP/evilenv"
   assert_eq 1 "$(count_lines "$TEST_TMP/podman.runs")"
 }
+
+test_runs_without_home() {
+  with_timeout 60 env -u HOME -u XDG_CONFIG_HOME -u ORCHESTRATOR_PATH \
+    "$REPO_ROOTDIR/orchestrator.sh" -V > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr" \
+      || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh -V failed without HOME"; }
+  assert_eq "dev" "$(cat "$TEST_TMP/stdout")"
+}

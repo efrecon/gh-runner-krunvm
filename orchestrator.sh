@@ -37,7 +37,7 @@ ORCHESTRATOR_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")
 . "$ORCHESTRATOR_ROOTDIR/lib/microvm.sh"
 
 # Colon-separated directories where to look for env files. Environment only.
-: "${ORCHESTRATOR_PATH:="/etc:/usr/local/etc:${XDG_CONFIG_HOME:-"$HOME/.config"}:$HOME"}"
+: "${ORCHESTRATOR_PATH:="/etc:/usr/local/etc:${XDG_CONFIG_HOME:-"${HOME:+"$HOME/.config"}"}:${HOME:-}"}"
 
 # Space-separated names of the env files to look for in each directory, later
 # files override earlier ones. Environment only.
