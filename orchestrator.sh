@@ -37,11 +37,11 @@ ORCHESTRATOR_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")
 . "$ORCHESTRATOR_ROOTDIR/lib/microvm.sh"
 
 # Colon-separated directories where to look for env files. Environment only.
-ORCHESTRATOR_PATH=${ORCHESTRATOR_PATH:-"/etc:/usr/local/etc:${XDG_CONFIG_HOME:-"$HOME/.config"}:$HOME"}
+: "${ORCHESTRATOR_PATH:="/etc:/usr/local/etc:${XDG_CONFIG_HOME:-"$HOME/.config"}:$HOME"}"
 
 # Space-separated names of the env files to look for in each directory, later
 # files override earlier ones. Environment only.
-ORCHESTRATOR_ENVFILES=${ORCHESTRATOR_ENVFILES:-"gh-runner-krunvm.env .gh-runner-krunvm.env"}
+: "${ORCHESTRATOR_ENVFILES:="gh-runner-krunvm.env .gh-runner-krunvm.env"}"
 
 # Read the env files before the defaults below, so these keep the values from
 # the files. Options are not parsed yet: log as per the environment.
@@ -65,30 +65,30 @@ unset _env_skip _env_ifs _env_dir _env_name
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
-ORCHESTRATOR_VERBOSE=${ORCHESTRATOR_VERBOSE:-0}
+: "${ORCHESTRATOR_VERBOSE:=0}"
 
 # Where to send logs
-ORCHESTRATOR_LOG=${ORCHESTRATOR_LOG:-2}
+: "${ORCHESTRATOR_LOG:=2}"
 
 # Number of runners to create
-ORCHESTRATOR_RUNNERS=${ORCHESTRATOR_RUNNERS:-1}
+: "${ORCHESTRATOR_RUNNERS:=1}"
 
 # Prefix to use for the VM name. The VM name will be $ORCHESTRATOR_PREFIX-xxx.
 # All VMs prefixed with this name will be deleted on exit.
-ORCHESTRATOR_PREFIX=${ORCHESTRATOR_PREFIX:-"GH-runner"}
+: "${ORCHESTRATOR_PREFIX:="GH-runner"}"
 
 # Should the runner be isolated in its own environment. This will pass all
 # configuration down to the runner starter script as an environment variable to
 # avoid leaking secrets in the command line. The file will be removed as soon as
 # used.
-ORCHESTRATOR_ISOLATION=${ORCHESTRATOR_ISOLATION:-"1"}
+: "${ORCHESTRATOR_ISOLATION:="1"}"
 
 # Number of seconds to sleep between microVM creation at start, unless isolation
 # has been turned on.
-ORCHESTRATOR_SLEEP=${ORCHESTRATOR_SLEEP:-"30"}
+: "${ORCHESTRATOR_SLEEP:="30"}"
 
 # Runtime to use when managing microVMs.
-ORCHESTRATOR_RUNTIME=${ORCHESTRATOR_RUNTIME:-""}
+: "${ORCHESTRATOR_RUNTIME:=""}"
 
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Run libkrun-based GitHub runners on a single host, arguments after -- go to runner.sh"

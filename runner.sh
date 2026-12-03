@@ -38,99 +38,99 @@ RUNNER_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")")")" 
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
-RUNNER_VERBOSE=${RUNNER_VERBOSE:-0}
+: "${RUNNER_VERBOSE:=0}"
 
 # Where to send logs
-RUNNER_LOG=${RUNNER_LOG:-2}
+: "${RUNNER_LOG:=2}"
 
 # Name of the OCI image (fully-qualified) to use. You need to have access.
-RUNNER_IMAGE=${RUNNER_IMAGE:-"ghcr.io/efrecon/runner-krunvm-ubuntu:latest"}
+: "${RUNNER_IMAGE:="ghcr.io/efrecon/runner-krunvm-ubuntu:latest"}"
 
 # Seconds between resolutions of the image tag to the digest it points to at the
 # registry, when using msb. 0 to resolve before every runner.
-RUNNER_REFRESH=${RUNNER_REFRESH:-"3600"}
+: "${RUNNER_REFRESH:="3600"}"
 
 # Number of images (digests) of the repository to keep in the msb cache, when
 # the image tag has moved. Older ones are removed, unless still in use. 0 to
 # keep all.
-RUNNER_KEEP=${RUNNER_KEEP:-"2"}
+: "${RUNNER_KEEP:="2"}"
 
 # Memory to allocate to the VM (in MB). Regular runners use more than the
 # default.
-RUNNER_MEMORY=${RUNNER_MEMORY:-"1024"}
+: "${RUNNER_MEMORY:="1024"}"
 
 # Number of vCPUs to allocate to the VM. Regular runners use more than the
 # default.
-RUNNER_CPUS=${RUNNER_CPUS:-"2"}
+: "${RUNNER_CPUS:="2"}"
 
 # DNS to use on the VM. This is the same as the default in krunvm.
-RUNNER_DNS=${RUNNER_DNS:-"1.1.1.1"}
+: "${RUNNER_DNS:="1.1.1.1"}"
 
 # Host->VM mount points, lines containing pairs of directory mappings separated
 # by a colon.
-RUNNER_MOUNT=${RUNNER_MOUNT:-""}
+: "${RUNNER_MOUNT:=""}"
 
 # Name of top directory in VM where to host a copy of the root directory of this
 # script. When this is set, the runner starter script from that directory will
 # be used -- instead of the one already in the OCI image. This option is mainly
 # usefull for development and testing.
-RUNNER_DIR=${RUNNER_DIR:-""}
+: "${RUNNER_DIR:=""}"
 
 # GitHub host, e.g. github.com or github.example.com
-RUNNER_GITHUB=${RUNNER_GITHUB:-"github.com"}
+: "${RUNNER_GITHUB:="github.com"}"
 
 # Group to attach the runner to
-RUNNER_GROUP=${RUNNER_GROUP:-"Default"}
+: "${RUNNER_GROUP:="Default"}"
 
 # Comma separated list of labels to attach to the runner (good defaults will be used if empty)
-RUNNER_LABELS=${RUNNER_LABELS:-""}
+: "${RUNNER_LABELS:=""}"
 
 # Name of the user to run the runner as, defaults to root. User must exist.
-RUNNER_USER=${RUNNER_USER:-"runner"}
+: "${RUNNER_USER:="runner"}"
 
 # Scope of the runner, one of: repo, org or enterprise
-RUNNER_SCOPE=${RUNNER_SCOPE:-"repo"}
+: "${RUNNER_SCOPE:="repo"}"
 
 # Name of organisation, enterprise or repo to attach the runner to, when
 # relevant scope.
-RUNNER_PRINCIPAL=${RUNNER_PRINCIPAL:-""}
+: "${RUNNER_PRINCIPAL:=""}"
 
 # PAT to acquire runner token with
-RUNNER_PAT=${RUNNER_PAT:-""}
+: "${RUNNER_PAT:=""}"
 
 # Should the runner auto-update
-RUNNER_UPDATE=${RUNNER_UPDATE:-"0"}
+: "${RUNNER_UPDATE:="0"}"
 
 # Prefix to use for the VM names. The VM name will be $RUNNER_PREFIX-xxx
-RUNNER_PREFIX=${RUNNER_PREFIX:-"GH-runner"}
+: "${RUNNER_PREFIX:="GH-runner"}"
 
 # Name of top directory in VM where to host a copy of the root directory of this
 # script. When this is set, the runner starter script from that directory will
 # be used -- instead of the one already in the OCI image. This option is mainly
 # usefull for development and testing.
-RUNNER_DIR=${RUNNER_DIR:-""}
+: "${RUNNER_DIR:=""}"
 
-RUNNER_MOUNT=${RUNNER_MOUNT:-""}
+: "${RUNNER_MOUNT:=""}"
 
 # Location (at host) where to place environment files for each run.
-RUNNER_ENVIRONMENT=${RUNNER_ENVIRONMENT:-""}
+: "${RUNNER_ENVIRONMENT:=""}"
 
 # Should the runner be ephemeral, i.e. only run once. There is no CLI option for
 # this, since the much preferred behaviour is to run ephemeral runners.
-RUNNER_EPHEMERAL=${RUNNER_EPHEMERAL:-"1"}
+: "${RUNNER_EPHEMERAL:="1"}"
 
 # Number of times to repeat the runner loop
-RUNNER_REPEAT=${RUNNER_REPEAT:-"-1"}
+: "${RUNNER_REPEAT:="-1"}"
 
 # Secret to be used to request for loop end. Good default is a random string.
-RUNNER_SECRET=${RUNNER_SECRET:-"$(random_string)"}
+: "${RUNNER_SECRET:="$(random_string)"}"
 
 # Lifetime of each runner, in seconds: terminate it after that long, and start
 # a new one. Empty for never, the good default.
-RUNNER_TERMINATE=${RUNNER_TERMINATE:-""}
+: "${RUNNER_TERMINATE:=""}"
 
 # Runtime to use when managing microVMs.
-RUNNER_RUNTIME=${RUNNER_RUNTIME:-""}
+: "${RUNNER_RUNTIME:=""}"
 
 
 # shellcheck disable=SC2034 # Used in sourced scripts

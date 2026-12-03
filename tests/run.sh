@@ -22,7 +22,7 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 set -u
 
-TESTS_SKIP=${TESTS_SKIP:-""}
+: "${TESTS_SKIP:=""}"
 
 TESTS_ROOTDIR=$( cd -P -- "$(dirname -- "$0")" && pwd -P )
 REPO_ROOTDIR=$( dirname -- "$TESTS_ROOTDIR" )

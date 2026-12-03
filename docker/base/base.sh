@@ -15,21 +15,21 @@ BASE_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
-BASE_VERBOSE=${BASE_VERBOSE:-0}
+: "${BASE_VERBOSE:=0}"
 
 # Should we install the docker CLI?
-BASE_DOCKER=${BASE_DOCKER:-0}
+: "${BASE_DOCKER:=0}"
 
 # Where to send logs
-BASE_LOG=${BASE_LOG:-2}
+: "${BASE_LOG:=2}"
 
-BASE_USER=${BASE_USER:-runner}
-BASE_UID=${BASE_UID:-1001}
-BASE_GROUP=${BASE_GROUP:-runner}
-BASE_GID=${BASE_GID:-121}
+: "${BASE_USER:=runner}"
+: "${BASE_UID:=1001}"
+: "${BASE_GROUP:=runner}"
+: "${BASE_GID:=121}"
 
 
-BASE_DOCKER_WRAPPER=${BASE_DOCKER_WRAPPER:-$BASE_ROOTDIR/docker.sh}
+: "${BASE_DOCKER_WRAPPER:="$BASE_ROOTDIR/docker.sh"}"
 
 KRUNVM_RUNNER_DESCR="Install a base GitHub runner environment in Fedora"
 while getopts ":dl:vh" opt; do

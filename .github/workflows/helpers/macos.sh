@@ -11,17 +11,17 @@ MACOS_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
-MACOS_VERBOSE=${MACOS_VERBOSE:-0}
+: "${MACOS_VERBOSE:=0}"
 
 # Where to send logs
-MACOS_LOG=${MACOS_LOG:-2}
+: "${MACOS_LOG:=2}"
 
 # Alpine repository with chimerautils, and libxo it depends on. They are only
 # in edge/testing, not in the stable releases.
-MACOS_TESTING=${MACOS_TESTING:-"https://dl-cdn.alpinelinux.org/alpine/edge/testing"}
+: "${MACOS_TESTING:="https://dl-cdn.alpinelinux.org/alpine/edge/testing"}"
 
 # Location of bash 3.2, as in the docker.io/library/bash:3.2 image.
-MACOS_BASH=${MACOS_BASH:-"/usr/local/bin/bash"}
+: "${MACOS_BASH:="/usr/local/bin/bash"}"
 
 # shellcheck source=SCRIPTDIR/../../../lib/common.sh
 . "$MACOS_ROOTDIR/../../../lib/common.sh"

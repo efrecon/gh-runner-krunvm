@@ -11,16 +11,16 @@ RELEASE_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
-RELEASE_VERBOSE=${RELEASE_VERBOSE:-0}
+: "${RELEASE_VERBOSE:=0}"
 
 # Where to send logs
-RELEASE_LOG=${RELEASE_LOG:-2}
+: "${RELEASE_LOG:=2}"
 
 # Directory where to write the archive and its checksums
-RELEASE_DIR=${RELEASE_DIR:-"."}
+: "${RELEASE_DIR:="."}"
 
 # Name of the project, prefix of the archive and of its top directory
-RELEASE_NAME=${RELEASE_NAME:-"gh-runner-krunvm"}
+: "${RELEASE_NAME:="gh-runner-krunvm"}"
 
 # shellcheck source=SCRIPTDIR/../../../lib/common.sh
 . "$RELEASE_ROOTDIR/../../../lib/common.sh"
