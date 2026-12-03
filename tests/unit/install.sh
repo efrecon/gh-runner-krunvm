@@ -157,6 +157,12 @@ test_install_creates_relative_target() {
   assert_file "$TEST_TMP/target/orchestrator.sh"
 }
 
+test_install_target_with_leading_dash() {
+  publish v1.2.0
+  run_install -- -target || { cat "$TEST_TMP/err" >&2; fail "install.sh failed"; }
+  assert_file "$TEST_TMP/-target/orchestrator.sh"
+}
+
 test_install_rejects_file_target() {
   publish v1.2.0
   : > "$TEST_TMP/file"

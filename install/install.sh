@@ -254,15 +254,16 @@ main() {
       _m_bindir=$XDG_BIN_HOME
       _m_target=${1:-"$XDG_DATA_HOME/${INSTALL_PROJECT##*/}"}
     fi
-    # Relative symlinks would point at the bin directory.
-    case "$_m_target" in
-      /*) ;;
-      *) _m_target=$(pwd)/$_m_target;;
-    esac
   else
     [ "$#" -ge 1 ] || error "No target directory given, e.g. ... | sh -s -- \"\$HOME/gh-runner-krunvm\", or -i"
     _m_target=$1
   fi
+  # Relative symlinks would point at the bin directory, and mkdir would take a
+  # leading "-" for an option.
+  case "$_m_target" in
+    /*) ;;
+    *) _m_target=$(pwd)/$_m_target;;
+  esac
 
   [ "$INSTALL_RETRIES" -ge 0 ] 2>/dev/null ||
     error "Invalid number of retries: %s" "$INSTALL_RETRIES"
