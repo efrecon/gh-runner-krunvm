@@ -83,8 +83,8 @@ test_install_link_into_xdg_directories() {
     { cat "$TEST_TMP/err" >&2; fail "install.sh failed"; }
   assert_eq "v1.2.0" "$(cat "$TEST_TMP/out")"
   assert_file "$TEST_TMP/data/gh-runner-krunvm/orchestrator.sh"
-  assert_eq "$TEST_TMP/data/gh-runner-krunvm/orchestrator.sh" "$(readlink "$TEST_TMP/bin/krun-orchestrator")"
-  assert_eq "$TEST_TMP/data/gh-runner-krunvm/runner.sh" "$(readlink "$TEST_TMP/bin/krun-runner")"
+  assert_eq "$TEST_TMP/data/gh-runner-krunvm/orchestrator.sh" "$(readlink "$TEST_TMP/bin/ghr-orchestrator")"
+  assert_eq "$TEST_TMP/data/gh-runner-krunvm/runner.sh" "$(readlink "$TEST_TMP/bin/ghr-runner")"
   assert_not_contains "$TEST_TMP/err" "WRN"
 }
 
@@ -96,18 +96,18 @@ test_install_link_with_prefix() {
   assert_eq "v1.2.0" "$(cat "$TEST_TMP/out")"
   assert_file "$TEST_TMP/bin/gh-orchestrator"
   assert_eq "$TEST_TMP/data/gh-runner-krunvm/runner.sh" "$(readlink "$TEST_TMP/bin/gh-runner")"
-  assert_no_file "$TEST_TMP/bin/krun-orchestrator"
+  assert_no_file "$TEST_TMP/bin/ghr-orchestrator"
 }
 
 test_install_link_shadowed_in_path() {
   skip_as_root
   publish v1.2.0
   mkdir -p "$TEST_TMP/other"
-  printf '#!/bin/sh\nprintf "v0.0.1\\n"\n' > "$TEST_TMP/other/krun-orchestrator"
-  chmod a+x "$TEST_TMP/other/krun-orchestrator"
+  printf '#!/bin/sh\nprintf "v0.0.1\\n"\n' > "$TEST_TMP/other/ghr-orchestrator"
+  chmod a+x "$TEST_TMP/other/ghr-orchestrator"
   PATH="$TEST_TMP/other:$TEST_TMP/bin:$PATH" XDG_DATA_HOME=$TEST_TMP/data XDG_BIN_HOME=$TEST_TMP/bin \
     run_install -i || { cat "$TEST_TMP/err" >&2; fail "install.sh failed"; }
-  assert_contains "$TEST_TMP/err" "krun-orchestrator in the PATH is $TEST_TMP/other/krun-orchestrator"
+  assert_contains "$TEST_TMP/err" "ghr-orchestrator in the PATH is $TEST_TMP/other/ghr-orchestrator"
   assert_eq "v1.2.0" "$(cat "$TEST_TMP/out")"
   assert_not_contains "$TEST_TMP/err" "report version"
 }
@@ -119,9 +119,9 @@ test_install_link_relative_target() {
     cat "$TEST_TMP/err" >&2
     fail "install.sh failed"
   fi
-  assert_eq "$TEST_TMP/target/orchestrator.sh" "$(readlink "$TEST_TMP/bin/krun-orchestrator")"
+  assert_eq "$TEST_TMP/target/orchestrator.sh" "$(readlink "$TEST_TMP/bin/ghr-orchestrator")"
   assert_eq "v1.2.0" "$(cat "$TEST_TMP/out")"
-  assert_contains "$TEST_TMP/err" "Cannot run krun-orchestrator from the PATH, add $TEST_TMP/bin to it"
+  assert_contains "$TEST_TMP/err" "Cannot run ghr-orchestrator from the PATH, add $TEST_TMP/bin to it"
 }
 
 test_install_link_dry_run() {
@@ -129,7 +129,7 @@ test_install_link_dry_run() {
   publish v1.2.0
   XDG_DATA_HOME=$TEST_TMP/data XDG_BIN_HOME=$TEST_TMP/bin run_install -i -n ||
     { cat "$TEST_TMP/err" >&2; fail "install.sh failed"; }
-  assert_contains "$TEST_TMP/err" "would run: ln -sf $TEST_TMP/data/gh-runner-krunvm/runner.sh $TEST_TMP/bin/krun-runner"
+  assert_contains "$TEST_TMP/err" "would run: ln -sf $TEST_TMP/data/gh-runner-krunvm/runner.sh $TEST_TMP/bin/ghr-runner"
   assert_no_file "$TEST_TMP/data"
   assert_no_file "$TEST_TMP/bin"
 }

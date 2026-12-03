@@ -25,8 +25,8 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 # a bin directory, TARGET then defaulting to a data directory
 : "${INSTALL_LINK:=0}"
 
-# Prefix of the linked commands, krun gives krun-orchestrator and krun-runner
-: "${INSTALL_CMD_PREFIX:="krun"}"
+# Prefix of the linked commands, ghr gives ghr-orchestrator and ghr-runner
+: "${INSTALL_CMD_PREFIX:="ghr"}"
 
 # Prefix of the data and bin directories when run as root
 : "${INSTALL_PREFIX:="/usr/local"}"
@@ -164,11 +164,15 @@ latest_version() {
 # Other lines are ignored, since their files were not downloaded.
 checksums_check() {
   _cc_re=$(printf '%s\n' "$1" | sed 's/\./\\./g')
+
+  # Bail out if no sum
   _cc_line=$(grep -E "^[0-9a-f]{64} [ *]${_cc_re}\$" SHA256SUMS) || {
     warn "No checksum for %s in SHA256SUMS" "$1"
     unset _cc_re _cc_line
     return 1
   }
+
+  # Compute sum, compatible with Linux and MacOS runtimes
   if silent command -v sha256sum; then
     printf '%s\n' "$_cc_line" | sha256sum -c - >/dev/null 2>&1
   else
