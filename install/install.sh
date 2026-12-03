@@ -255,6 +255,8 @@ linked_version() {
 
 
 main() {
+  # When install is on, pick locations. Otherwise, make sure a target directory
+  # is provided
   if [ "$INSTALL_LINK" = 1 ]; then
     if [ "$(id -u)" = 0 ]; then
       _m_bindir=$INSTALL_PREFIX/bin
@@ -267,6 +269,7 @@ main() {
     [ "$#" -ge 1 ] || error "No target directory given, e.g. ... | sh -s -- \"\$HOME/gh-runner-krunvm\", or -i"
     _m_target=$1
   fi
+
   # Relative symlinks would point at the bin directory, and mkdir would take a
   # leading "-" for an option.
   case "$_m_target" in
@@ -274,6 +277,7 @@ main() {
     *) _m_target=$(pwd)/$_m_target;;
   esac
 
+  # Check prerequisites
   [ "$INSTALL_RETRIES" -ge 0 ] 2>/dev/null ||
     error "Invalid number of retries: %s" "$INSTALL_RETRIES"
   silent command -v curl || error "curl command not found"
@@ -281,6 +285,7 @@ main() {
   silent command -v sha256sum || silent command -v shasum ||
     error "Neither sha256sum nor shasum command found"
 
+  # Determine the version to install, if not specified by the user.
   if [ -z "$INSTALL_VERSION" ]; then
     _m_version=$(latest_version)
     info "Latest release of %s: %s" "$INSTALL_PROJECT" "$_m_version"
@@ -290,6 +295,7 @@ main() {
       error "Invalid version: %s, should be vX.Y.Z or vX.Y.Z-suffix" "$INSTALL_VERSION"
   fi
 
+  # Download to a temporary directory and verify the checksum.
   _m_archive=gh-runner-krunvm-${_m_version}.tar.gz
   _m_url=https://${INSTALL_GITHUB}/${INSTALL_PROJECT}/releases/download/${_m_version}
   TMPDIR_DL=$(mktemp -d)
@@ -303,6 +309,7 @@ main() {
     error "Checksum mismatch for %s, nothing installed" "$_m_archive"
   debug "Checksum verified for %s" "$_m_archive"
 
+  # Create the target directory if it does not exist.
   if [ -e "$_m_target" ]; then
     [ -d "$_m_target" ] || error "%s exists and is not a directory" "$_m_target"
   else
@@ -325,6 +332,8 @@ main() {
   fi
   info "Installed %s in %s" "$_m_version" "$_m_target"
 
+  # Verify the installation by running the orchestrator script and checking its
+  # version. When install mode is on, this will attempt to run it from the PATH.
   if [ "$INSTALL_LINK" = 1 ]; then
     _m_installed=$(linked_version "$_m_bindir")
   else
@@ -333,6 +342,8 @@ main() {
   fi
   [ "$_m_installed" = "$_m_version" ] ||
     warn "Installed scripts report version %s, expected %s" "$_m_installed" "$_m_version"
+
+  # Print the installed version for confirmation.
   printf '%s\n' "$_m_installed"
   unset _m_target _m_version _m_archive _m_url _m_bindir _m_installed
 }
