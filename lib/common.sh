@@ -437,6 +437,7 @@ unexport() {
     # printenv only sees exported variables, i.e. the ones to change.
     _ue_value=$(printenv "$_ue_name") || continue
     unset "$_ue_name"
+    # shellcheck disable=SC2229 # reads into the variable named by $_ue_name
     IFS= read -r "$_ue_name" <<EOF || true
 $_ue_value
 EOF
@@ -449,6 +450,7 @@ EOF
 # unexported and, in the background, $! is the PID of the command.
 exec_exported() {
   while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+    # shellcheck disable=SC2163 # exports the variable named by $1
     export "$1"
     shift
   done

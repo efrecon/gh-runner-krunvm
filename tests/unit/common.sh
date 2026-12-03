@@ -315,6 +315,7 @@ test_env_load_ignores_unknown_and_invalid() {
     'RUNNER_OK=ok' \
     > "$TEST_TMP/test.env"
   env_load "$TEST_TMP/test.env" "" ORCHESTRATOR_ RUNNER_ 2> "$TEST_TMP/err"
+  # shellcheck disable=SC2153 # set by env_load
   assert_eq "ok" "$RUNNER_OK"
   assert_eq "" "${OTHER_VAR:-}"
   assert_ne "/nowhere" "$PATH"
