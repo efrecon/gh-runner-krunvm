@@ -45,7 +45,15 @@ test_custom_prefix() {
 
 test_rejects_long_options() {
   if run_orchestrator -n 1 --dry-run -r 1; then fail "orchestrator.sh should reject --dry-run"; fi
+  assert_contains "$TEST_TMP/stderr" "Long options are not supported"
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.runs")"
+}
+
+test_names_bad_options() {
+  if run_orchestrator -z; then fail "orchestrator.sh should reject -z"; fi
+  assert_contains "$TEST_TMP/stderr" "Unknown option -z"
+  if run_orchestrator -n; then fail "orchestrator.sh should reject -n without argument"; fi
+  assert_contains "$TEST_TMP/stderr" "Option -n requires an argument"
 }
 
 test_invalid_runner_count() {

@@ -134,6 +134,7 @@ test_vm_resources() {
 test_rejects_long_options() {
   setup_envdir
   if run_runner --dry-run -r 1; then fail "runner.sh should reject --dry-run"; fi
+  assert_contains "$TEST_TMP/stderr" "Long options are not supported"
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.runs")"
 }
 
