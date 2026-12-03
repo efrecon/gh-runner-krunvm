@@ -182,14 +182,19 @@ checksums_check() {
 
 
 # Run a command, through sudo when directory $1 is not writable by the user.
-# In dry-run mode, only log the command.
+# In dry-run mode, only log the command, and warn when it would fail for lack of sudo.
 as_root() {
   _ar_dir=$1
   shift
   if ! [ -w "$_ar_dir" ] && ! [ "$(id -u)" = 0 ]; then
-    silent command -v sudo || error "Cannot write to %s, and sudo command not found" "$_ar_dir"
-    info "Using sudo to write to %s" "$_ar_dir"
-    set -- sudo "$@"
+    if silent command -v sudo; then
+      info "Using sudo to write to %s" "$_ar_dir"
+      set -- sudo "$@"
+    elif [ "$INSTALL_DRYRUN" = 1 ]; then
+      warn "Cannot write to %s, and sudo command not found" "$_ar_dir"
+    else
+      error "Cannot write to %s, and sudo command not found" "$_ar_dir"
+    fi
   fi
   unset _ar_dir
   if [ "$INSTALL_DRYRUN" = 1 ]; then

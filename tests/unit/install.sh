@@ -324,12 +324,12 @@ test_install_no_sudo_for_writable_target() {
   assert_no_file "$TEST_TMP/sudo.log"
 }
 
-test_install_fails_without_sudo() {
-  skip_as_root
+# Run install.sh into the read-only $TEST_TMP/target, with a PATH holding only
+# the tools that the installer needs, so that no sudo is found.
+run_install_without_sudo() {
   publish v1.2.0
   mkdir "$TEST_TMP/target"
   chmod 555 "$TEST_TMP/target"
-  # Only the tools that the installer needs, so that no sudo is found.
   mkdir -p "$TEST_TMP/tools"
   ln -s "$TESTS_ROOTDIR/fixtures/github/curl" "$TEST_TMP/tools/curl"
   for tool in tar gzip sha256sum shasum mktemp rm cat grep sed date id mkdir chmod; do
@@ -338,9 +338,21 @@ test_install_fails_without_sudo() {
     fi
   done
   sh_bin=$(command -v sh)
-  if PATH="$TEST_TMP/tools" FAKE_GITHUB_LATEST=v1.2.0 FAKE_GITHUB_DOWNLOADS=$TEST_TMP/downloads \
-      "$sh_bin" "$INSTALLER" "$TEST_TMP/target" > "$TEST_TMP/out" 2> "$TEST_TMP/err"; then
-    fail "install.sh should fail without sudo"
-  fi
+  PATH="$TEST_TMP/tools" FAKE_GITHUB_LATEST=v1.2.0 FAKE_GITHUB_DOWNLOADS=$TEST_TMP/downloads \
+    "$sh_bin" "$INSTALLER" "$@" "$TEST_TMP/target" > "$TEST_TMP/out" 2> "$TEST_TMP/err"
+}
+
+test_install_fails_without_sudo() {
+  skip_as_root
+  if run_install_without_sudo; then fail "install.sh should fail without sudo"; fi
   assert_contains "$TEST_TMP/err" "Cannot write to $TEST_TMP/target, and sudo command not found"
+}
+
+test_install_dry_run_without_sudo() {
+  skip_as_root
+  run_install_without_sudo -n || { cat "$TEST_TMP/err" >&2; fail "install.sh -n failed"; }
+  assert_eq "v1.2.0" "$(cat "$TEST_TMP/out")"
+  assert_contains "$TEST_TMP/err" "[WRN]"
+  assert_contains "$TEST_TMP/err" "Cannot write to $TEST_TMP/target, and sudo command not found"
+  assert_contains "$TEST_TMP/err" "would run: tar"
 }
