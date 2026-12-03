@@ -67,7 +67,7 @@ ORCHESTRATOR_RUNTIME=${ORCHESTRATOR_RUNTIME:-""}
 KRUNVM_RUNNER_DESCR="Run libkrun-based GitHub runners on a single host, arguments after -- go to runner.sh"
 
 
-while getopts "s:Il:n:p:R:Vvh" opt; do
+while getopts ":s:Il:n:p:R:Vvh" opt; do
   case "$opt" in
     s) # Number of seconds to sleep between microVM creation at start, when no isolation
       ORCHESTRATOR_SLEEP="$OPTARG";;

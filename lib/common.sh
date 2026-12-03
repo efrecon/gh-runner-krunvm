@@ -78,16 +78,14 @@ check_command() {
   OPTIND=1
   _hard=1
   _warn=0
-  while getopts "sw-" _opt; do
+  while getopts ":sw" _opt; do
     case "$_opt" in
       s) # Soft check, return an error code instead of exiting
         _hard=0;;
       w) # Print a warning when soft checking
         _warn=1;;
-      -) # End of options, everything after is the command
-        break;;
       ?)
-        error "$_opt is an unrecognised option";;
+        error "-%s is an unrecognised option, or misses its argument" "$OPTARG";;
     esac
   done
   shift $((OPTIND-1))

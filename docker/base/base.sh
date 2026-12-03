@@ -32,7 +32,7 @@ BASE_GID=${BASE_GID:-121}
 BASE_DOCKER_WRAPPER=${BASE_DOCKER_WRAPPER:-$BASE_ROOTDIR/docker.sh}
 
 KRUNVM_RUNNER_DESCR="Install a base GitHub runner environment in Fedora"
-while getopts "dl:vh-" opt; do
+while getopts ":dl:vh" opt; do
   case "$opt" in
     d) # Install docker
       BASE_DOCKER=1;;

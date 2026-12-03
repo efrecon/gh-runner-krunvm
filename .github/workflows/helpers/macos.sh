@@ -29,7 +29,7 @@ MACOS_BASH=${MACOS_BASH:-"/usr/local/bin/bash"}
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Turn an Alpine container into a macOS-like environment, and run the tests in it"
 
-while getopts "b:l:t:vh-" opt; do
+while getopts ":b:l:t:vh" opt; do
   case "$opt" in
     b) # Location of bash 3.2
       MACOS_BASH="$OPTARG";;

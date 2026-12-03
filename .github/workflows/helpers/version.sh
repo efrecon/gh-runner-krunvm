@@ -28,7 +28,7 @@ VERSION_PROJECT=${VERSION_PROJECT:-"actions/runner"}
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Resolve the version of a GitHub project to build, and whether it is the latest release"
 
-while getopts "g:l:p:vh-" opt; do
+while getopts ":g:l:p:vh" opt; do
   case "$opt" in
     g) # GitHub host
       VERSION_GITHUB="$OPTARG";;

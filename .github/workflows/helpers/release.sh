@@ -28,7 +28,7 @@ RELEASE_NAME=${RELEASE_NAME:-"gh-runner-krunvm"}
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Create the release archive of a version, and its SHA256SUMS"
 
-while getopts "d:l:vh-" opt; do
+while getopts ":d:l:vh" opt; do
   case "$opt" in
     d) # Directory where to write the archive and its checksums
       RELEASE_DIR="$OPTARG";;

@@ -137,7 +137,7 @@ RUNNER_RUNTIME=${RUNNER_RUNTIME:-""}
 KRUNVM_RUNNER_DESCR="Create runners forever using krunvm, the identifier of the runner follows the options"
 
 
-while getopts "c:d:D:g:G:i:l:L:m:M:p:k:r:R:s:S:T:u:UVvh" opt; do
+while getopts ":c:d:D:g:G:i:l:L:m:M:p:k:r:R:s:S:T:u:UVvh" opt; do
   case "$opt" in
     c) # Number of CPUs to allocate to the VM
       RUNNER_CPUS="$OPTARG";;
