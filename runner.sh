@@ -36,6 +36,10 @@ RUNNER_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")")")" 
 # shellcheck source=SCRIPTDIR/lib/microvm.sh
 . "$RUNNER_ROOTDIR/lib/microvm.sh"
 
+# Secrets reach the microVM through the env file or options only: keep them
+# away from the commands run from here on, e.g. random_string, podman or msb.
+unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
+
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
 : "${RUNNER_VERBOSE:=0}"
@@ -123,10 +127,6 @@ RUNNER_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")")")" 
 
 # Runtime to use when managing microVMs.
 : "${RUNNER_RUNTIME:=""}"
-
-# Secrets reach the microVM through the env file or options only: keep them
-# away from the other commands run from here, e.g. podman or msb.
-unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
 
 
 # shellcheck disable=SC2034 # Used in sourced scripts
