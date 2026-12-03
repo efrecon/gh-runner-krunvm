@@ -231,19 +231,17 @@ link_scripts() {
 }
 
 
-# Print the version of the orchestrator linked into bin directory $1, run from
-# the PATH to check that it is the one found there.
+# Print the version of the orchestrator linked into bin directory $1. Warn when
+# the PATH cannot run it, or finds another command of the same name first.
 linked_version() {
   _lnv_cmd=${INSTALL_CMD_PREFIX}-orchestrator
-  if _lnv_version=$("$_lnv_cmd" -V 2>/dev/null); then
-    [ "$(command -v "$_lnv_cmd")" = "$1/$_lnv_cmd" ] ||
-      warn "%s in the PATH is %s, not %s" "$_lnv_cmd" "$(command -v "$_lnv_cmd")" "$1/$_lnv_cmd"
-  else
+  if ! silent "$_lnv_cmd" -V; then
     warn "Cannot run %s from the PATH, add %s to it" "$_lnv_cmd" "$1"
-    _lnv_version=$("$1/$_lnv_cmd" -V) || error "Cannot run %s" "$1/$_lnv_cmd"
+  elif ! [ "$(command -v "$_lnv_cmd")" = "$1/$_lnv_cmd" ]; then
+    warn "%s in the PATH is %s, not %s" "$_lnv_cmd" "$(command -v "$_lnv_cmd")" "$1/$_lnv_cmd"
   fi
-  printf '%s\n' "$_lnv_version"
-  unset _lnv_cmd _lnv_version
+  "$1/$_lnv_cmd" -V || error "Cannot run %s" "$1/$_lnv_cmd"
+  unset _lnv_cmd
 }
 
 

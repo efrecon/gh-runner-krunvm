@@ -108,6 +108,8 @@ test_install_link_shadowed_in_path() {
   PATH="$TEST_TMP/other:$TEST_TMP/bin:$PATH" XDG_DATA_HOME=$TEST_TMP/data XDG_BIN_HOME=$TEST_TMP/bin \
     run_install -i || { cat "$TEST_TMP/err" >&2; fail "install.sh failed"; }
   assert_contains "$TEST_TMP/err" "krun-orchestrator in the PATH is $TEST_TMP/other/krun-orchestrator"
+  assert_eq "v1.2.0" "$(cat "$TEST_TMP/out")"
+  assert_not_contains "$TEST_TMP/err" "report version"
 }
 
 test_install_link_relative_target() {
