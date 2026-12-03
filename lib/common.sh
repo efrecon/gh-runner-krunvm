@@ -318,13 +318,15 @@ error() { _log ERR "$@" && exit 1; }
 # unquoted values end at a whitespace-preceded #. Values are never evaluated.
 # Lines with an unterminated quote are ignored, text after a closing quote too.
 # $2 is a space-separated list of names to skip, e.g. those already in the
-# environment. Only names starting with one of the prefixes in $3... are set,
-# and exported so child processes inherit them.
+# environment. $3 is a space-separated list of names to set without exporting
+# them, e.g. secrets. Only names starting with one of the prefixes in $4... are
+# set, and exported so child processes inherit them.
 # shellcheck disable=SC2094 # $1 is only mentioned in logs, never written to
 env_load() {
   _el_file=$1
   _el_skip=" $2 "
-  shift 2
+  _el_private=" $3 "
+  shift 3
   _el_cr=$(printf '\r')
   _el_lineno=0
   while IFS= read -r _el_line || [ -n "$_el_line" ]; do
@@ -396,9 +398,20 @@ env_load() {
     esac
 
     trace "%s:%d: Setting %s" "$_el_file" "$_el_lineno" "$_el_name"
-    export "$_el_name=$_el_value"
+    case "$_el_private" in
+      *" $_el_name "*)
+        # Never exported, not even for a moment: the commands run while
+        # loading, e.g. to log, would inherit it.
+        unset "$_el_name"
+        # shellcheck disable=SC2229 # reads into the variable named by $_el_name
+        IFS= read -r "$_el_name" <<EOF || true
+$_el_value
+EOF
+        ;;
+      *) export "$_el_name=$_el_value";;
+    esac
   done < "$_el_file"
-  unset _el_file _el_skip _el_cr _el_lineno _el_line _el_name _el_known _el_pfx _el_value _el_quote _el_rest
+  unset _el_file _el_skip _el_private _el_cr _el_lineno _el_line _el_name _el_known _el_pfx _el_value _el_quote _el_rest
 }
 
 # Warn when other users could change the env file at $1: it is not owned by us

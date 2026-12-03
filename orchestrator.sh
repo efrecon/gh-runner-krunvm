@@ -61,7 +61,8 @@ for _env_dir in $ORCHESTRATOR_PATH; do
     if [ -f "${_env_dir%/}/$_env_name" ]; then
       verbose "Reading env file: ${_env_dir%/}/$_env_name"
       env_check "${_env_dir%/}/$_env_name" RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
-      env_load "${_env_dir%/}/$_env_name" "$_env_skip" ORCHESTRATOR_ RUNNER_
+      env_load "${_env_dir%/}/$_env_name" "$_env_skip" "RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET" \
+        ORCHESTRATOR_ RUNNER_
     fi
   done
 done

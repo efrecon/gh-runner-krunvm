@@ -272,7 +272,7 @@ test_env_load_parses_values() {
     'RUNNER_EQUALS=a=b' \
     > "$TEST_TMP/test.env"
   printf 'RUNNER_CRLF=dos\r\n' >> "$TEST_TMP/test.env"
-  env_load "$TEST_TMP/test.env" "" RUNNER_
+  env_load "$TEST_TMP/test.env" "" "" RUNNER_
   assert_eq "plain" "$RUNNER_PLAIN"
   assert_eq "yes" "$RUNNER_EXPORTED"
   assert_eq "with # hash" "$RUNNER_DOUBLE"
@@ -285,13 +285,13 @@ test_env_load_parses_values() {
 
 test_env_load_reads_last_line_without_newline() {
   printf 'RUNNER_LAST=last' > "$TEST_TMP/test.env"
-  env_load "$TEST_TMP/test.env" "" RUNNER_
+  env_load "$TEST_TMP/test.env" "" "" RUNNER_
   assert_eq "last" "$RUNNER_LAST"
 }
 
 test_env_load_exports() {
   printf 'ORCHESTRATOR_X=orch\nRUNNER_X=runner\n' > "$TEST_TMP/test.env"
-  env_load "$TEST_TMP/test.env" "" ORCHESTRATOR_ RUNNER_
+  env_load "$TEST_TMP/test.env" "" "" ORCHESTRATOR_ RUNNER_
   # shellcheck disable=SC2016 # Expanded by the child shell
   assert_eq "orch runner" "$(sh -c 'printf "%s %s" "$ORCHESTRATOR_X" "$RUNNER_X"')"
 }
@@ -299,7 +299,7 @@ test_env_load_exports() {
 test_env_load_never_evaluates() {
   # shellcheck disable=SC2016 # Literal content of the env file
   printf 'RUNNER_CMD=$(touch %s/pwned)\nRUNNER_VAR="$HOME"\n' "$TEST_TMP" > "$TEST_TMP/test.env"
-  env_load "$TEST_TMP/test.env" "" RUNNER_
+  env_load "$TEST_TMP/test.env" "" "" RUNNER_
   assert_no_file "$TEST_TMP/pwned"
   assert_eq "\$(touch $TEST_TMP/pwned)" "$RUNNER_CMD"
   # shellcheck disable=SC2016 # Literal value expected
@@ -314,7 +314,7 @@ test_env_load_ignores_unknown_and_invalid() {
     'not a key value line' \
     'RUNNER_OK=ok' \
     > "$TEST_TMP/test.env"
-  env_load "$TEST_TMP/test.env" "" ORCHESTRATOR_ RUNNER_ 2> "$TEST_TMP/err"
+  env_load "$TEST_TMP/test.env" "" "" ORCHESTRATOR_ RUNNER_ 2> "$TEST_TMP/err"
   # shellcheck disable=SC2153 # set by env_load
   assert_eq "ok" "$RUNNER_OK"
   assert_eq "" "${OTHER_VAR:-}"
@@ -327,7 +327,7 @@ test_env_load_ignores_unknown_and_invalid() {
 test_env_load_skips_names() {
   RUNNER_KEPT=from-env
   printf 'RUNNER_KEPT=file\nRUNNER_LOADED=file\n' > "$TEST_TMP/test.env"
-  env_load "$TEST_TMP/test.env" "RUNNER_OTHER RUNNER_KEPT" RUNNER_
+  env_load "$TEST_TMP/test.env" "RUNNER_OTHER RUNNER_KEPT" "" RUNNER_
   assert_eq "from-env" "$RUNNER_KEPT"
   assert_eq "file" "$RUNNER_LOADED"
 }
@@ -375,7 +375,7 @@ test_env_load_warns_on_bad_quotes() {
     "RUNNER_COMMENTED='kept' # comment" \
     'RUNNER_HASHED="kept"# comment' \
     > "$TEST_TMP/test.env"
-  env_load "$TEST_TMP/test.env" "" RUNNER_ 2> "$TEST_TMP/err"
+  env_load "$TEST_TMP/test.env" "" "" RUNNER_ 2> "$TEST_TMP/err"
   assert_eq "" "${RUNNER_OPEN:-}"
   assert_eq "" "${RUNNER_SOPEN:-}"
   assert_contains "$TEST_TMP/err" ":1: Unterminated quote in the value of RUNNER_OPEN"
@@ -416,4 +416,12 @@ test_exec_exported_exports_to_command_only() {
   assert_eq "$pid secret unset" "$(cat "$TEST_TMP/out")"
   # shellcheck disable=SC2016 # Expanded by the child shell
   assert_eq "unset" "$(sh -c 'printf %s "${RUNNER_X-unset}"')"
+}
+
+test_env_load_keeps_private_names_unexported() {
+  printf 'RUNNER_PAT=ghp_x\nRUNNER_PUBLIC=public\n' > "$TEST_TMP/test.env"
+  env_load "$TEST_TMP/test.env" "" "RUNNER_TOKEN RUNNER_PAT" RUNNER_
+  assert_eq "ghp_x" "$RUNNER_PAT"
+  # shellcheck disable=SC2016 # Expanded by the child shell
+  assert_eq "unset public" "$(sh -c 'printf "%s %s" "${RUNNER_PAT-unset}" "$RUNNER_PUBLIC"')"
 }
