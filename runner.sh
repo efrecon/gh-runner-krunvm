@@ -104,14 +104,6 @@ RUNNER_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")")")" 
 # Prefix to use for the VM names. The VM name will be $RUNNER_PREFIX-xxx
 : "${RUNNER_PREFIX:="GH-runner"}"
 
-# Name of top directory in VM where to host a copy of the root directory of this
-# script. When this is set, the runner starter script from that directory will
-# be used -- instead of the one already in the OCI image. This option is mainly
-# usefull for development and testing.
-: "${RUNNER_DIR:=""}"
-
-: "${RUNNER_MOUNT:=""}"
-
 # Location (at host) where to place environment files for each run.
 : "${RUNNER_ENVIRONMENT:=""}"
 
