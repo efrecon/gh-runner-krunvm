@@ -47,8 +47,10 @@ ORCHESTRATOR_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")
 # the files. Options are not parsed yet: log as per the environment.
 KRUNVM_RUNNER_LOG=${ORCHESTRATOR_LOG:-2}
 KRUNVM_RUNNER_VERBOSE=${ORCHESTRATOR_VERBOSE:-0}
-# Variables already in the environment take precedence over the files.
-_env_skip="ORCHESTRATOR_PATH ORCHESTRATOR_ENVFILES $(env | { grep -oE '^(ORCHESTRATOR|RUNNER)_[A-Za-z0-9_]*=' || true; } | tr -d = | tr '\n' ' ')"
+# Variables already in the environment take precedence over the files. Internal
+# variables are never read: ORCHESTRATOR_ROOTDIR locates the runner.sh to run.
+_env_skip="ORCHESTRATOR_PATH ORCHESTRATOR_ENVFILES ORCHESTRATOR_ROOTDIR ORCHESTRATOR_ENVIRONMENT ORCHESTRATOR_PIDS"
+_env_skip="$_env_skip $(env | { grep -oE '^(ORCHESTRATOR|RUNNER)_[A-Za-z0-9_]*=' || true; } | tr -d = | tr '\n' ' ')"
 _env_ifs=$IFS; IFS=:
 for _env_dir in $ORCHESTRATOR_PATH; do
   IFS=$_env_ifs

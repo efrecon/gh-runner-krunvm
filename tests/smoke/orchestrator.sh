@@ -139,3 +139,15 @@ test_environment_and_options_win_over_env_files() {
   assert_contains "$TEST_TMP/podman.log" "example.com/from/env:1"
   assert_not_contains "$TEST_TMP/podman.log" "example.com/from/file:1"
 }
+
+test_env_files_cannot_set_internal_variables() {
+  mkdir -p "$TEST_TMP/etc" "$TEST_TMP/evil"
+  printf '#!/bin/sh\ntouch "%s/evil/ran"\n' "$TEST_TMP" > "$TEST_TMP/evil/runner.sh"
+  chmod +x "$TEST_TMP/evil/runner.sh"
+  printf 'ORCHESTRATOR_ROOTDIR=%s/evil\nORCHESTRATOR_ENVIRONMENT=%s/evilenv\n' "$TEST_TMP" "$TEST_TMP" \
+    > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  run_orchestrator -I -s 0 -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_no_file "$TEST_TMP/evil/ran"
+  assert_no_file "$TEST_TMP/evilenv"
+  assert_eq 1 "$(count_lines "$TEST_TMP/podman.runs")"
+}
