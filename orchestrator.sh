@@ -64,10 +64,10 @@ ORCHESTRATOR_SLEEP=${ORCHESTRATOR_SLEEP:-"30"}
 ORCHESTRATOR_RUNTIME=${ORCHESTRATOR_RUNTIME:-""}
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Run libkrun-based GitHub runners on a single host"
+KRUNVM_RUNNER_DESCR="Run libkrun-based GitHub runners on a single host, arguments after -- go to runner.sh"
 
 
-while getopts "s:Il:n:p:R:Vvh-" opt; do
+while getopts "s:Il:n:p:R:Vvh" opt; do
   case "$opt" in
     s) # Number of seconds to sleep between microVM creation at start, when no isolation
       ORCHESTRATOR_SLEEP="$OPTARG";;
@@ -87,8 +87,6 @@ while getopts "s:Il:n:p:R:Vvh-" opt; do
       ORCHESTRATOR_VERBOSE=$((ORCHESTRATOR_VERBOSE+1));;
     h) # Print help and exit
       usage 0 "(ORCHESTRATOR|RUNNER)";;
-    -) # End of options. All subsequent arguments are passed to the runner.sh script
-      break;;
     ?)
       usage 1;;
   esac

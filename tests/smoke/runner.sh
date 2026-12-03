@@ -131,6 +131,12 @@ test_vm_resources() {
   assert_contains "$TEST_TMP/podman.log" "pull my/image:tag"
 }
 
+test_rejects_long_options() {
+  setup_envdir
+  if run_runner --dry-run -r 1; then fail "runner.sh should reject --dry-run"; fi
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.runs")"
+}
+
 test_requires_pat() {
   setup_envdir
   if RUNNER_PAT='' run_runner -r 1; then fail "runner.sh should fail without PAT"; fi

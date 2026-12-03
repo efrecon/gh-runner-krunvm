@@ -43,6 +43,11 @@ test_custom_prefix() {
   assert_match "$(cat "$TEST_TMP/podman.runs")" '^Smoke-1-[a-zA-Z0-9]+$'
 }
 
+test_rejects_long_options() {
+  if run_orchestrator -n 1 --dry-run -r 1; then fail "orchestrator.sh should reject --dry-run"; fi
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.runs")"
+}
+
 test_invalid_runner_count() {
   if run_orchestrator -n 0; then fail "orchestrator.sh should reject 0 runners"; fi
   assert_contains "$TEST_TMP/stderr" "must be a positive number"
