@@ -121,6 +121,35 @@ while variables starting with `RUNNER_` will affect the behaviour of each [runne
 
   [github-token]: #github-token
 
+### Configuration Files
+
+The [orchestrator] reads `ORCHESTRATOR_` and `RUNNER_` variables from env files before parsing its options.
+It looks for `gh-runner-krunvm.env`, then `.gh-runner-krunvm.env`,
+in each of `/etc`, `/usr/local/etc`, `$XDG_CONFIG_HOME` (default `~/.config`) and `$HOME`, in that order.
+All files found are read, and later files override earlier ones.
+Variables already in the environment take precedence over the files, and options over both.
+Variables read from the files are exported, so the [runner] loops see them as well.
+
+Files contain `KEY=VALUE` lines, with optional `export`, quotes and `#` comments.
+Values are never evaluated: `$HOME` stays `$HOME`.
+Other variables are ignored, with a warning.
+
+```bash
+# ~/.config/gh-runner-krunvm.env
+ORCHESTRATOR_RUNNERS=2
+RUNNER_PRINCIPAL=efrecon/gh-runner-krunvm
+RUNNER_PAT=ghp_XXXX
+```
+
+- Restrict access to files that hold a token, e.g. `chmod 600`.
+- Set `ORCHESTRATOR_PATH` (colon-separated directories) and `ORCHESTRATOR_ENVFILES` (space-separated names)
+  in the environment to change where files are looked for.
+  They cannot be set from the files.
+- The [orchestrator] sets `RUNNER_PREFIX`, `RUNNER_VERBOSE`, `RUNNER_LOG` and `RUNNER_RUNTIME`
+  from their `ORCHESTRATOR_` counterparts: set those instead.
+- Reading files happens before options are parsed, so `-v` does not log which files are read.
+  Set `ORCHESTRATOR_VERBOSE=1` in the environment for that.
+
 ## Features
 
 - Fully isolated GitHub [runners] on your [infrastructure][self], through microVM.

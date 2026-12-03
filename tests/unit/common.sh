@@ -258,3 +258,75 @@ test_kill_background_spares_other_processes() {
   kill -0 "$other" 2>/dev/null || fail "process that is not a child was killed"
   kill "$other"
 }
+
+test_env_load_parses_values() {
+  printf '%s\n' \
+    '# A comment' \
+    '' \
+    '  RUNNER_PLAIN=plain  # trailing comment' \
+    'export RUNNER_EXPORTED=yes' \
+    'RUNNER_DOUBLE="with # hash"' \
+    "RUNNER_SINGLE='single quoted'" \
+    'RUNNER_EMPTY= # only a comment' \
+    'RUNNER_HASH=a#b' \
+    'RUNNER_EQUALS=a=b' \
+    > "$TEST_TMP/test.env"
+  printf 'RUNNER_CRLF=dos\r\n' >> "$TEST_TMP/test.env"
+  env_load "$TEST_TMP/test.env" "" RUNNER_
+  assert_eq "plain" "$RUNNER_PLAIN"
+  assert_eq "yes" "$RUNNER_EXPORTED"
+  assert_eq "with # hash" "$RUNNER_DOUBLE"
+  assert_eq "single quoted" "$RUNNER_SINGLE"
+  assert_eq "" "$RUNNER_EMPTY"
+  assert_eq "a#b" "$RUNNER_HASH"
+  assert_eq "a=b" "$RUNNER_EQUALS"
+  assert_eq "dos" "$RUNNER_CRLF"
+}
+
+test_env_load_reads_last_line_without_newline() {
+  printf 'RUNNER_LAST=last' > "$TEST_TMP/test.env"
+  env_load "$TEST_TMP/test.env" "" RUNNER_
+  assert_eq "last" "$RUNNER_LAST"
+}
+
+test_env_load_exports() {
+  printf 'ORCHESTRATOR_X=orch\nRUNNER_X=runner\n' > "$TEST_TMP/test.env"
+  env_load "$TEST_TMP/test.env" "" ORCHESTRATOR_ RUNNER_
+  # shellcheck disable=SC2016 # Expanded by the child shell
+  assert_eq "orch runner" "$(sh -c 'printf "%s %s" "$ORCHESTRATOR_X" "$RUNNER_X"')"
+}
+
+test_env_load_never_evaluates() {
+  # shellcheck disable=SC2016 # Literal content of the env file
+  printf 'RUNNER_CMD=$(touch %s/pwned)\nRUNNER_VAR="$HOME"\n' "$TEST_TMP" > "$TEST_TMP/test.env"
+  env_load "$TEST_TMP/test.env" "" RUNNER_
+  assert_no_file "$TEST_TMP/pwned"
+  assert_eq "\$(touch $TEST_TMP/pwned)" "$RUNNER_CMD"
+  # shellcheck disable=SC2016 # Literal value expected
+  assert_eq '$HOME' "$RUNNER_VAR"
+}
+
+test_env_load_ignores_unknown_and_invalid() {
+  printf '%s\n' \
+    'OTHER_VAR=x' \
+    'PATH=/nowhere' \
+    'RUNNER-BAD=x' \
+    'not a key value line' \
+    'RUNNER_OK=ok' \
+    > "$TEST_TMP/test.env"
+  env_load "$TEST_TMP/test.env" "" ORCHESTRATOR_ RUNNER_ 2> "$TEST_TMP/err"
+  assert_eq "ok" "$RUNNER_OK"
+  assert_eq "" "${OTHER_VAR:-}"
+  assert_ne "/nowhere" "$PATH"
+  assert_contains "$TEST_TMP/err" "OTHER_VAR does not start with any of: ORCHESTRATOR_ RUNNER_"
+  assert_contains "$TEST_TMP/err" "Invalid variable name RUNNER-BAD"
+  assert_contains "$TEST_TMP/err" ":4: Not a KEY=VALUE line"
+}
+
+test_env_load_skips_names() {
+  RUNNER_KEPT=from-env
+  printf 'RUNNER_KEPT=file\nRUNNER_LOADED=file\n' > "$TEST_TMP/test.env"
+  env_load "$TEST_TMP/test.env" "RUNNER_OTHER RUNNER_KEPT" RUNNER_
+  assert_eq "from-env" "$RUNNER_KEPT"
+  assert_eq "file" "$RUNNER_LOADED"
+}

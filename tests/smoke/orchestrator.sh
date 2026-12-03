@@ -9,11 +9,13 @@ set -eu
 if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 # Run orchestrator.sh, capturing output in $TEST_TMP/stdout and stderr. TMPDIR
-# is redirected so we can check that the isolation directory is cleaned up.
+# is redirected so we can check that the isolation directory is cleaned up. Env
+# files are only read from $TEST_TMP/etc, unless ORCHESTRATOR_PATH is set.
 run_orchestrator() {
   mkdir -p "$TEST_TMP/tmp"
   with_timeout 60 env \
     TMPDIR="$TEST_TMP/tmp" \
+    ORCHESTRATOR_PATH="${ORCHESTRATOR_PATH:-"$TEST_TMP/etc"}" \
     RUNNER_PAT=ghp_smokesecret123 \
     RUNNER_PRINCIPAL=o/r \
     ORCHESTRATOR_RUNTIME=podman \
@@ -101,4 +103,39 @@ test_term_terminates_all_runners() {
 test_version_from_repository() {
   run_orchestrator -V || fail "orchestrator.sh -V failed"
   assert_eq "dev" "$(cat "$TEST_TMP/stdout")"
+}
+
+test_reads_env_files() {
+  mkdir -p "$TEST_TMP/etc"
+  printf 'ORCHESTRATOR_PREFIX=FromFile\nRUNNER_IMAGE=example.com/from/file:1\n' \
+    > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  # Options are parsed after the files are read: only the environment sets verbosity.
+  ORCHESTRATOR_VERBOSE=1 \
+    run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_contains "$TEST_TMP/stderr" "Reading env file: $TEST_TMP/etc/gh-runner-krunvm.env"
+  assert_match "$(cat "$TEST_TMP/podman.runs")" '^FromFile-1-[a-zA-Z0-9]+$'
+  assert_contains "$TEST_TMP/podman.log" "example.com/from/file:1"
+}
+
+test_env_files_precedence() {
+  mkdir -p "$TEST_TMP/etc" "$TEST_TMP/home"
+  printf 'ORCHESTRATOR_PREFIX=First\nRUNNER_IMAGE=example.com/first:1\n' \
+    > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  printf 'ORCHESTRATOR_PREFIX=Second\n' > "$TEST_TMP/home/gh-runner-krunvm.env"
+  printf 'ORCHESTRATOR_PREFIX=Hidden\nORCHESTRATOR_PATH=/nowhere\n' > "$TEST_TMP/home/.gh-runner-krunvm.env"
+  ORCHESTRATOR_PATH="$TEST_TMP/etc:$TEST_TMP/missing:$TEST_TMP/home" \
+    run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_match "$(cat "$TEST_TMP/podman.runs")" '^Hidden-1-[a-zA-Z0-9]+$'
+  assert_contains "$TEST_TMP/podman.log" "example.com/first:1"
+}
+
+test_environment_and_options_win_over_env_files() {
+  mkdir -p "$TEST_TMP/etc"
+  printf 'ORCHESTRATOR_PREFIX=FromFile\nRUNNER_IMAGE=example.com/from/file:1\n' \
+    > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  RUNNER_IMAGE=example.com/from/env:1 \
+    run_orchestrator -p FromOption -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_match "$(cat "$TEST_TMP/podman.runs")" '^FromOption-1-[a-zA-Z0-9]+$'
+  assert_contains "$TEST_TMP/podman.log" "example.com/from/env:1"
+  assert_not_contains "$TEST_TMP/podman.log" "example.com/from/file:1"
 }

@@ -313,6 +313,78 @@ info() { if [ "${KRUNVM_RUNNER_VERBOSE:-0}" -ge "1" ]; then _log NFO "$@"; fi; }
 warn() { _log WRN "$@"; }
 error() { _log ERR "$@" && exit 1; }
 
+# Read the env file at $1, made of KEY=VALUE lines. Blank lines, comments and an
+# optional leading "export" are allowed. Values can be single- or double-quoted,
+# unquoted values end at a whitespace-preceded #. Values are never evaluated.
+# $2 is a space-separated list of names to skip, e.g. those already in the
+# environment. Only names starting with one of the prefixes in $3... are set,
+# and exported so child processes inherit them.
+# shellcheck disable=SC2094 # $1 is only mentioned in logs, never written to
+env_load() {
+  _el_file=$1
+  _el_skip=" $2 "
+  shift 2
+  _el_cr=$(printf '\r')
+  _el_lineno=0
+  while IFS= read -r _el_line || [ -n "$_el_line" ]; do
+    _el_lineno=$((_el_lineno + 1))
+    # Remove DOS line endings and leading whitespace.
+    _el_line=${_el_line%"$_el_cr"}
+    _el_line=${_el_line#"${_el_line%%[![:space:]]*}"}
+    case "$_el_line" in
+      ""|"#"*) continue;;
+      export[[:space:]]*)
+        _el_line=${_el_line#export}
+        _el_line=${_el_line#"${_el_line%%[![:space:]]*}"}
+        ;;
+    esac
+    case "$_el_line" in
+      *=*) ;;
+      *) warn "%s:%d: Not a KEY=VALUE line, ignored" "$_el_file" "$_el_lineno"; continue;;
+    esac
+
+    _el_name=${_el_line%%=*}
+    _el_name=${_el_name%"${_el_name##*[![:space:]]}"}
+    case "$_el_name" in
+      "" | [0-9]* | *[!A-Za-z0-9_]*)
+        warn "%s:%d: Invalid variable name %s, ignored" "$_el_file" "$_el_lineno" "$_el_name"; continue;;
+    esac
+    _el_known=0
+    for _el_pfx; do
+      case "$_el_name" in
+        "$_el_pfx"*) _el_known=1; break;;
+      esac
+    done
+    if [ "$_el_known" = 0 ]; then
+      warn "%s:%d: %s does not start with any of: %s, ignored" "$_el_file" "$_el_lineno" "$_el_name" "$*"
+      continue
+    fi
+    case "$_el_skip" in
+      *" $_el_name "*)
+        trace "%s:%d: %s cannot be set from this file, ignored" "$_el_file" "$_el_lineno" "$_el_name"
+        continue;;
+    esac
+
+    _el_value=${_el_line#*=}
+    _el_value=${_el_value#"${_el_value%%[![:space:]]*}"}
+    case "$_el_value" in
+      \"*) _el_value=${_el_value#\"}; _el_value=${_el_value%%\"*};;
+      \'*) _el_value=${_el_value#\'}; _el_value=${_el_value%%\'*};;
+      *)
+        # Strip comments before trimming, as "KEY= # comment" is an empty value.
+        _el_value=${_el_line#*=}
+        _el_value=${_el_value%%[[:space:]]#*}
+        _el_value=${_el_value#"${_el_value%%[![:space:]]*}"}
+        _el_value=${_el_value%"${_el_value##*[![:space:]]}"}
+        ;;
+    esac
+
+    trace "%s:%d: Setting %s" "$_el_file" "$_el_lineno" "$_el_name"
+    export "$_el_name=$_el_value"
+  done < "$_el_file"
+  unset _el_file _el_skip _el_cr _el_lineno _el_line _el_name _el_known _el_pfx _el_value
+}
+
 sublog() {
   # Eagerly wait for the log file to exist
   while ! [ -f "${1-0}" ]; do sleep 0.1; done

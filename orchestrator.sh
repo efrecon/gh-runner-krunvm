@@ -36,6 +36,33 @@ ORCHESTRATOR_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")
 # shellcheck source=SCRIPTDIR/lib/microvm.sh
 . "$ORCHESTRATOR_ROOTDIR/lib/microvm.sh"
 
+# Colon-separated directories where to look for env files. Environment only.
+ORCHESTRATOR_PATH=${ORCHESTRATOR_PATH:-"/etc:/usr/local/etc:${XDG_CONFIG_HOME:-"$HOME/.config"}:$HOME"}
+
+# Space-separated names of the env files to look for in each directory, later
+# files override earlier ones. Environment only.
+ORCHESTRATOR_ENVFILES=${ORCHESTRATOR_ENVFILES:-"gh-runner-krunvm.env .gh-runner-krunvm.env"}
+
+# Read the env files before the defaults below, so these keep the values from
+# the files. Options are not parsed yet: log as per the environment.
+KRUNVM_RUNNER_LOG=${ORCHESTRATOR_LOG:-2}
+KRUNVM_RUNNER_VERBOSE=${ORCHESTRATOR_VERBOSE:-0}
+# Variables already in the environment take precedence over the files.
+_env_skip="ORCHESTRATOR_PATH ORCHESTRATOR_ENVFILES $(env | { grep -oE '^(ORCHESTRATOR|RUNNER)_[A-Za-z0-9_]*=' || true; } | tr -d = | tr '\n' ' ')"
+_env_ifs=$IFS; IFS=:
+for _env_dir in $ORCHESTRATOR_PATH; do
+  IFS=$_env_ifs
+  [ -n "$_env_dir" ] && [ -d "$_env_dir" ] || continue
+  for _env_name in $ORCHESTRATOR_ENVFILES; do
+    if [ -f "${_env_dir%/}/$_env_name" ]; then
+      verbose "Reading env file: ${_env_dir%/}/$_env_name"
+      env_load "${_env_dir%/}/$_env_name" "$_env_skip" ORCHESTRATOR_ RUNNER_
+    fi
+  done
+done
+IFS=$_env_ifs
+unset _env_skip _env_ifs _env_dir _env_name
+
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
 ORCHESTRATOR_VERBOSE=${ORCHESTRATOR_VERBOSE:-0}
