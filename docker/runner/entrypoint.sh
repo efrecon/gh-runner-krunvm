@@ -419,7 +419,7 @@ fi
 # variables, so we do it here rather than at the top of the script.
 debug "Setting up missing defaults"
 distro=$(get_env "/etc/os-release" "ID")
-RUNNER_DISTRO=${RUNNER_DISTRO:-"${distro:-"unknown}"}"}
+RUNNER_DISTRO=${RUNNER_DISTRO:-"${distro:-"unknown"}"}
 RUNNER_PREFIX=${RUNNER_PREFIX:-"${RUNNER_DISTRO}-krun"}
 RUNNER_NAME=${RUNNER_NAME:-"${RUNNER_PREFIX}-$RUNNER_ID"}
 
