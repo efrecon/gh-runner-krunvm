@@ -51,6 +51,8 @@ KRUNVM_RUNNER_VERBOSE=${ORCHESTRATOR_VERBOSE:-0}
 # variables are never read: ORCHESTRATOR_ROOTDIR locates the runner.sh to run.
 _env_skip="ORCHESTRATOR_PATH ORCHESTRATOR_ENVFILES ORCHESTRATOR_ROOTDIR ORCHESTRATOR_ENVIRONMENT ORCHESTRATOR_PIDS"
 _env_skip="$_env_skip $(env | { grep -oE '^(ORCHESTRATOR|RUNNER)_[A-Za-z0-9_]*=' || true; } | tr -d = | tr '\n' ' ')"
+# Split on colons and spaces only: directory and file names are never globbed.
+set -f
 _env_ifs=$IFS; IFS=:
 for _env_dir in $ORCHESTRATOR_PATH; do
   IFS=$_env_ifs
@@ -64,6 +66,7 @@ for _env_dir in $ORCHESTRATOR_PATH; do
   done
 done
 IFS=$_env_ifs
+set +f
 unset _env_skip _env_ifs _env_dir _env_name
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the

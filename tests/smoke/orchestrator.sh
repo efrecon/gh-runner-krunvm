@@ -166,3 +166,11 @@ test_warns_on_readable_token_file() {
   run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
   assert_contains "$TEST_TMP/stderr" "gh-runner-krunvm.env sets RUNNER_PAT and can be read by other users"
 }
+
+test_env_files_path_is_not_globbed() {
+  mkdir -p "$TEST_TMP/etc"
+  printf 'ORCHESTRATOR_PREFIX=FromGlob\n' > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  ORCHESTRATOR_PATH="$TEST_TMP/e*" \
+    run_orchestrator -n 1 -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_match "$(cat "$TEST_TMP/podman.runs")" '^GH-runner-1-[a-zA-Z0-9]+$'
+}
