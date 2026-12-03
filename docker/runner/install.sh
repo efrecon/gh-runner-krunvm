@@ -36,7 +36,7 @@ INSTALL_USER=${INSTALL_USER:-runner}
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Install the GitHub runner"
 
-while getopts "l:u:vh-" opt; do
+while getopts ":l:u:vh" opt; do
   case "$opt" in
     l) # Where to send logs
       INSTALL_LOG="$OPTARG";;

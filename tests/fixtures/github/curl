@@ -1,9 +1,9 @@
 #!/bin/sh
 
-# Fake curl, used by the tests of .github/workflows/helpers/version.sh to
-# answer as github.com does for releases. It lives in its own directory, so that
-# it is only found when a test explicitly adds it to the PATH. It records all
-# calls in $TEST_TMP/curl.log, one line per call.
+# Fake curl, used by the tests of .github/workflows/helpers/version.sh and
+# install/install.sh to answer as github.com does for releases. It lives in its
+# own directory, so that it is only found when a test explicitly adds it to the
+# PATH. It records all calls in $TEST_TMP/curl.log, one line per call.
 #   .../releases/latest  redirects to the tag of $FAKE_GITHUB_LATEST (default
 #                        v2.400.0), printed with -w '%{url_effective}'. When
 #                        FAKE_GITHUB_LATEST is set but empty, there is no
@@ -11,6 +11,9 @@
 #   .../releases/tag/X   succeeds when X is in $FAKE_GITHUB_RELEASES (space
 #                        separated, default: the latest and v2.399.1), fails
 #                        as curl -f does otherwise.
+#   .../releases/download/TAG/FILE
+#                        writes $FAKE_GITHUB_DOWNLOADS/TAG/FILE to the -o
+#                        target, fails as curl -f does when it is missing.
 # When FAKE_GITHUB_FAIL is set, all requests fail as on network errors.
 
 # Shell sanity. Stop on errors and undefined variables.
@@ -29,11 +32,15 @@ latest=${FAKE_GITHUB_LATEST-v2.400.0}
 releases=${FAKE_GITHUB_RELEASES:-"$latest v2.399.1"}
 effective=0
 url=
+output=
+prev=
 for arg; do
-  case "$arg" in
-    *url_effective*) effective=1;;
-    https://*) url=$arg;;
+  case "$prev:$arg" in
+    -o:*) output=$arg;;
+    *:*url_effective*) effective=1;;
+    *:https://*) url=$arg;;
   esac
+  prev=$arg
 done
 
 case "$url" in
@@ -54,6 +61,14 @@ case "$url" in
     done
     printf 'curl: (22) The requested URL returned error: 404\n' >&2
     exit 22
+    ;;
+  */releases/download/*/*)
+    file=${FAKE_GITHUB_DOWNLOADS:-/nonexistent}/${url#*/releases/download/}
+    if [ ! -f "$file" ]; then
+      printf 'curl: (22) The requested URL returned error: 404\n' >&2
+      exit 22
+    fi
+    cat "$file" > "${output:-/dev/stdout}"
     ;;
   *)
     printf 'fake curl: unsupported URL %s\n' "$url" >&2

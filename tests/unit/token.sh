@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Unit tests for runner/token.sh, against the fake curl in tests/fixtures/curl.
+# Unit tests for docker/runner/token.sh, against the fake curl in tests/fixtures/curl.
 # Sourced by tests/run.sh.
 
 # Shell sanity. Stop on errors and undefined variables.
@@ -16,7 +16,7 @@ run_token() {
     exit 0
   fi
   PATH="$TESTS_ROOTDIR/fixtures/curl:$PATH" \
-    "$REPO_ROOTDIR/runner/token.sh" -T ghp_secret "$@" > "$TEST_TMP/out"
+    "$REPO_ROOTDIR/docker/runner/token.sh" -T ghp_secret "$@" > "$TEST_TMP/out"
 }
 
 test_token_registration_by_default() {

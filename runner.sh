@@ -134,10 +134,10 @@ RUNNER_RUNTIME=${RUNNER_RUNTIME:-""}
 
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Create runners forever using krunvm"
+KRUNVM_RUNNER_DESCR="Create runners forever using krunvm, the identifier of the runner follows the options"
 
 
-while getopts "c:d:D:g:G:i:l:L:m:M:p:k:r:R:s:S:T:u:UVvh-" opt; do
+while getopts ":c:d:D:g:G:i:l:L:m:M:p:k:r:R:s:S:T:u:UVvh" opt; do
   case "$opt" in
     c) # Number of CPUs to allocate to the VM
       RUNNER_CPUS="$OPTARG";;
@@ -187,8 +187,6 @@ while getopts "c:d:D:g:G:i:l:L:m:M:p:k:r:R:s:S:T:u:UVvh-" opt; do
       RUNNER_VERBOSE=$((RUNNER_VERBOSE+1));;
     h) # Print help and exit
       usage 0 "RUNNER";;
-    -) # End of options, follows the identifier of the runner, if any
-      break;;
     ?)
       usage 1;;
   esac
@@ -222,8 +220,8 @@ fi
 if [ -z "$RUNNER_DIR" ]; then
   RUNNER_ENTRYPOINT=/opt/gh-runner-krunvm/bin/entrypoint.sh
 else
-  check_command "${RUNNER_ROOTDIR}/runner/entrypoint.sh"
-  RUNNER_ENTRYPOINT=${RUNNER_DIR%/}/runner/entrypoint.sh
+  check_command "${RUNNER_ROOTDIR}/docker/runner/entrypoint.sh"
+  RUNNER_ENTRYPOINT=${RUNNER_DIR%/}/docker/runner/entrypoint.sh
 fi
 
 # Pass the runtime to the microvm script

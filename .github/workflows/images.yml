@@ -125,7 +125,7 @@ jobs:
         os: [ubuntu, fedora]
     with:
       image: ${{ needs.version.outputs.namespace }}/runner-krunvm-base-${{ matrix.os }}
-      file: Dockerfile.base.${{ matrix.os }}
+      file: docker/Dockerfile.base.${{ matrix.os }}
       tags: |
         type=raw,value=${{ needs.version.outputs.version }}
         type=raw,value=${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}
@@ -148,7 +148,7 @@ jobs:
         os: [ubuntu, fedora]
     with:
       image: ${{ needs.version.outputs.namespace }}/runner-krunvm-${{ matrix.os }}
-      file: Dockerfile
+      file: docker/Dockerfile
       tags: |
         type=raw,value=${{ needs.version.outputs.version }}
         type=raw,value=${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}

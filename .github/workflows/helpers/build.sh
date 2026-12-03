@@ -39,7 +39,7 @@ BUILD_FORCE=${BUILD_FORCE:-0}
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Decide if images for a version need to be built, i.e. when a base or main image is missing"
 
-while getopts "d:fl:n:p:r:vh-" opt; do
+while getopts ":d:fl:n:p:r:vh" opt; do
   case "$opt" in
     d) # Space separated list of distributions to check images for
       BUILD_DISTROS="$OPTARG";;

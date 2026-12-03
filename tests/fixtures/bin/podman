@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # Fake podman, used by the tests in place of the real one. It records all calls
-# and simulates what runner/entrypoint.sh does inside a microVM, without
+# and simulates what docker/runner/entrypoint.sh does inside a microVM, without
 # starting anything. All state is kept under $FAKE_PODMAN_DIR (defaults to
 # $TEST_TMP):
 #   podman.log    one line per call, with all arguments

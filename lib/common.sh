@@ -59,6 +59,16 @@ random_string() {
 }
 
 usage() {
+  # Called with a non-zero status from the ?) case of the scripts' silent
+  # getopts loops, where $opt is : for a missing argument and $OPTARG the option.
+  # Logging is not set up yet, hence printf.
+  if [ "${1:-0}" != 0 ] && [ -n "${OPTARG:-}" ]; then
+    case "${opt:-}:$OPTARG" in
+      *:-) printf 'Long options are not supported\n\n' >&2;;
+      ::*) printf 'Option -%s requires an argument\n\n' "$OPTARG" >&2;;
+      *) printf 'Unknown option -%s\n\n' "$OPTARG" >&2;;
+    esac
+  fi
   # This uses the comments behind the options to show the help. Not extremly
   # correct, but effective and simple.
   echo "$0 $KRUNVM_RUNNER_VERSION -- ${KRUNVM_RUNNER_DESCR:-"Part of the gh-krunvm-runner project"}" && \
@@ -78,16 +88,14 @@ check_command() {
   OPTIND=1
   _hard=1
   _warn=0
-  while getopts "sw-" _opt; do
+  while getopts ":sw" _opt; do
     case "$_opt" in
       s) # Soft check, return an error code instead of exiting
         _hard=0;;
       w) # Print a warning when soft checking
         _warn=1;;
-      -) # End of options, everything after is the command
-        break;;
       ?)
-        error "$_opt is an unrecognised option";;
+        error "-%s is an unrecognised option, or misses its argument" "$OPTARG";;
     esac
   done
   shift $((OPTIND-1))

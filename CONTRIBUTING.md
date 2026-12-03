@@ -64,16 +64,19 @@ Run them with `tests/run.sh`, which runs all suites, or `tests/run.sh unit` (or 
 or `tests/run.sh tests/smoke/runner.sh` for a single file.
 
 - `tests/unit/` tests the helpers in `lib/`, and the scripts that run inside the microVMs:
-  `runner/token.sh` against a fake `curl` in `tests/fixtures/curl`,
-  and `runner/entrypoint.sh` against a fake runner installation in `tests/fixtures/runner`,
+  `docker/runner/token.sh` against a fake `curl` in `tests/fixtures/curl`,
+  and `docker/runner/entrypoint.sh` against a fake runner installation in `tests/fixtures/runner`,
   where `config.sh` and `Runner.Listener` record how they are called.
   The entrypoint runs as the current user, without a docker daemon.
   These tests need `jq`, as `token.sh` does, and pass without running when it is not installed.
-  `tests/unit/docker.sh` tests the docker CLI wrapper of the images, `base/docker.sh`,
+  `tests/unit/docker.sh` tests the docker CLI wrapper of the images, `docker/base/docker.sh`,
   against a fake client in `tests/fixtures/docker`.
   `tests/unit/workflows.sh` tests the helpers of the workflows, in `.github/workflows/helpers`:
   `version.sh` against a fake github.com in `tests/fixtures/github`,
   `build.sh` against a fake registry in `tests/fixtures/registry`, and `release.sh`.
+  `tests/unit/install.sh` tests the installer, `install/install.sh`, against the fake github.com,
+  which serves archives built by the tests, and a fake `sudo` in `tests/fixtures/sudo`.
+  The tests that need a read-only directory pass without running as root, to whom permissions do not apply.
 - `tests/smoke/` runs the real `runner.sh` and `orchestrator.sh` end to end against a fake `podman` and `krun`
   from `tests/fixtures/bin`.
   The smoke tests pin the `podman+krun` runtime, so that a real `msb` on the host is never picked.
@@ -102,10 +105,11 @@ podman run --rm -v "$PWD:/src:Z,ro" -w /src alpine:3.24 \
 ```
 
 Once changes are merged, and on demand, CI also runs the tests of the scripts that run on the host,
-i.e. `lib/`, `runner.sh` and `orchestrator.sh`, on macOS, where `/bin/sh` is bash 3.2 and the tools are the BSD ones:
+i.e. `lib/`, `runner.sh`, `orchestrator.sh` and `install/install.sh`, on macOS,
+where `/bin/sh` is bash 3.2 and the tools are the BSD ones:
 
 ```sh
-sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh smoke
+sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh tests/unit/install.sh smoke
 ```
 
 macOS runners are slow to start.
@@ -126,6 +130,8 @@ podman run --rm -v "$PWD:/src:Z,ro" -w /src docker.io/library/bash:3.2.57-alpine
 ## Changes to the Installation Scripts
 
 The installation of both images is handled by the [`base.sh`][base-sh] and [`install.sh`][install-sh].
+The images install these scripts in a `bin/` directory next to `lib/`.
+`docker/lib` is a symbolic link to `lib/`, so the scripts find their libraries the same way when run from the repository.
 When making changes to these scripts, or to the [`docker.sh`][docker-sh] docker CLI wrapper,
 you will need to wait for the results of the [`dev.yml`][dev-yml] workflow to finish
 and for the resulting image to be published at the GHCR before being able to test.
@@ -136,15 +142,15 @@ Once done, provide that name to the `-i` option of the [`runner.sh`][runner] scr
 Note that when changing the logic of the "entrypoints", i.e. the scripts run at microVM initialisation,
 you do not need to wait for the image to be created.
 Instead, pass `-D /local` to the [`runner.sh`][runner] script.
-This will mount the [`runner`][runner-dir] directory into the microVM at `/local`
-and run the scripts that it contains from there instead.
+This will mount the repository into the microVM at `/local`
+and run the scripts of its [`docker/runner`][runner-dir] directory from there instead.
 Which "entrypoint" to use is driven by the `RUNNER_ENTRYPOINT` variable in [`runner.sh`][runner].
 
-  [base-sh]: ./base/base.sh
-  [install-sh]: ./runner/install.sh
-  [docker-sh]: ./base/docker.sh
+  [base-sh]: ./docker/base/base.sh
+  [install-sh]: ./docker/runner/install.sh
+  [docker-sh]: ./docker/base/docker.sh
   [dev-yml]: ./.github/workflows/dev.yml
-  [runner-dir]: ./runner/
+  [runner-dir]: ./docker/runner/
 
 ## Releases
 
@@ -174,7 +180,7 @@ gh workflow run release.yml -f tag=v1.2.0
 ```
 
 The archive only holds the scripts that run on the host and their libraries.
-`runner.sh -D` needs the [`runner`][runner-dir] directory, so it only works from a clone of the repository.
+`runner.sh -D` needs the [`docker/runner`][runner-dir] directory, so it only works from a clone of the repository.
 
   [release-yml]: ./.github/workflows/release.yml
   [release-sh]: ./.github/workflows/helpers/release.sh

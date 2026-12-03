@@ -42,7 +42,7 @@ TOKEN_KIND=${TOKEN_KIND:-"registration"}
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Acquire a runner token from GitHub API"
 
-while getopts "g:k:l:p:s:T:vh-" opt; do
+while getopts ":g:k:l:p:s:T:vh" opt; do
   case "$opt" in
     g) # GitHub host
       TOKEN_GITHUB="$OPTARG";;

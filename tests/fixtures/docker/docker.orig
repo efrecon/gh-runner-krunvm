@@ -1,8 +1,8 @@
 #!/bin/sh
 
-# Fake docker client, used by the tests of the base/docker.sh wrapper. It lives
-# in its own directory, so that it is only found when a test explicitly adds it
-# to the PATH. Prints its arguments on a single line.
+# Fake docker client, used by the tests of the docker/base/docker.sh wrapper. It
+# lives in its own directory, so that it is only found when a test explicitly
+# adds it to the PATH. Prints its arguments on a single line.
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu

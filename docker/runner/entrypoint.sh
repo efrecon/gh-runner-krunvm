@@ -84,10 +84,10 @@ RUNNER_LOGDIR=${RUNNER_LOGDIR:-"/var/log/runner"}
 RUNNER_DEFAULT_LABELS=${RUNNER_DEFAULT_LABELS:-"krun"}
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Configure and run the installed GitHub runner"
+KRUNVM_RUNNER_DESCR="Configure and run the installed GitHub runner, or the command after --, as the relevant user"
 
 
-while getopts "eE:g:G:i:k:l:L:n:p:s:S:t:T:u:Uvh-" opt; do
+while getopts ":eE:g:G:i:k:l:L:n:p:s:S:t:T:u:Uvh" opt; do
   case "$opt" in
     e) # Ephemeral runner
       RUNNER_EPHEMERAL=1;;
@@ -125,8 +125,6 @@ while getopts "eE:g:G:i:k:l:L:n:p:s:S:t:T:u:Uvh-" opt; do
       RUNNER_VERBOSE=$((RUNNER_VERBOSE+1));;
     h) # Print help and exit
       usage 0 "RUNNER";;
-    -) # End of options, everything after is executed as a command, as relevant user
-      break;;
     ?)
       usage 1;;
   esac

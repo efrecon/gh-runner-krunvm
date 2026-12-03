@@ -288,7 +288,7 @@ microvm_run() {
   KRUNVM_RUNNER_NAME=""
   KRUNVM_RUNNER_VOLS=""
   KRUNVM_RUNNER_ENTRYPOINT=""
-  while getopts "c:d:e:m:n:v:-" _opt; do
+  while getopts ":c:d:e:m:n:v:" _opt; do
     case "$_opt" in
       c) # Number of CPUs
         KRUNVM_RUNNER_CPUS="$OPTARG";;
@@ -306,10 +306,8 @@ microvm_run() {
         else
           KRUNVM_RUNNER_VOLS="$(printf %s\\n%s\\n "$KRUNVM_RUNNER_VOLS" "$OPTARG")"
         fi;;
-      -) # End of options, everything after is the image and arguments to run
-        break;;
       ?)
-        error "$_opt is an unrecognised option";;
+        error "-%s is an unrecognised option, or misses its argument" "$OPTARG";;
     esac
   done
   shift $((OPTIND-1))

@@ -1,7 +1,8 @@
 #!/bin/sh
 
-# Unit tests for base/docker.sh, the docker CLI wrapper of the runner images,
-# against the fake client in tests/fixtures/docker. Sourced by tests/run.sh.
+# Unit tests for docker/base/docker.sh, the docker CLI wrapper of the runner
+# images, against the fake client in tests/fixtures/docker. Sourced by
+# tests/run.sh.
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
@@ -10,7 +11,7 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 # Print the command line that the wrapper passes to the real client.
 docker() {
-  PATH="$TESTS_ROOTDIR/fixtures/docker:$PATH" sh "$REPO_ROOTDIR/base/docker.sh" "$@"
+  PATH="$TESTS_ROOTDIR/fixtures/docker:$PATH" sh "$REPO_ROOTDIR/docker/base/docker.sh" "$@"
 }
 
 test_docker_run_uses_host_network() {
@@ -61,7 +62,7 @@ test_docker_unknown_global_option() {
 test_docker_falls_back_to_docker() {
   mkdir -p "$TEST_TMP/bin"
   cp "$TESTS_ROOTDIR/fixtures/docker/docker.orig" "$TEST_TMP/bin/docker"
-  assert_eq "ps" "$(PATH="$TEST_TMP/bin:$PATH" sh "$REPO_ROOTDIR/base/docker.sh" ps)"
+  assert_eq "ps" "$(PATH="$TEST_TMP/bin:$PATH" sh "$REPO_ROOTDIR/docker/base/docker.sh" ps)"
 }
 
 test_docker_fails_without_client() {
@@ -71,7 +72,7 @@ test_docker_fails_without_client() {
     ln -s "$(command -v "$tool")" "$TEST_TMP/tools/$tool"
   done
   sh_bin=$(command -v sh)
-  if PATH="$TEST_TMP/tools" "$sh_bin" "$REPO_ROOTDIR/base/docker.sh" ps 2> "$TEST_TMP/err"; then
+  if PATH="$TEST_TMP/tools" "$sh_bin" "$REPO_ROOTDIR/docker/base/docker.sh" ps 2> "$TEST_TMP/err"; then
     fail "docker.sh should fail without a docker client"
   fi
   assert_contains "$TEST_TMP/err" "No docker binary found in PATH"

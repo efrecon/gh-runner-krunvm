@@ -28,7 +28,7 @@ VERSION_PROJECT=${VERSION_PROJECT:-"actions/runner"}
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Resolve the version of a GitHub project to build, and whether it is the latest release"
 
-while getopts "g:l:p:vh-" opt; do
+while getopts ":g:l:p:vh" opt; do
   case "$opt" in
     g) # GitHub host
       VERSION_GITHUB="$OPTARG";;
@@ -66,7 +66,7 @@ output() {
 check_command curl
 
 # Resolve the latest release. Follow the redirect of the releases/latest page to
-# the tag page, as in runner/install.sh, instead of using the rate-limited API.
+# the tag page, as in docker/runner/install.sh, instead of using the rate-limited API.
 url=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://${VERSION_GITHUB}/${VERSION_PROJECT}/releases/latest")
 newest=${url##*/}
 case "$newest" in
