@@ -671,6 +671,7 @@ microvm_resolve() {
 # are kept, the reference itself always included. 0 keeps everything. Images
 # still used by sandboxes are kept: msb refuses to remove them, and this is
 # retried at next prune. Only for msb, other runtimes keep one image per tag.
+# Returns 1 when images cannot be listed, so the caller can retry later.
 microvm_prune() {
   [ -z "$KRUNVM_RUNNER_RUNTIME" ] && microvm_runtime
   [ "$KRUNVM_RUNNER_RUNTIME" = "msb" ] || return 0
@@ -680,12 +681,11 @@ microvm_prune() {
   _mp_name=${1%@*}
   _mp_kept=1
   # Print the pull time and reference of all cached images, newest first, and
-  # remove the ones of the same repository beyond the ones to keep. Failing to
-  # list images is not an error: pruning will be retried next time.
+  # remove the ones of the same repository beyond the ones to keep.
   if ! _mp_images=$(msb image list --format json); then
     debug "Cannot list images, not pruning"
     unset _mp_name _mp_kept _mp_images
-    return 0
+    return 1
   fi
   printf '%s\n' "$_mp_images" |
     awk '

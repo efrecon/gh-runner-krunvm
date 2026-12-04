@@ -457,7 +457,7 @@ test_prune_nothing_when_listing_fails() {
   seed_msb_images
   FAKE_MSB_LIST_FAILS=1
   export FAKE_MSB_LIST_FAILS
-  microvm_prune ghcr.io/o/i@sha256:d4 1 || fail "failing to list is not an error"
+  if microvm_prune ghcr.io/o/i@sha256:d4 1; then fail "failing to list should be reported"; fi
   assert_eq 6 "$(count_lines "$TEST_TMP/msb.images")" "nothing removed"
 }
 

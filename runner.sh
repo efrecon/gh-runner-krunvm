@@ -466,8 +466,8 @@ while true; do
   microvm_pull "$RUNNER_IMAGE_RUN"
 
   # Once a new image has been pulled, remove old ones, keeping the latest.
-  if [ "$RUNNER_IMAGE_RUN" != "$pruned" ]; then
-    microvm_prune "$RUNNER_IMAGE_RUN" "$RUNNER_KEEP"
+  # Failing to list images is not an error: pruning is retried at next loop.
+  if [ "$RUNNER_IMAGE_RUN" != "$pruned" ] && microvm_prune "$RUNNER_IMAGE_RUN" "$RUNNER_KEEP"; then
     pruned=$RUNNER_IMAGE_RUN
   fi
 
