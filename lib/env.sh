@@ -163,9 +163,16 @@ env_names() {
 env_search() {
   _es_path=$1; _es_names=$2; _es_skip=$3; _es_private=$4
   shift 4
-  # Split on colons and spaces only: directory and file names are never globbed.
-  if glob_match "$-" '*f*'; then _es_glob=-f; else _es_glob=+f; fi
+
+  # Remember the current state of filename expansion (glob) option.
+  if glob_match "$-" '*f*'; then
+    _es_glob=-f
+  else
+    _es_glob=+f
+  fi
   set -f
+
+  # Split on colons and spaces only: directory and file names are never globbed.
   _es_ifs=$IFS; IFS=:
   for _es_dir in $_es_path; do
     IFS=$_es_ifs
@@ -179,6 +186,8 @@ env_search() {
       env_load "$_es_file" "$_es_skip" "$_es_private" "$@"
     done
   done
+
+  # Restore field splitting and glob option.
   IFS=$_es_ifs
   set "$_es_glob"
   unset _es_path _es_names _es_skip _es_private _es_glob _es_ifs _es_dir _es_name _es_file

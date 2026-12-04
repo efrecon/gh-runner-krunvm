@@ -153,7 +153,6 @@ test_file() {
   if [ -f "$_tf_file" ]; then
     _tf_file=$(cd -P -- "$(dirname -- "$_tf_file")" && pwd -P)/${_tf_file##*/}
     _tf_ws=$(cd -P -- "$TAP_WORKSPACE" && pwd -P)
-    # Not glob_match: the workspace is a path, which may hold glob characters.
     _tf_rel=${_tf_file#"$_tf_ws"/}
     if [ "$_tf_rel" != "$_tf_file" ]; then
       printf '%s' "$_tf_rel"
