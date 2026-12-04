@@ -354,18 +354,29 @@ docker_daemon() {
 # and GitHub forces the removal of runners, busy or not.
 runner_busy() {
   # PIDs of the runner, and of its descendants, padded with spaces for matching.
-  _tree=" $(ps_tree "$RUNNER_PID" | tr '\n' ' ') "
+  _rb_tree=" $(ps_tree "$RUNNER_PID" | tr '\n' ' ') "
   # Capture first: reading ps through a pipe and leaving the loop early could
   # kill ps with SIGPIPE, and fail the pipeline under pipefail.
-  _procs=$(ps -A -o pid,args 2>/dev/null) || return 1
-  while read -r _pid _args; do
+  if ! _rb_procs=$(ps -A -o pid,args 2>/dev/null); then
+    unset _rb_tree _rb_procs
+    return 1
+  fi
+  _rb_busy=1
+  while read -r _rb_pid _rb_args; do
     # PIDs are numbers, never glob characters.
-    if glob_match "$_tree" "* $_pid *" && glob_match "$_args" '*Runner.Worker*'; then
-      return 0
+    if glob_match "$_rb_tree" "* $_rb_pid *" && glob_match "$_rb_args" '*Runner.Worker*'; then
+      _rb_busy=0
+      break
     fi
   done <<EOF
-$_procs
+$_rb_procs
 EOF
+  unset _rb_tree _rb_procs _rb_pid _rb_args
+  if [ "$_rb_busy" = 0 ]; then
+    unset _rb_busy
+    return 0
+  fi
+  unset _rb_busy
   return 1
 }
 
