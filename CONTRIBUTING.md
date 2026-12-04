@@ -96,7 +96,7 @@ matched against the `file:test` of every test, e.g. `TESTS_SKIP='unit/common.sh:
 The file is relative to `tests/`, or absolute for test files elsewhere.
 
 The scripts under test run with whatever `/bin/sh` is.
-CI runs the tests with dash and bash on Ubuntu, and with busybox ash in Alpine.
+CI runs the tests with dash and bash on Ubuntu, and with busybox ash in Alpine, in parallel jobs.
 To run them with ash locally:
 
 ```sh
