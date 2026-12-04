@@ -31,10 +31,10 @@ abspath() {
 # links resolved.
 ORCHESTRATOR_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")")")" && pwd -P )
 
-# shellcheck source=SCRIPTDIR/lib/common.sh
-. "$ORCHESTRATOR_ROOTDIR/lib/common.sh"
-# shellcheck source=SCRIPTDIR/lib/microvm.sh
-. "$ORCHESTRATOR_ROOTDIR/lib/microvm.sh"
+# shellcheck disable=SC1090 # modules are checked on their own
+for module in common env microvm; do
+  . "$ORCHESTRATOR_ROOTDIR/lib/$module.sh"
+done
 
 # Secrets go to runner.sh only, not to the commands run from here on, e.g.
 # while reading the env files.
@@ -117,8 +117,8 @@ done
 shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
-KRUNVM_RUNNER_LOG=$ORCHESTRATOR_LOG
-KRUNVM_RUNNER_VERBOSE=$ORCHESTRATOR_VERBOSE
+# shellcheck disable=SC2034 # Used in sourced scripts
+KRUNVM_RUNNER_LOG=$ORCHESTRATOR_LOG KRUNVM_RUNNER_VERBOSE=$ORCHESTRATOR_VERBOSE
 
 cleanup() {
   trap '' EXIT

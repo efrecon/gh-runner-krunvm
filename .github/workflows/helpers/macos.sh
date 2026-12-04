@@ -23,8 +23,10 @@ MACOS_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 # Location of bash 3.2, as in the docker.io/library/bash:3.2 image.
 : "${MACOS_BASH:="/usr/local/bin/bash"}"
 
-# shellcheck source=SCRIPTDIR/../../../lib/common.sh
-. "$MACOS_ROOTDIR/../../../lib/common.sh"
+# shellcheck disable=SC1090 # modules are checked on their own
+for module in common; do
+  . "$MACOS_ROOTDIR/../../../lib/$module.sh"
+done
 
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Turn an Alpine container into a macOS-like environment, and run the tests in it"
@@ -48,12 +50,12 @@ done
 shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
-KRUNVM_RUNNER_LOG=$MACOS_LOG
-KRUNVM_RUNNER_VERBOSE=$MACOS_VERBOSE
+# shellcheck disable=SC2034 # Used in sourced scripts
+KRUNVM_RUNNER_LOG=$MACOS_LOG KRUNVM_RUNNER_VERBOSE=$MACOS_VERBOSE
 
 # Suites or files to test, as for tests/run.sh. Default to the tests of the
 # scripts that run on the host, which might be macOS.
-[ "$#" = 0 ] && set -- tests/unit/common.sh tests/unit/microvm.sh tests/unit/install.sh smoke
+[ "$#" = 0 ] && set -- tests/unit/common.sh tests/unit/env.sh tests/unit/microvm.sh tests/unit/install.sh smoke
 
 # This replaces /bin/sh: only in a container, e.g. not on a development host.
 [ -f /etc/alpine-release ] || error "Only run this in an Alpine container"

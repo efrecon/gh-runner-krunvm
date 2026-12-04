@@ -75,4 +75,4 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Host tests (sh)
-        run: sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh tests/unit/install.sh smoke
+        run: sh tests/run.sh tests/unit/common.sh tests/unit/env.sh tests/unit/microvm.sh tests/unit/install.sh smoke

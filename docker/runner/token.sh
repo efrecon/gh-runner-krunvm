@@ -36,8 +36,10 @@ TOKEN_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 # unregister them. Both expire after one hour.
 : "${TOKEN_KIND:="registration"}"
 
-# shellcheck source=SCRIPTDIR/../lib/common.sh
-. "$TOKEN_ROOTDIR/../lib/common.sh"
+# shellcheck disable=SC1090 # modules are checked on their own
+for module in common; do
+  . "$TOKEN_ROOTDIR/../lib/$module.sh"
+done
 
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Acquire a runner token from GitHub API"
@@ -67,8 +69,8 @@ done
 shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
-KRUNVM_RUNNER_LOG=$TOKEN_LOG
-KRUNVM_RUNNER_VERBOSE=$TOKEN_VERBOSE
+# shellcheck disable=SC2034 # Used in sourced scripts
+KRUNVM_RUNNER_LOG=$TOKEN_LOG KRUNVM_RUNNER_VERBOSE=$TOKEN_VERBOSE
 
 if [ -z "$TOKEN_PRINCIPAL" ]; then
   error "Principal must be set to name of repo, org or enterprise"

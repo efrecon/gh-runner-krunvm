@@ -3,3 +3,7 @@
 # directory of the script (SCRIPTDIR).
 external-sources=true
 source-path=SCRIPTDIR
+
+# Scripts load lib/ modules in a loop, even when they need only one, so they all
+# do it the same way.
+disable=SC2043

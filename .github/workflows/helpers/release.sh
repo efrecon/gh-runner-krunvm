@@ -22,8 +22,10 @@ RELEASE_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 # Name of the project, prefix of the archive and of its top directory
 : "${RELEASE_NAME:="gh-runner-krunvm"}"
 
-# shellcheck source=SCRIPTDIR/../../../lib/common.sh
-. "$RELEASE_ROOTDIR/../../../lib/common.sh"
+# shellcheck disable=SC1090 # modules are checked on their own
+for module in common; do
+  . "$RELEASE_ROOTDIR/../../../lib/$module.sh"
+done
 
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Create the release archive of a version, and its SHA256SUMS"
@@ -45,8 +47,8 @@ done
 shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
-KRUNVM_RUNNER_LOG=$RELEASE_LOG
-KRUNVM_RUNNER_VERBOSE=$RELEASE_VERBOSE
+# shellcheck disable=SC2034 # Used in sourced scripts
+KRUNVM_RUNNER_LOG=$RELEASE_LOG KRUNVM_RUNNER_VERBOSE=$RELEASE_VERBOSE
 
 # Version to release, i.e. the tag, e.g. v1.2.0
 RELEASE_VERSION=${1:-}

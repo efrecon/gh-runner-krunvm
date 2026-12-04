@@ -8,10 +8,10 @@ set -eu
 # shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
 if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
-# shellcheck source=SCRIPTDIR/../../lib/common.sh
-. "$REPO_ROOTDIR/lib/common.sh"
-# shellcheck source=SCRIPTDIR/../../lib/microvm.sh
-. "$REPO_ROOTDIR/lib/microvm.sh"
+# shellcheck disable=SC1090 # modules are checked on their own
+for module in common microvm; do
+  . "$REPO_ROOTDIR/lib/$module.sh"
+done
 
 # Prepend the fake msb to the PATH
 use_fake_msb() {
@@ -242,6 +242,7 @@ test_runtime_macos_autodetects_msb_only() {
   ln -s "$(command -v tr)" "$TEST_TMP/bin/tr"
   _path=$PATH
   PATH="$TESTS_ROOTDIR/fixtures/bin:$TEST_TMP/bin"
+  # shellcheck disable=SC2034 # Used in lib/microvm.sh
   KRUNVM_RUNNER_OS=Darwin
   KRUNVM_RUNNER_RUNTIME=
   assert_fails microvm_runtime ""
