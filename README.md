@@ -86,7 +86,7 @@ while variables starting with `RUNNER_` will affect the behaviour of each [runne
 
 ## Installation
 
-Each [release] has an archive with the scripts that run on the host,
+Each [release][releases] has an archive with the scripts that run on the host,
 i.e. the [orchestrator] and the [runner], and their libraries.
 The [installer] downloads the archive of a release and checks it against its `SHA256SUMS`.
 It then extracts it into a directory, or installs it onto the PATH.
