@@ -75,6 +75,8 @@ while variables starting with `RUNNER_` will affect the behaviour of each [runne
   in more traditional container-based solutions -- perhaps [sysbox]?
   Reports and/or changes are welcome.
 - Relaying of the container daemon logs to provide for improved debugging of complex workflows.
+- [Follows][packages] the release pace of the main [runner][gh-runner] project.
+  The `latest` images (the default) will be the latest release of the runner.
 - Reads [configuration](#configuration-files) to store configuration in `git` and/or hide secrets.
 - Prevents secrets to leak into sub-processes.
 - [Automated](.github/workflows/release.yml) [releases] with download checksums.
@@ -82,6 +84,8 @@ while variables starting with `RUNNER_` will affect the behaviour of each [runne
 
 [sysbox]: https://github.com/nestybox/sysbox
 [releases]: https://github.com/efrecon/gh-runner-krunvm/releases
+[packages]: https://github.com/efrecon?tab=packages&repo_name=gh-runner-krunvm
+[gh-runner]: https://github.com/actions/runner
 
 
 ## Installation
@@ -319,7 +323,8 @@ The OCI image is built in two parts:
   and creates a directory structure that is used by the rest of the project.
 
 Images contain the latest release of the GitHub runner.
-They are built at every change to the `main` branch, at night as soon as a new runner version is released,
+They are built at every change to the `main` branch that touches what they are built from,
+at night as soon as a new runner version is released,
 and every week to pick up security updates of the OS.
 They are tagged with:
 
@@ -330,6 +335,7 @@ They are tagged with:
 - The version of the runner, e.g. `v2.338.2`: the latest build with that runner version.
 - The version of the runner and the short commit of this project, e.g. `v2.338.2-1a2b3c4`:
   the latest build of that commit with that runner version.
+  Commits that do not change the images get it only from the nightly, weekly or manual builds.
   This tag still moves when the same commit is built again, e.g. by the weekly build for OS security updates.
 
 Use `-i` to pick another image or tag.
