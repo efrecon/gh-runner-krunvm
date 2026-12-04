@@ -5,12 +5,10 @@ set -eu
 # shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
 if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
-# Resolve the root directory hosting this script to an absolute path, symbolic
-# links resolved.
+# Directory of this script, symbolic links resolved
 TAP_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
-# Level of verbosity, the higher the more verbose. All messages are sent to the
-# stderr.
+# Level of verbosity, logs go to stderr
 : "${TAP_VERBOSE:=0}"
 
 # Where to send logs
@@ -25,12 +23,20 @@ TAP_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 # Markdown file to append the summary of the results to, empty for none
 : "${TAP_SUMMARY="${GITHUB_STEP_SUMMARY:-}"}"
 
-# Print an error annotation for every failed test, defaults to on in GitHub
-# workflows only
+# Annotate failed tests, on by default in GitHub workflows only
 : "${TAP_ANNOTATE:="${GITHUB_ACTIONS:-false}"}"
 
-# Maximum number of output lines of a failed test in its annotation
+# Maximum number of annotations, GitHub shows 10 errors per step
+: "${TAP_ANNOTATIONS:=10}"
+
+# Number of last output lines of a failed test in its annotation
 : "${TAP_LINES:=20}"
+
+# Number of last output lines of a failed test in the summary
+: "${TAP_DETAILS:=200}"
+
+# Workspace that annotated files are relative to
+: "${TAP_WORKSPACE:="${GITHUB_WORKSPACE:-$PWD}"}"
 
 # shellcheck disable=SC1090 # modules are checked on their own
 for module in common; do
@@ -40,13 +46,17 @@ done
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Copy the TAP output of tests/run.sh from stdin to stdout, summarise it and annotate failures for GitHub"
 
-while getopts ":a:d:n:s:t:vh" opt; do
+while getopts ":a:d:l:m:n:s:t:vh" opt; do
   case "$opt" in
     a) # Annotate failed tests: true or false
       TAP_ANNOTATE="$OPTARG";;
     d) # Directory that the test files in the TAP output are relative to
       TAP_TESTS="$OPTARG";;
-    n) # Maximum number of output lines of a failed test in its annotation
+    l) # Where to send logs
+      TAP_LOG="$OPTARG";;
+    m) # Maximum number of annotations
+      TAP_ANNOTATIONS="$OPTARG";;
+    n) # Number of last output lines of a failed test in its annotation
       TAP_LINES="$OPTARG";;
     s) # Markdown file to append the summary to, empty for none
       TAP_SUMMARY="$OPTARG";;
@@ -66,13 +76,6 @@ shift $((OPTIND-1))
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_LOG=$TAP_LOG KRUNVM_RUNNER_VERBOSE=$TAP_VERBOSE
 
-[ "$TAP_LINES" -gt 0 ] 2>/dev/null || error "Number of lines must be a positive integer: $TAP_LINES"
-
-# Output of the failed test being read, and details of all failures for the
-# summary.
-OUTPUT=$(mktemp)
-DETAILS=$(mktemp)
-trap 'rm -f "$OUTPUT" "$DETAILS"' EXIT
 
 # Escape the data of a workflow command, read from stdin: % and line endings.
 # Lines are joined with an encoded newline.
@@ -92,109 +95,164 @@ escape_property() {
   printf '%s' "$1" | sed -e 's/%/%25/g' -e 's/:/%3A/g' -e 's/,/%2C/g'
 }
 
-# Print an error annotation, at file $2 and line $3 when not empty, titled $1,
-# with the content of the file $4 as its message.
+# Escape HTML read from stdin, so test output cannot change the summary.
+escape_html() {
+  sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
+}
+
+# Print the last $2 lines of the file $1, after a note when lines are left out.
+last_lines() {
+  _ll_count=$(wc -l < "$1" | tr -d ' ')
+  if [ "$_ll_count" -gt "$2" ]; then
+    printf '... %d line(s) left out\n' "$((_ll_count - $2))"
+  fi
+  tail -n "$2" "$1"
+  unset _ll_count
+}
+
+# Add an error annotation titled $1, at file $2 and line $3 when not empty,
+# with the message $4, to the file ANNOTATIONS.
 annotate() {
+  is_true "$TAP_ANNOTATE" || return 0
   _an_props="title=$(escape_property "$1")"
   if [ -n "$2" ]; then
     _an_props="file=$(escape_property "$2"),$_an_props"
     [ -n "$3" ] && _an_props="$_an_props,line=$3"
   fi
-  _an_msg=$(sed -n "1,${TAP_LINES}p" "$4" | escape_data)
-  printf '::error %s::%s\n' "$_an_props" "${_an_msg:-Test failed}"
-  unset _an_props _an_msg
+  printf '::error %s::%s\n' "$_an_props" "$(printf '%s\n' "$4" | escape_data)" >> "$ANNOTATIONS"
+  unset _an_props
 }
 
-# Report the failed test named in $FAILED, if any, whose output is in $OUTPUT:
-# annotate it and add its output to the details of the summary.
+# Print the annotations, at most TAP_ANNOTATIONS: the last one counts the
+# failures left out when there are more.
+annotations() {
+  _as_count=$(wc -l < "$ANNOTATIONS" | tr -d ' ')
+  if [ "$_as_count" -le "$TAP_ANNOTATIONS" ]; then
+    cat "$ANNOTATIONS"
+  else
+    head -n "$((TAP_ANNOTATIONS - 1))" "$ANNOTATIONS"
+    printf '::error title=%s::%s\n' "$(escape_property "$TAP_TITLE")" \
+      "$((_as_count - TAP_ANNOTATIONS + 1)) more failed test(s), see the summary of the job"
+  fi
+  unset _as_count
+}
+
+# Print the path of the test file named $1 for annotations, relative to the
+# workspace, or nothing when it is missing or outside the workspace.
+test_file() {
+  case "$1" in
+    /*) _tf_file=$1;;
+    *) _tf_file=${TAP_TESTS%/}/$1;;
+  esac
+  if [ -f "$_tf_file" ]; then
+    _tf_file=$(cd -P -- "$(dirname -- "$_tf_file")" && pwd -P)/${_tf_file##*/}
+    _tf_ws=$(cd -P -- "$TAP_WORKSPACE" && pwd -P)
+    case "$_tf_file" in
+      "$_tf_ws"/*) printf '%s' "${_tf_file#"$_tf_ws"/}";;
+    esac
+  fi
+  unset _tf_file _tf_ws
+}
+
+# Report the failed test named in FAILED, whose output is in OUTPUT: annotate it
+# and add its output to the details of the summary.
 report() {
   [ -n "$FAILED" ] || return 0
   _rp_name=${FAILED%%:*}
   _rp_test=${FAILED#*:}
-  # Test names are relative to the tests directory, or absolute.
-  case "$_rp_name" in
-    /*) _rp_file=$_rp_name;;
-    *) _rp_file=${TAP_TESTS%/}/$_rp_name;;
-  esac
+  _rp_file=$(test_file "$_rp_name")
   _rp_line=
-  if [ -f "$_rp_file" ]; then
-    _rp_line=$(grep -n -E "^${_rp_test}[[:space:]]*\(\)" "$_rp_file" | cut -d: -f1 | sed -n 1p) || true
-  else
-    _rp_file=
+  if [ -n "$_rp_file" ]; then
+    _rp_line=$(grep -n -E "^${_rp_test}[[:space:]]*\(\)" "${TAP_WORKSPACE%/}/$_rp_file" | cut -d: -f1 | sed -n 1p) || true
   fi
-  if is_true "$TAP_ANNOTATE"; then
-    annotate "$TAP_TITLE: $_rp_test" "$_rp_file" "$_rp_line" "$OUTPUT"
-  fi
+  _rp_msg=$(last_lines "$OUTPUT" "$TAP_LINES")
+  annotate "$TAP_TITLE: $_rp_test" "$_rp_file" "$_rp_line" "${_rp_msg:-Test failed}"
   {
-    printf '<details><summary><code>%s</code></summary>\n\n' "$FAILED"
-    printf '```text\n'
-    cat "$OUTPUT"
-    printf '```\n\n</details>\n\n'
+    printf '<details><summary><code>%s</code></summary>\n\n<pre>\n' "$(printf '%s' "$FAILED" | escape_html)"
+    last_lines "$OUTPUT" "$TAP_DETAILS" | escape_html
+    printf '</pre>\n\n</details>\n\n'
   } >> "$DETAILS"
   : > "$OUTPUT"
   FAILED=
-  unset _rp_name _rp_test _rp_file _rp_line
+  unset _rp_name _rp_test _rp_file _rp_line _rp_msg
 }
 
-total=0
-failed=0
-skipped=0
-plan=
-FAILED=
-while IFS= read -r line || [ -n "$line" ]; do
-  printf '%s\n' "$line"
-  case "$line" in
-    "not ok "*)
-      report
-      total=$((total+1))
-      failed=$((failed+1))
-      FAILED=${line#not ok }
-      FAILED=${FAILED#* - }
-      ;;
-    "ok "*"# SKIP"*)
-      report
-      total=$((total+1))
-      skipped=$((skipped+1))
-      ;;
-    "ok "*)
-      report
-      total=$((total+1))
-      ;;
-    "#   "*)
-      # tests/run.sh indents the output of a failed test after its result.
-      [ -n "$FAILED" ] && printf '%s\n' "${line#"#   "}" >> "$OUTPUT"
-      ;;
-    1..*)
-      report
-      plan=${line#1..}
-      ;;
-  esac
-done
-report
 
-passed=$((total-failed-skipped))
-status=0
-if [ -z "$plan" ] || [ "$plan" != "$total" ]; then
-  headline="❌ $TAP_TITLE: did not finish, $total test(s) ran, $failed failed"
-  if is_true "$TAP_ANNOTATE"; then
-    printf '::error title=%s::%s\n' "$(escape_property "$TAP_TITLE")" "Tests did not finish: no or wrong plan in the TAP output"
+main() {
+  for _m_num in "$TAP_LINES" "$TAP_DETAILS" "$TAP_ANNOTATIONS"; do
+    [ "$_m_num" -gt 0 ] 2>/dev/null || error 'Line and annotation counts must be positive integers: %s' "$_m_num"
+  done
+
+  # Output of the failed test being read, details and annotations of all
+  # failures.
+  OUTPUT=$(mktemp)
+  DETAILS=$(mktemp)
+  ANNOTATIONS=$(mktemp)
+  trap 'rm -f "$OUTPUT" "$DETAILS" "$ANNOTATIONS"' EXIT
+
+  FAILED=
+  _m_total=0
+  _m_failed=0
+  _m_skipped=0
+  _m_plan=
+  while IFS= read -r _m_line || [ -n "$_m_line" ]; do
+    printf '%s\n' "$_m_line"
+    case "$_m_line" in
+      "not ok "*)
+        report
+        _m_total=$((_m_total + 1))
+        _m_failed=$((_m_failed + 1))
+        FAILED=${_m_line#not ok }
+        FAILED=${FAILED#* - }
+        ;;
+      "ok "*"# SKIP"*)
+        report
+        _m_total=$((_m_total + 1))
+        _m_skipped=$((_m_skipped + 1))
+        ;;
+      "ok "*)
+        report
+        _m_total=$((_m_total + 1))
+        ;;
+      "#   "*)
+        # tests/run.sh indents the output of a failed test after its result.
+        if [ -n "$FAILED" ]; then printf '%s\n' "${_m_line#"#   "}" >> "$OUTPUT"; fi
+        ;;
+      1..*)
+        report
+        _m_plan=${_m_line#1..}
+        ;;
+    esac
+  done
+  report
+
+  _m_status=1
+  if [ -z "$_m_plan" ] || [ "$_m_plan" != "$_m_total" ]; then
+    _m_headline="❌ $TAP_TITLE: did not finish, $_m_total test(s) ran, $_m_failed failed"
+    annotate "$TAP_TITLE" "" "" "Tests did not finish: no or wrong plan in the TAP output"
+  elif [ "$_m_failed" -gt 0 ]; then
+    _m_headline="❌ $TAP_TITLE: $_m_failed of $((_m_total - _m_skipped)) test(s) failed"
+  elif [ "$_m_total" -eq "$_m_skipped" ]; then
+    _m_headline="❌ $TAP_TITLE: no tests ran"
+  else
+    _m_headline="✅ $TAP_TITLE: $((_m_total - _m_skipped)) test(s) passed"
+    _m_status=0
   fi
-  status=1
-elif [ "$failed" -gt 0 ]; then
-  headline="❌ $TAP_TITLE: $failed of $((total-skipped)) test(s) failed"
-  status=1
-else
-  headline="✅ $TAP_TITLE: $passed test(s) passed"
-fi
-if [ "$skipped" -gt 0 ]; then
-  headline="$headline, $skipped skipped"
-fi
+  if [ "$_m_skipped" -gt 0 ]; then
+    _m_headline="$_m_headline, $_m_skipped skipped"
+  fi
 
-if [ -n "$TAP_SUMMARY" ]; then
-  {
-    printf '### %s\n\n' "$headline"
-    cat "$DETAILS"
-  } >> "$TAP_SUMMARY"
-fi
-verbose "$headline"
-exit "$status"
+  annotations
+  if [ -n "$TAP_SUMMARY" ]; then
+    {
+      printf '### %s\n\n' "$_m_headline"
+      cat "$DETAILS"
+    } >> "$TAP_SUMMARY"
+  fi
+  verbose '%s' "$_m_headline"
+  unset _m_num _m_total _m_failed _m_skipped _m_plan _m_line _m_headline
+  return "$_m_status"
+}
+
+
+main "$@"
