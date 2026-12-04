@@ -2,9 +2,9 @@
 
 # Unit tests for the helpers of the workflows, in .github/workflows/helpers:
 # version.sh against a fake github.com (tests/fixtures/github), build.sh
-# against a fake registry (tests/fixtures/registry), and release.sh. Also
-# checks the lib modules that the images copy and the workflows watch. Sourced
-# by tests/run.sh.
+# against a fake registry (tests/fixtures/registry), release.sh and tap.sh.
+# Also checks the lib modules that the images copy and the workflows watch.
+# Sourced by tests/run.sh.
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
@@ -238,4 +238,129 @@ test_images_copy_and_watch_their_modules() {
       "$(modules 's,^ *- \(lib/.*\)$,\1,p' "$REPO_ROOTDIR/.github/workflows/$f")" \
       "lib modules watched by .github/workflows/$f"
   done
+}
+
+# Run tap.sh on the TAP in $TEST_TMP/tap, output in $TEST_TMP/out, logs in
+# $TEST_TMP/err, summary in $TEST_TMP/summary.
+tap() {
+  TAP_SUMMARY="$TEST_TMP/summary" "$HELPERS/tap.sh" "$@" \
+    < "$TEST_TMP/tap" > "$TEST_TMP/out" 2> "$TEST_TMP/err"
+}
+
+test_tap_copies_and_summarises_success() {
+  printf 'ok 1 - unit/a.sh:test_a\nok 2 - unit/a.sh:test_b # SKIP\n1..2\n# all 1 test(s) passed, 1 skipped\n' \
+    > "$TEST_TMP/tap"
+  tap -t "50%s tests" -v || { cat "$TEST_TMP/err" >&2; fail "tap.sh failed"; }
+  assert_eq "$(cat "$TEST_TMP/tap")" "$(cat "$TEST_TMP/out")" "TAP copied as is"
+  assert_eq "### ✅ 50%s tests: 1 test(s) passed, 1 skipped" "$(sed -n 1p "$TEST_TMP/summary")"
+  assert_contains "$TEST_TMP/err" "✅ 50%s tests: 1 test(s) passed" "% kept in logs"
+}
+
+test_tap_annotates_failures() {
+  printf 'ok 1 - unit/workflows.sh:test_a\nnot ok 2 - unit/workflows.sh:test_tap_annotates_failures\n#   50%% done: a, b\n#   FAIL: boom\n1..2\n' \
+    > "$TEST_TMP/tap"
+  if TAP_WORKSPACE=$REPO_ROOTDIR tap -a true -d "$TESTS_ROOTDIR" -t "tests (ash)"; then
+    fail "tap.sh should fail on failed tests"
+  fi
+  line=$(grep -n '^test_tap_annotates_failures()' "$TESTS_ROOTDIR/unit/workflows.sh" | cut -d: -f1)
+  assert_eq "::error file=tests/unit/workflows.sh,title=tests (ash)%3A test_tap_annotates_failures,line=$line::50%25 done: a, b%0AFAIL: boom" \
+    "$(grep '^::' "$TEST_TMP/out")"
+  assert_eq "### ❌ tests (ash): 1 of 2 test(s) failed" "$(sed -n 1p "$TEST_TMP/summary")"
+  assert_contains "$TEST_TMP/summary" "<details><summary><code>unit/workflows.sh:test_tap_annotates_failures</code></summary>"
+  assert_contains "$TEST_TMP/summary" "50% done: a, b"
+}
+
+test_tap_annotation_options() {
+  printf 'not ok 1 - unit/missing.sh:test_a\n#   one\n#   two\n1..1\n' > "$TEST_TMP/tap"
+  if tap -a true -n 1; then fail "tap.sh should fail on failed tests"; fi
+  assert_eq "::error title=Tests%3A test_a::... 1 line(s) left out%0Atwo" "$(grep '^::' "$TEST_TMP/out")" \
+    "no file when missing, last line"
+  if tap; then fail "tap.sh should fail on failed tests"; fi
+  assert_not_contains "$TEST_TMP/out" "::error" "no annotation outside GitHub"
+  if GITHUB_ACTIONS=true tap; then fail "tap.sh should fail on failed tests"; fi
+  assert_contains "$TEST_TMP/out" "::error" "annotations in GitHub"
+}
+
+test_tap_encodes_carriage_returns() {
+  printf 'not ok 1 - unit/a.sh:test_a\n#   progress\rfailed\r\n1..1\n' > "$TEST_TMP/tap"
+  if tap -a true; then fail "tap.sh should fail on failed tests"; fi
+  assert_eq "::error title=Tests%3A test_a::progress%0Dfailed" "$(grep '^::' "$TEST_TMP/out")"
+}
+
+test_tap_annotates_only_workspace_files() {
+  printf 'not ok 1 - unit/workflows.sh:test_a\n1..1\n' > "$TEST_TMP/tap"
+  if tap -a true -d "$TESTS_ROOTDIR"; then fail "tap.sh should fail on failed tests"; fi
+  assert_eq "::error title=Tests%3A test_a::Test failed" "$(grep '^::' "$TEST_TMP/out")" "outside the workspace"
+}
+
+test_tap_limits_annotations() {
+  for i in 1 2 3 4; do printf 'not ok %d - unit/a.sh:test_%d\n' "$i" "$i"; done > "$TEST_TMP/tap"
+  printf '1..4\n' >> "$TEST_TMP/tap"
+  if tap -a true -m 3; then fail "tap.sh should fail on failed tests"; fi
+  assert_eq "::error title=Tests%3A test_1::Test failed
+::error title=Tests%3A test_2::Test failed
+::error title=Tests::2 more failed test(s), see the summary of the job" "$(grep '^::' "$TEST_TMP/out")"
+  if tap -a true -m 4; then fail "tap.sh should fail on failed tests"; fi
+  assert_eq 4 "$(grep -c '^::' "$TEST_TMP/out")" "all, when they fit"
+}
+
+test_tap_escapes_and_limits_summary() {
+  {
+    printf 'not ok 1 - unit/a.sh:test_<a>\n'
+    i=1
+    while [ "$i" -le 250 ]; do printf '#   line %d\n' "$i"; i=$((i + 1)); done
+    printf '#   ```\n#   <b>&</b>\n1..1\n'
+  } > "$TEST_TMP/tap"
+  if tap; then fail "tap.sh should fail on failed tests"; fi
+  assert_contains "$TEST_TMP/summary" "<code>unit/a.sh:test_&lt;a&gt;</code>"
+  assert_contains "$TEST_TMP/summary" "&lt;b&gt;&amp;&lt;/b&gt;"
+  assert_contains "$TEST_TMP/summary" "... 52 line(s) left out"
+  if grep -qx 'line 52' "$TEST_TMP/summary"; then fail "line 52 should be left out"; fi
+  grep -qx 'line 53' "$TEST_TMP/summary" || fail "line 53 should be kept"
+}
+
+test_tap_limits_summary_size() {
+  {
+    for i in 1 2 3; do
+      printf 'not ok %d - unit/a.sh:test_%d\n' "$i" "$i"
+      j=1
+      while [ "$j" -le 20 ]; do printf '#   output line %d of test %d\n' "$j" "$i"; j=$((j + 1)); done
+    done
+    printf '1..3\n'
+  } > "$TEST_TMP/tap"
+  printf 'earlier content\n' > "$TEST_TMP/summary"
+  if tap -b 2000; then fail "tap.sh should fail on failed tests"; fi
+  assert_eq 1 "$(grep -c '<details>' "$TEST_TMP/summary")" "only the failures that fit"
+  assert_contains "$TEST_TMP/summary" "2 failed test(s) left out to keep the summary small"
+  [ "$(wc -c < "$TEST_TMP/summary")" -le 2000 ] || fail "summary larger than the budget"
+}
+
+test_tap_fails_when_tests_do_not_finish() {
+  printf 'ok 1 - unit/a.sh:test_a\n' > "$TEST_TMP/tap"
+  if tap -a true; then fail "tap.sh should fail without a plan"; fi
+  assert_eq "### ❌ Tests: did not finish, 1 test(s) ran, 0 failed" "$(sed -n 1p "$TEST_TMP/summary")"
+  assert_contains "$TEST_TMP/out" "::error title=Tests::Tests did not finish"
+  printf 'ok 1 - unit/a.sh:test_a\n1..2\n' > "$TEST_TMP/tap"
+  if tap; then fail "tap.sh should fail when tests are missing"; fi
+  : > "$TEST_TMP/tap"
+  if tap; then fail "tap.sh should fail without input"; fi
+}
+
+test_tap_fails_without_tests() {
+  printf '1..0\n' > "$TEST_TMP/tap"
+  if tap; then fail "tap.sh should fail without tests"; fi
+  assert_eq "### ❌ Tests: no tests ran" "$(sed -n 1p "$TEST_TMP/summary")"
+  printf 'ok 1 - unit/a.sh:test_a # SKIP\n1..1\n' > "$TEST_TMP/tap"
+  if tap; then fail "tap.sh should fail when all tests are skipped"; fi
+}
+
+test_tap_rejects_invalid_counts() {
+  : > "$TEST_TMP/tap"
+  for opt in -n -m -b; do
+    for n in 0 -1 x; do
+      if tap "$opt" "$n"; then fail "tap.sh should reject $opt $n"; fi
+      assert_contains "$TEST_TMP/err" "positive integers"
+    done
+  done
+  if TAP_DETAILS=0 tap; then fail "tap.sh should reject TAP_DETAILS=0"; fi
 }
