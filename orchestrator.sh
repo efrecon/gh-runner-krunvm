@@ -54,26 +54,10 @@ KRUNVM_RUNNER_VERBOSE=${ORCHESTRATOR_VERBOSE:-0}
 # Variables already set take precedence over the files: they come from the
 # environment, secrets included once unexported, or are internal and never
 # read, e.g. ORCHESTRATOR_ROOTDIR, which locates the runner.sh to run.
-_env_skip="ORCHESTRATOR_PATH ORCHESTRATOR_ENVFILES ORCHESTRATOR_ROOTDIR ORCHESTRATOR_ENVIRONMENT ORCHESTRATOR_PIDS"
-_env_skip="$_env_skip $(set | { grep -oE '^(ORCHESTRATOR|RUNNER)_[A-Za-z0-9_]*=' || true; } | tr -d = | tr '\n' ' ')"
-# Split on colons and spaces only: directory and file names are never globbed.
-set -f
-_env_ifs=$IFS; IFS=:
-for _env_dir in $ORCHESTRATOR_PATH; do
-  IFS=$_env_ifs
-  [ -n "$_env_dir" ] && [ -d "$_env_dir" ] || continue
-  for _env_name in $ORCHESTRATOR_ENVFILES; do
-    if [ -f "${_env_dir%/}/$_env_name" ]; then
-      verbose "Reading env file: ${_env_dir%/}/$_env_name"
-      env_check "${_env_dir%/}/$_env_name" RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
-      env_load "${_env_dir%/}/$_env_name" "$_env_skip" "RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET" \
-        ORCHESTRATOR_ RUNNER_
-    fi
-  done
-done
-IFS=$_env_ifs
-set +f
-unset _env_skip _env_ifs _env_dir _env_name
+env_search "$ORCHESTRATOR_PATH" "$ORCHESTRATOR_ENVFILES" \
+  "ORCHESTRATOR_PATH ORCHESTRATOR_ENVFILES ORCHESTRATOR_ROOTDIR ORCHESTRATOR_ENVIRONMENT ORCHESTRATOR_PIDS $(env_names ORCHESTRATOR_ RUNNER_)" \
+  "RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET" \
+  ORCHESTRATOR_ RUNNER_
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.

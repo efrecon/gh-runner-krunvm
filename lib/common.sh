@@ -443,6 +443,41 @@ EOF
   unset _ec_file _ec_mode _ec_links _ec_uid _ec_rest _ec_me _ec_name
 }
 
+# Print the space-separated names of set variables starting with one of the
+# prefixes in $1...
+env_names() {
+  _en_re=$(printf '%s|' "$@")
+  set | { grep -oE "^(${_en_re%|})[A-Za-z0-9_]*=" || true; } | tr -d = | tr '\n' ' '
+  unset _en_re
+}
+
+# Check and load the env files named in the space-separated list $2 from each
+# directory of the colon-separated list $1, in order. $3, $4 and $5... are the
+# skip list, the private names and the prefixes, as for env_load.
+env_search() {
+  _es_path=$1; _es_names=$2; _es_skip=$3; _es_private=$4
+  shift 4
+  # Split on colons and spaces only: directory and file names are never globbed.
+  case $- in *f*) _es_glob=-f;; *) _es_glob=+f;; esac
+  set -f
+  _es_ifs=$IFS; IFS=:
+  for _es_dir in $_es_path; do
+    IFS=$_es_ifs
+    [ -n "$_es_dir" ] && [ -d "$_es_dir" ] || continue
+    for _es_name in $_es_names; do
+      _es_file=${_es_dir%/}/$_es_name
+      [ -f "$_es_file" ] || continue
+      verbose "Reading env file: $_es_file"
+      # shellcheck disable=SC2086 # private names are a space-separated list
+      env_check "$_es_file" $_es_private
+      env_load "$_es_file" "$_es_skip" "$_es_private" "$@"
+    done
+  done
+  IFS=$_es_ifs
+  set "$_es_glob"
+  unset _es_path _es_names _es_skip _es_private _es_glob _es_ifs _es_dir _es_name _es_file
+}
+
 # Keep the variables named $1... set, but stop exporting them, so the commands
 # run from here do not inherit them. Only single-line values are kept whole.
 unexport() {
