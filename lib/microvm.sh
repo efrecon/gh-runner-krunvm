@@ -357,7 +357,8 @@ microvm_run() {
       else
         # The job has ended, or the sandbox was stopped, and the job is gone.
         _code=$(_msb_job "$KRUNVM_RUNNER_NAME" "$_job" exit_code || true)
-        if glob_match "$_code" '' '*[!0-9]*'; then
+        # return only takes 0-255: larger codes could wrap to a success.
+        if glob_match "$_code" '' '*[!0-9]*' || ! [ "$_code" -le 255 ] 2>/dev/null; then
           _status=1
         else
           _status=$_code
