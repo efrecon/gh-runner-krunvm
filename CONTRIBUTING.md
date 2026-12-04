@@ -109,7 +109,7 @@ i.e. `lib/`, `runner.sh`, `orchestrator.sh` and `install/install.sh`, on macOS,
 where `/bin/sh` is bash 3.2 and the tools are the BSD ones:
 
 ```sh
-sh tests/run.sh tests/unit/common.sh tests/unit/microvm.sh tests/unit/install.sh smoke
+sh tests/run.sh tests/unit/common.sh tests/unit/env.sh tests/unit/microvm.sh tests/unit/install.sh smoke
 ```
 
 macOS runners are slow to start.

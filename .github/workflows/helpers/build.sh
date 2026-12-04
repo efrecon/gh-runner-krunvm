@@ -33,8 +33,10 @@ BUILD_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 # Build even if all images already exist
 : "${BUILD_FORCE:=0}"
 
-# shellcheck source=SCRIPTDIR/../../../lib/common.sh
-. "$BUILD_ROOTDIR/../../../lib/common.sh"
+# shellcheck disable=SC1090 # modules are checked on their own
+for module in common; do
+  . "$BUILD_ROOTDIR/../../../lib/$module.sh"
+done
 
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Decide if images for a version need to be built, i.e. when a base or main image is missing"
@@ -64,8 +66,8 @@ done
 shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
-KRUNVM_RUNNER_LOG=$BUILD_LOG
-KRUNVM_RUNNER_VERBOSE=$BUILD_VERBOSE
+# shellcheck disable=SC2034 # Used in sourced scripts
+KRUNVM_RUNNER_LOG=$BUILD_LOG KRUNVM_RUNNER_VERBOSE=$BUILD_VERBOSE
 
 # Version of the images to check, i.e. their tag, e.g. v2.338.2
 BUILD_VERSION=${1:-}

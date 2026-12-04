@@ -10,8 +10,10 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 # links resolved.
 RUNNER_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
-# shellcheck source=SCRIPTDIR/../lib/common.sh
-. "$RUNNER_ROOTDIR/../lib/common.sh"
+# shellcheck disable=SC1090 # modules are checked on their own
+for module in common env; do
+  . "$RUNNER_ROOTDIR/../lib/$module.sh"
+done
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
@@ -395,8 +397,8 @@ if [ -n "$RUNNER_ENVFILE" ]; then
 
     # Pass logging configuration and level to imported scripts (again!) since we
     # might have modified in the .env file.
-    KRUNVM_RUNNER_LOG=$RUNNER_LOG
-    KRUNVM_RUNNER_VERBOSE=$RUNNER_VERBOSE
+    # shellcheck disable=SC2034 # Used in sourced scripts
+    KRUNVM_RUNNER_LOG=$RUNNER_LOG KRUNVM_RUNNER_VERBOSE=$RUNNER_VERBOSE
     KRUNVM_RUNNER_BIN=$(basename "$0")
     KRUNVM_RUNNER_BIN="${KRUNVM_RUNNER_BIN%.sh}-$RUNNER_ID"
 

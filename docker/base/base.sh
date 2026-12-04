@@ -10,8 +10,10 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 # links resolved.
 BASE_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
-# shellcheck source=SCRIPTDIR/../lib/common.sh
-. "$BASE_ROOTDIR/../lib/common.sh"
+# shellcheck disable=SC1090 # modules are checked on their own
+for module in common env; do
+  . "$BASE_ROOTDIR/../lib/$module.sh"
+done
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
@@ -31,6 +33,7 @@ BASE_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
 : "${BASE_DOCKER_WRAPPER:="$BASE_ROOTDIR/docker.sh"}"
 
+# shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Install a base GitHub runner environment in Fedora"
 while getopts ":dl:vh" opt; do
   case "$opt" in
@@ -49,8 +52,8 @@ done
 shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
-KRUNVM_RUNNER_LOG=$BASE_LOG
-KRUNVM_RUNNER_VERBOSE=$BASE_VERBOSE
+# shellcheck disable=SC2034 # Used in sourced scripts
+KRUNVM_RUNNER_LOG=$BASE_LOG KRUNVM_RUNNER_VERBOSE=$BASE_VERBOSE
 
 BASE_DISTRO=$(get_env /etc/os-release ID | to_lower)
 

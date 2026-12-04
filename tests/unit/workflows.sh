@@ -172,6 +172,7 @@ test_release_archive_content() {
   assert_eq "gh-runner-krunvm-v1.2.0/LICENSE
 gh-runner-krunvm-v1.2.0/README.md
 gh-runner-krunvm-v1.2.0/lib/common.sh
+gh-runner-krunvm-v1.2.0/lib/env.sh
 gh-runner-krunvm-v1.2.0/lib/microvm.sh
 gh-runner-krunvm-v1.2.0/orchestrator.sh
 gh-runner-krunvm-v1.2.0/runner.sh" \

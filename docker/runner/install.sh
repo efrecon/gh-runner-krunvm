@@ -9,8 +9,10 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 # links resolved.
 INSTALL_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
-# shellcheck source=SCRIPTDIR/../lib/common.sh
-. "$INSTALL_ROOTDIR/../lib/common.sh"
+# shellcheck disable=SC1090 # modules are checked on their own
+for module in common; do
+  . "$INSTALL_ROOTDIR/../lib/$module.sh"
+done
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
@@ -53,8 +55,8 @@ done
 shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
-KRUNVM_RUNNER_LOG=$INSTALL_LOG
-KRUNVM_RUNNER_VERBOSE=$INSTALL_VERBOSE
+# shellcheck disable=SC2034 # Used in sourced scripts
+KRUNVM_RUNNER_LOG=$INSTALL_LOG KRUNVM_RUNNER_VERBOSE=$INSTALL_VERBOSE
 
 # Collect the version to install from the environment or the first argument.
 INSTALL_VERSION=${INSTALL_VERSION:-${1:-latest}}

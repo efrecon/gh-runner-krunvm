@@ -22,8 +22,10 @@ VERSION_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 # Project to resolve the version of, owner/repo at the GitHub host
 : "${VERSION_PROJECT:="actions/runner"}"
 
-# shellcheck source=SCRIPTDIR/../../../lib/common.sh
-. "$VERSION_ROOTDIR/../../../lib/common.sh"
+# shellcheck disable=SC1090 # modules are checked on their own
+for module in common; do
+  . "$VERSION_ROOTDIR/../../../lib/$module.sh"
+done
 
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Resolve the version of a GitHub project to build, and whether it is the latest release"
@@ -47,8 +49,8 @@ done
 shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
-KRUNVM_RUNNER_LOG=$VERSION_LOG
-KRUNVM_RUNNER_VERBOSE=$VERSION_VERBOSE
+# shellcheck disable=SC2034 # Used in sourced scripts
+KRUNVM_RUNNER_LOG=$VERSION_LOG KRUNVM_RUNNER_VERBOSE=$VERSION_VERBOSE
 
 # Version requested as the first argument, e.g. v2.338.2 or 2.338.2. Empty for
 # the latest release.

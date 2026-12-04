@@ -31,10 +31,10 @@ abspath() {
 # links resolved.
 RUNNER_ROOTDIR=$( cd -P -- "$(dirname -- "$(command -v -- "$(abspath "$0")")")" && pwd -P )
 
-# shellcheck source=SCRIPTDIR/lib/common.sh
-. "$RUNNER_ROOTDIR/lib/common.sh"
-# shellcheck source=SCRIPTDIR/lib/microvm.sh
-. "$RUNNER_ROOTDIR/lib/microvm.sh"
+# shellcheck disable=SC1090 # modules are checked on their own
+for module in common env microvm; do
+  . "$RUNNER_ROOTDIR/lib/$module.sh"
+done
 
 # Secrets reach the microVM through the env file or options only: keep them
 # away from the commands run from here on, e.g. random_string, podman or msb.
@@ -190,8 +190,8 @@ done
 shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
-KRUNVM_RUNNER_LOG=$RUNNER_LOG
-KRUNVM_RUNNER_VERBOSE=$RUNNER_VERBOSE
+# shellcheck disable=SC2034 # Used in sourced scripts
+KRUNVM_RUNNER_LOG=$RUNNER_LOG KRUNVM_RUNNER_VERBOSE=$RUNNER_VERBOSE
 loop=${1:-"0"}
 if [ -n "${loop:-}" ]; then
   KRUNVM_RUNNER_BIN=$(basename "$0")
