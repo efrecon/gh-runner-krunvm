@@ -4,18 +4,24 @@ on:
   push:
     branches:
       - feature/*
-    # What the images are built from: keep the lib modules in sync with the
-    # COPY lines of the Dockerfiles.
+    # What the images are built from. tests/unit/workflows.sh checks that the
+    # lib modules match the COPY lines of the Dockerfiles.
     paths:
       - docker/**
       - lib/common.sh
       - lib/env.sh
       - .github/workflows/dev.yml
       - .github/workflows/_build.yml
+  # Build images of a branch whose pushes change none of the above. Feature
+  # branches only, see the namespace job.
+  workflow_dispatch:
 
 jobs:
   # Image references must be lowercase, while GitHub logins need not be.
+  # Tags are named after the branch: from main, they would replace the images
+  # of images.yml. The other jobs need this one, so they are skipped too.
   namespace:
+    if: startsWith(github.ref, 'refs/heads/feature/')
     runs-on: ubuntu-26.04
     permissions: {}
     outputs:

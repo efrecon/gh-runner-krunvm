@@ -2,8 +2,9 @@
 
 # Unit tests for the helpers of the workflows, in .github/workflows/helpers:
 # version.sh against a fake github.com (tests/fixtures/github), build.sh
-# against a fake registry (tests/fixtures/registry), and release.sh. Sourced by
-# tests/run.sh.
+# against a fake registry (tests/fixtures/registry), and release.sh. Also
+# checks the lib modules that the images copy and the workflows watch. Sourced
+# by tests/run.sh.
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
@@ -211,4 +212,30 @@ test_release_writes_step_outputs() {
   dist=$(cd -P "$TEST_TMP/dist" && pwd -P)
   assert_eq "archive=$dist/gh-runner-krunvm-v1.2.0.tar.gz
 checksums=$dist/SHA256SUMS" "$(cat "$TEST_TMP/github_output")"
+}
+
+# Sorted names of the lib modules that the files $2... list, one per line,
+# extracted with the sed expression $1.
+modules() {
+  _m_expr=$1
+  shift
+  sed -n "$_m_expr" "$@" | tr ' ' '\n' | sed -e 's,^lib/,,' -e 's,\.sh$,,' | grep -v '^$' | LC_ALL=C sort -u
+  unset _m_expr
+}
+
+# The Dockerfiles copy, and the workflows watch, exactly the lib modules that
+# the scripts under docker/ load: a module missing from the images breaks them.
+test_images_copy_and_watch_their_modules() {
+  want=$(modules 's/^for module in \(.*\); do$/\1/p' "$REPO_ROOTDIR"/docker/*/*.sh)
+  [ -n "$want" ] || fail "no modules loaded under docker/"
+  for f in Dockerfile Dockerfile.base.ubuntu Dockerfile.base.fedora; do
+    assert_eq "$want" \
+      "$(modules 's,^COPY \(lib/.*\) [^ ]*/lib/$,\1,p' "$REPO_ROOTDIR/docker/$f")" \
+      "lib modules copied by docker/$f"
+  done
+  for f in images.yml dev.yml; do
+    assert_eq "$want" \
+      "$(modules 's,^ *- \(lib/.*\)$,\1,p' "$REPO_ROOTDIR/.github/workflows/$f")" \
+      "lib modules watched by .github/workflows/$f"
+  done
 }

@@ -331,6 +331,7 @@ They are tagged with:
 - The version of the runner, e.g. `v2.338.2`: the latest build with that runner version.
 - The version of the runner and the short commit of this project, e.g. `v2.338.2-1a2b3c4`:
   the latest build of that commit with that runner version.
+  Commits that do not change the images get it only from the nightly, weekly or manual builds.
   This tag still moves when the same commit is built again, e.g. by the weekly build for OS security updates.
 
 Use `-i` to pick another image or tag.

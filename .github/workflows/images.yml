@@ -5,6 +5,7 @@ name: images
 #   - the runner version, e.g. v2.338.2, which moves with the code;
 #   - the runner version and the short commit, e.g. v2.338.2-1a2b3c4, which
 #     only moves when the same commit is built again, e.g. by the weekly build.
+#     Commits pushed to main get it only when they change the images;
 #     Pin an exact image by its digest instead;
 #   - latest and main, only from the main branch and for the latest runner
 #     release.
@@ -23,8 +24,8 @@ on:
   push:
     branches:
       - main
-    # What the images are built from: keep the lib modules in sync with the
-    # COPY lines of the Dockerfiles.
+    # What the images are built from. tests/unit/workflows.sh checks that the
+    # lib modules match the COPY lines of the Dockerfiles.
     paths:
       - docker/**
       - lib/common.sh
