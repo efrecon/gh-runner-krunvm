@@ -4,6 +4,14 @@ on:
   push:
     branches:
       - feature/*
+    # What the images are built from: keep the lib modules in sync with the
+    # COPY lines of the Dockerfiles.
+    paths:
+      - docker/**
+      - lib/common.sh
+      - lib/env.sh
+      - .github/workflows/dev.yml
+      - .github/workflows/_build.yml
 
 jobs:
   # Image references must be lowercase, while GitHub logins need not be.

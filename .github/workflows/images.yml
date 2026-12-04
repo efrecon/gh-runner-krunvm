@@ -10,7 +10,8 @@ name: images
 #     release.
 #
 # Images are built:
-#   - on every push to main, so latest follows the code;
+#   - on every push to main that changes what the images are built from, so
+#     latest follows the code;
 #   - every night, when a new runner version has been released, i.e. when no
 #     images exist for it yet;
 #   - every week, even if nothing changed, to pick up OS security updates;
@@ -22,6 +23,16 @@ on:
   push:
     branches:
       - main
+    # What the images are built from: keep the lib modules in sync with the
+    # COPY lines of the Dockerfiles.
+    paths:
+      - docker/**
+      - lib/common.sh
+      - lib/env.sh
+      - .github/workflows/images.yml
+      - .github/workflows/_build.yml
+      - .github/workflows/helpers/version.sh
+      - .github/workflows/helpers/build.sh
   schedule:
     # Nightly: build when a new runner version has been released.
     - cron: '23 2 * * *'

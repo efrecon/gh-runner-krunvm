@@ -319,7 +319,8 @@ The OCI image is built in two parts:
   and creates a directory structure that is used by the rest of the project.
 
 Images contain the latest release of the GitHub runner.
-They are built at every change to the `main` branch, at night as soon as a new runner version is released,
+They are built at every change to the `main` branch that touches what they are built from,
+at night as soon as a new runner version is released,
 and every week to pick up security updates of the OS.
 They are tagged with:
 
