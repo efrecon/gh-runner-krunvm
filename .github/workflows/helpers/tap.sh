@@ -171,7 +171,7 @@ report() {
   _rp_file=$(test_file "$_rp_name")
   _rp_line=
   if [ -n "$_rp_file" ]; then
-    _rp_line=$(grep -n -E "^${_rp_test}[[:space:]]*\(\)" "${TAP_WORKSPACE%/}/$_rp_file" | cut -d: -f1 | sed -n 1p) || true
+    _rp_line=$(grep_lenient -n -E "^${_rp_test}[[:space:]]*\(\)" "${TAP_WORKSPACE%/}/$_rp_file" | cut -d: -f1 | sed -n 1p)
   fi
   _rp_msg=$(last_lines "$OUTPUT" "$TAP_LINES")
   annotate "$TAP_TITLE: $_rp_test" "$_rp_file" "$_rp_line" "${_rp_msg:-Test failed}"

@@ -43,6 +43,14 @@ test_glob_match_patterns_are_not_expanded() {
   if glob_match "x" '[*]'; then fail "a bracketed star should not match other characters"; fi
 }
 
+test_grep_lenient() {
+  printf 'a=1\nb=2\n' > "$TEST_TMP/kv"
+  assert_eq "b=2" "$(grep_lenient '^b=' "$TEST_TMP/kv")"
+  assert_eq "" "$(grep_lenient '^c=' "$TEST_TMP/kv")" "no match prints nothing"
+  grep_lenient -q '^c=' "$TEST_TMP/kv" || fail "no match should succeed"
+  if grep_lenient '^a=' "$TEST_TMP/missing" 2>/dev/null; then fail "a missing file should fail"; fi
+}
+
 test_to_lower_argument_and_stdin() {
   assert_eq "hello world" "$(to_lower "HeLLo WORLD")"
   assert_eq "abc" "$(printf 'ABC\n' | to_lower)"

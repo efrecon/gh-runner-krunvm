@@ -153,7 +153,7 @@ EOF
 # prefixes in $1...
 env_names() {
   _en_re=$(printf '%s|' "$@")
-  set | { grep -oE "^(${_en_re%|})[A-Za-z0-9_]*=" || true; } | tr -d = | tr '\n' ' '
+  set | grep_lenient -oE "^(${_en_re%|})[A-Za-z0-9_]*=" | tr -d = | tr '\n' ' '
   unset _en_re
 }
 

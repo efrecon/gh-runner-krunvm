@@ -331,10 +331,13 @@ docker_daemon() {
     # to be able to access the socket.
     chgrp "docker" /var/run/docker.sock
     chmod g+rw /var/run/docker.sock
-    # Forwards podman's log file (picked containers.conf)
-    logpath=$({ grep "^events_logfile_path" "$RUNNER_CONTAINERS_CONF" || true; }|
-              cut -d = -f 2|
-              sed -E -e 's/^\s//g' -e 's/\s$//g' -e 's/^"//g' -e 's/"$//g')
+    # Forwards podman's log file (picked containers.conf), when configured.
+    logpath=
+    if [ -f "$RUNNER_CONTAINERS_CONF" ]; then
+      logpath=$(grep_lenient "^events_logfile_path" "$RUNNER_CONTAINERS_CONF" |
+                cut -d = -f 2|
+                sed -E -e 's/^\s//g' -e 's/\s$//g' -e 's/^"//g' -e 's/"$//g')
+    fi
     [ -n "$logpath" ] && sublog "$logpath" podmand &
   elif [ -n "$dockerd" ]; then
     # For docker, the user must be in the docker group to access the daemon.

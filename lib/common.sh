@@ -48,6 +48,9 @@ glob_match() {
   return 1
 }
 
+# grep that also succeeds when no line matches, but still fails on errors.
+grep_lenient() { grep "$@" || [ "$?" -eq 1 ]; }
+
 is_true() {
   glob_match "$(to_lower "${1:-}")" '1' 'true' 'yes' 'y' 'on' 't'
 }

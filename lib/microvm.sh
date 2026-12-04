@@ -567,7 +567,7 @@ _microvm_http_status() {
 # nothing, without failing, when the header is absent.
 _microvm_http_header() {
   _microvm_http_last "$1" |
-    { grep -i "^${2}:" || true; } |
+    grep_lenient -i "^${2}:" |
     sed -n 1p |
     sed 's/^[^:]*:[[:space:]]*//'
 }
