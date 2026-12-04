@@ -10,27 +10,43 @@ on:
   workflow_dispatch:
 
 jobs:
-  tests:
+  # One job per shell, so they run in parallel.
+  shells:
+    name: tests (${{ matrix.shell }})
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [dash, bash, ash]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # /bin/sh is dash on Ubuntu, so the scripts under test run with dash.
       - name: Unit and smoke tests (dash)
+        if: matrix.shell == 'dash'
         run: dash tests/run.sh
       - name: Unit and smoke tests (bash)
+        if: matrix.shell == 'bash'
         run: bash tests/run.sh
       # In Alpine, /bin/sh is busybox ash, and the tools are busybox as well.
       - name: Unit and smoke tests (busybox ash)
+        if: matrix.shell == 'ash'
         run: |
           docker run --rm -v "$PWD:/src:ro" -w /src alpine:3.24 \
             sh -c 'apk add --no-cache jq >/dev/null && sh tests/run.sh'
-      # Also lint when tests have failed, so all problems show in one run.
+
+  shellcheck:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Shellcheck
-        if: ${{ !cancelled() }}
         run: |
           shellcheck -x \
             orchestrator.sh runner.sh lib/*.sh install/*.sh \
@@ -39,6 +55,26 @@ jobs:
             tests/fixtures/bin/* tests/fixtures/curl/* tests/fixtures/docker/* \
             tests/fixtures/github/* tests/fixtures/msb/* tests/fixtures/registry/* tests/fixtures/sudo/* \
             tests/fixtures/runner/*/config.sh tests/fixtures/runner/*/bin/*
+
+  # The ruleset of main requires a single check called tests: it passes only
+  # when all the jobs above do.
+  tests:
+    name: tests
+    needs:
+      - shells
+      - shellcheck
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check results
+        env:
+          SHELLS: ${{ needs.shells.result }}
+          SHELLCHECK: ${{ needs.shellcheck.result }}
+        run: |
+          echo "shells: $SHELLS, shellcheck: $SHELLCHECK"
+          [ "$SHELLS" = success ] && [ "$SHELLCHECK" = success ]
 
   # The tests of the scripts that run on the host, with bash 3.2 and BSD tools,
   # as on macOS, but on Linux, where runners start quickly.
