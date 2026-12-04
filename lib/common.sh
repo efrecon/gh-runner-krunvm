@@ -51,6 +51,16 @@ glob_match() {
 # grep that also succeeds when no line matches, but still fails on errors.
 grep_lenient() { grep "$@" || [ "$?" -eq 1 ]; }
 
+# Print the value of the first key named $2 in the TOML file $1, whatever its
+# table, without its quotes or trailing comment. Print nothing when absent.
+toml_value() {
+  sed -n "s/^[[:space:]]*${2}[[:space:]]*=[[:space:]]*//p" "$1" |
+    sed -n 1p |
+    sed -e 's/^"\([^"]*\)".*/\1/' -e t \
+        -e "s/^'\([^']*\)'.*/\1/" -e t \
+        -e 's/[[:space:]]*#.*//' -e 's/[[:space:]]*$//'
+}
+
 is_true() {
   glob_match "$(to_lower "${1:-}")" '1' 'true' 'yes' 'y' 'on' 't'
 }

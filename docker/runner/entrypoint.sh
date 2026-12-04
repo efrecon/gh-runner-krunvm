@@ -334,9 +334,7 @@ docker_daemon() {
     # Forwards podman's log file (picked containers.conf), when configured.
     logpath=
     if [ -f "$RUNNER_CONTAINERS_CONF" ]; then
-      logpath=$(grep_lenient "^events_logfile_path" "$RUNNER_CONTAINERS_CONF" |
-                cut -d = -f 2|
-                sed -E -e 's/^\s//g' -e 's/\s$//g' -e 's/^"//g' -e 's/"$//g')
+      logpath=$(toml_value "$RUNNER_CONTAINERS_CONF" events_logfile_path)
     fi
     [ -n "$logpath" ] && sublog "$logpath" podmand &
   elif [ -n "$dockerd" ]; then

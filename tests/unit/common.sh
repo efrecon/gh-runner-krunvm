@@ -51,6 +51,27 @@ test_grep_lenient() {
   if grep_lenient '^a=' "$TEST_TMP/missing" 2>/dev/null; then fail "a missing file should fail"; fi
 }
 
+test_toml_value() {
+  conf=$TEST_TMP/conf.toml
+  printf '[engine]\nevents_logfile_path = "/var/log/a.log"\n' > "$conf"
+  assert_eq "/var/log/a.log" "$(toml_value "$conf" events_logfile_path)" "double quotes"
+  printf '  events_logfile_path\t=  "/var/log/a b.log"  # comment\n' > "$conf"
+  assert_eq "/var/log/a b.log" "$(toml_value "$conf" events_logfile_path)" "indented, tabs, comment"
+  printf "events_logfile_path='/var/log/a=b.log'\n" > "$conf"
+  assert_eq "/var/log/a=b.log" "$(toml_value "$conf" events_logfile_path)" "single quotes, = in the value"
+  printf 'events_logfile_path = /var/log/a.log # bare\n' > "$conf"
+  assert_eq "/var/log/a.log" "$(toml_value "$conf" events_logfile_path)" "bare value"
+  printf 'events_logfile_path = "/first"\nevents_logfile_path = "/second"\n' > "$conf"
+  assert_eq "/first" "$(toml_value "$conf" events_logfile_path)" "first key only"
+  printf '# events_logfile_path = "/x"\nevents_logfile_path_max_size = "1m"\n' > "$conf"
+  assert_eq "" "$(toml_value "$conf" events_logfile_path)" "comments and longer keys do not match"
+}
+
+test_toml_value_of_shipped_containers_conf() {
+  assert_eq "/var/log/podmand.log" \
+    "$(toml_value "$REPO_ROOTDIR/docker/base/root/etc/containers/containers.conf" events_logfile_path)"
+}
+
 test_to_lower_argument_and_stdin() {
   assert_eq "hello world" "$(to_lower "HeLLo WORLD")"
   assert_eq "abc" "$(printf 'ABC\n' | to_lower)"
