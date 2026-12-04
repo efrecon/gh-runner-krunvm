@@ -682,7 +682,11 @@ microvm_prune() {
   # Print the pull time and reference of all cached images, newest first, and
   # remove the ones of the same repository beyond the ones to keep. Failing to
   # list images is not an error: pruning will be retried next time.
-  { msb image list --format json || true; } |
+  if ! _images=$(msb image list --format json); then
+    debug "Cannot list images, not pruning"
+    return 0
+  fi
+  printf '%s\n' "$_images" |
     awk '
       /"created_at"/ { c = $0; sub(/^[^:]*:[[:space:]]*"/, "", c); sub(/".*/, "", c) }
       /"reference"/  { r = $0; sub(/^[^:]*:[[:space:]]*"/, "", r); sub(/".*/, "", r) }

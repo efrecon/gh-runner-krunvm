@@ -450,6 +450,17 @@ test_prune_disabled_or_not_applicable() {
   assert_not_contains "$TEST_TMP/podman.log" "image"
 }
 
+# A partial list could hold old images only, and remove the ones to keep.
+test_prune_nothing_when_listing_fails() {
+  use_fake_msb
+  microvm_runtime msb
+  seed_msb_images
+  FAKE_MSB_LIST_FAILS=1
+  export FAKE_MSB_LIST_FAILS
+  microvm_prune ghcr.io/o/i@sha256:d4 1 || fail "failing to list is not an error"
+  assert_eq 6 "$(count_lines "$TEST_TMP/msb.images")" "nothing removed"
+}
+
 # Token endpoints may answer with token, access_token, or both.
 test_resolve_token_fields() {
   use_fake_curl
