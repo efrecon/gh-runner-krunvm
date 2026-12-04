@@ -677,38 +677,40 @@ microvm_prune() {
   glob_match "$1" '*@sha256:*' || return 0
   [ "${2:-0}" -gt 0 ] || return 0
 
-  _name=${1%@*}
-  _kept=1
+  _mp_name=${1%@*}
+  _mp_kept=1
   # Print the pull time and reference of all cached images, newest first, and
   # remove the ones of the same repository beyond the ones to keep. Failing to
   # list images is not an error: pruning will be retried next time.
-  if ! _images=$(msb image list --format json); then
+  if ! _mp_images=$(msb image list --format json); then
     debug "Cannot list images, not pruning"
+    unset _mp_name _mp_kept _mp_images
     return 0
   fi
-  printf '%s\n' "$_images" |
+  printf '%s\n' "$_mp_images" |
     awk '
       /"created_at"/ { c = $0; sub(/^[^:]*:[[:space:]]*"/, "", c); sub(/".*/, "", c) }
       /"reference"/  { r = $0; sub(/^[^:]*:[[:space:]]*"/, "", r); sub(/".*/, "", r) }
       /}/            { if (r != "") print c, r; c = ""; r = "" }
     ' |
     sort -r |
-    while read -r _ _ref; do
-      case "$_ref" in
+    while read -r _ _mp_ref; do
+      case "$_mp_ref" in
         "$1") continue;;
-        "${_name}@sha256:"*) ;;
+        "${_mp_name}@sha256:"*) ;;
         *) continue;;
       esac
-      if [ "$_kept" -lt "$2" ]; then
-        _kept=$((_kept+1))
+      if [ "$_mp_kept" -lt "$2" ]; then
+        _mp_kept=$((_mp_kept+1))
         continue
       fi
-      if msb image remove -q "$_ref" >/dev/null 2>&1; then
-        verbose "Removed old image $_ref"
+      if msb image remove -q "$_mp_ref" >/dev/null 2>&1; then
+        verbose "Removed old image $_mp_ref"
       else
-        debug "Could not remove old image $_ref, probably still in use"
+        debug "Could not remove old image $_mp_ref, probably still in use"
       fi
     done
+  unset _mp_name _mp_kept _mp_images _mp_ref
 }
 
 microvm_cleanup() {
