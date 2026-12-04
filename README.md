@@ -75,6 +75,8 @@ while variables starting with `RUNNER_` will affect the behaviour of each [runne
   in more traditional container-based solutions -- perhaps [sysbox]?
   Reports and/or changes are welcome.
 - Relaying of the container daemon logs to provide for improved debugging of complex workflows.
+- [Follows][packages] the release pace of the main [runner][gh-runner] project.
+  The `latest` images (the default) will be the latest release of the runner.
 - Reads [configuration](#configuration-files) to store configuration in `git` and/or hide secrets.
 - Prevents secrets to leak into sub-processes.
 - [Automated](.github/workflows/release.yml) [releases] with download checksums.
@@ -82,6 +84,8 @@ while variables starting with `RUNNER_` will affect the behaviour of each [runne
 
 [sysbox]: https://github.com/nestybox/sysbox
 [releases]: https://github.com/efrecon/gh-runner-krunvm/releases
+[packages]: https://github.com/efrecon?tab=packages&repo_name=gh-runner-krunvm
+[gh-runner]: https://github.com/actions/runner
 
 
 ## Installation
