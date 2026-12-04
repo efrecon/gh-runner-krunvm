@@ -13,9 +13,9 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 # a separate process to avoid leaking out the sources variables.
 get_env() (
   # Only accept valid variable names, since the name is passed to eval.
-  case "${2:-}" in
-    "" | [0-9]* | *[!A-Za-z0-9_]*) return 1;;
-  esac
+  if glob_match "${2:-}" '' '[0-9]*' '*[!A-Za-z0-9_]*'; then
+    return 1
+  fi
   if [ "$#" -ge 2 ]; then
     if [ -f "$1" ]; then
       # shellcheck disable=SC1090 # We want to source the file. Danger zone!
@@ -54,75 +54,70 @@ env_load() {
         _el_line=${_el_line#"${_el_line%%[![:space:]]*}"}
         ;;
     esac
-    case "$_el_line" in
-      *=*) ;;
-      *) warn "%s:%d: Not a KEY=VALUE line, ignored" "$_el_file" "$_el_lineno"; continue;;
-    esac
+    if ! glob_match "$_el_line" '*=*'; then
+      warn "%s:%d: Not a KEY=VALUE line, ignored" "$_el_file" "$_el_lineno"
+      continue
+    fi
 
     _el_name=${_el_line%%=*}
     _el_name=${_el_name%"${_el_name##*[![:space:]]}"}
-    case "$_el_name" in
-      "" | [0-9]* | *[!A-Za-z0-9_]*)
-        warn "%s:%d: Invalid variable name %s, ignored" "$_el_file" "$_el_lineno" "$_el_name"; continue;;
-    esac
+    if glob_match "$_el_name" '' '[0-9]*' '*[!A-Za-z0-9_]*'; then
+      warn "%s:%d: Invalid variable name %s, ignored" "$_el_file" "$_el_lineno" "$_el_name"
+      continue
+    fi
+    # Prefixes are variable names as well, so they hold no glob characters.
     _el_known=0
     for _el_pfx; do
-      case "$_el_name" in
-        "$_el_pfx"*) _el_known=1; break;;
-      esac
+      if glob_match "$_el_name" "${_el_pfx}*"; then
+        _el_known=1
+        break
+      fi
     done
     if [ "$_el_known" = 0 ]; then
       warn "%s:%d: %s does not start with any of: %s, ignored" "$_el_file" "$_el_lineno" "$_el_name" "$*"
       continue
     fi
-    case "$_el_skip" in
-      *" $_el_name "*)
-        trace "%s:%d: %s cannot be set from this file, ignored" "$_el_file" "$_el_lineno" "$_el_name"
-        continue;;
-    esac
+    if glob_match "$_el_skip" "* $_el_name *"; then
+      trace "%s:%d: %s cannot be set from this file, ignored" "$_el_file" "$_el_lineno" "$_el_name"
+      continue
+    fi
 
     _el_value=${_el_line#*=}
     _el_value=${_el_value#"${_el_value%%[![:space:]]*}"}
-    case "$_el_value" in
-      \"*|\'*)
-        _el_quote=${_el_value%"${_el_value#?}"}
-        _el_value=${_el_value#?}
-        case "$_el_value" in
-          *"$_el_quote"*) ;;
-          *)
-            warn "%s:%d: Unterminated quote in the value of %s, ignored" "$_el_file" "$_el_lineno" "$_el_name"
-            continue;;
-        esac
-        _el_rest=${_el_value#*"$_el_quote"}
-        _el_rest=${_el_rest#"${_el_rest%%[![:space:]]*}"}
-        case "$_el_rest" in
-          ""|"#"*) ;;
-          *) warn "%s:%d: Text after the closing quote of %s, ignored" "$_el_file" "$_el_lineno" "$_el_name";;
-        esac
-        _el_value=${_el_value%%"$_el_quote"*}
-        ;;
-      *)
-        # Strip comments before trimming, as "KEY= # comment" is an empty value.
-        _el_value=${_el_line#*=}
-        _el_value=${_el_value%%[[:space:]]#*}
-        _el_value=${_el_value#"${_el_value%%[![:space:]]*}"}
-        _el_value=${_el_value%"${_el_value##*[![:space:]]}"}
-        ;;
-    esac
+    if glob_match "$_el_value" '"*' "'*"; then
+      _el_quote=${_el_value%"${_el_value#?}"}
+      _el_value=${_el_value#?}
+      # The quote is " or ', never a glob character.
+      if ! glob_match "$_el_value" "*${_el_quote}*"; then
+        warn "%s:%d: Unterminated quote in the value of %s, ignored" "$_el_file" "$_el_lineno" "$_el_name"
+        continue
+      fi
+      _el_rest=${_el_value#*"$_el_quote"}
+      _el_rest=${_el_rest#"${_el_rest%%[![:space:]]*}"}
+      if ! glob_match "$_el_rest" '' '#*'; then
+        warn "%s:%d: Text after the closing quote of %s, ignored" "$_el_file" "$_el_lineno" "$_el_name"
+      fi
+      _el_value=${_el_value%%"$_el_quote"*}
+    else
+      # Strip comments before trimming, as "KEY= # comment" is an empty value.
+      _el_value=${_el_line#*=}
+      _el_value=${_el_value%%[[:space:]]#*}
+      _el_value=${_el_value#"${_el_value%%[![:space:]]*}"}
+      _el_value=${_el_value%"${_el_value##*[![:space:]]}"}
+    fi
 
     trace "%s:%d: Setting %s" "$_el_file" "$_el_lineno" "$_el_name"
-    case "$_el_private" in
-      *" $_el_name "*)
-        # Never exported, not even for a moment: the commands run while
-        # loading, e.g. to log, would inherit it.
-        unset "$_el_name"
-        # shellcheck disable=SC2229 # reads into the variable named by $_el_name
-        IFS= read -r "$_el_name" <<EOF || true
+    if glob_match "$_el_private" "* $_el_name *"; then
+      # Never exported, not even for a moment: the commands run while
+      # loading, e.g. to log, would inherit it.
+      unset "$_el_name"
+      # shellcheck disable=SC2229 # reads into the variable named by $_el_name
+      IFS= read -r "$_el_name" <<EOF || true
 $_el_value
 EOF
-        ;;
-      *) export "$_el_name=$_el_value";;
-    esac
+    else
+      export "$_el_name=$_el_value"
+    fi
   done < "$_el_file"
   unset _el_file _el_skip _el_private _el_cr _el_lineno _el_line _el_name _el_known _el_pfx _el_value _el_quote _el_rest
 }
@@ -141,18 +136,16 @@ EOF
   if [ "$_ec_uid" != "$_ec_me" ] && [ "$_ec_uid" != 0 ]; then
     warn "%s is owned by uid %s, neither you (%s) nor root" "$_ec_file" "$_ec_uid" "$_ec_me"
   fi
-  case "$_ec_mode" in
-    ?????w*|????????w*) warn "%s can be changed by other users, chmod go-w" "$_ec_file";;
-  esac
-  case "$_ec_mode" in
-    ????r*|???????r*)
-      for _ec_name; do
-        if grep -qE "^[[:space:]]*(export[[:space:]]+)?${_ec_name}[[:space:]]*=" "$_ec_file"; then
-          warn "%s sets %s and can be read by other users, chmod 600" "$_ec_file" "$_ec_name"
-        fi
-      done
-      ;;
-  esac
+  if glob_match "$_ec_mode" '?????w*' '????????w*'; then
+    warn "%s can be changed by other users, chmod go-w" "$_ec_file"
+  fi
+  if glob_match "$_ec_mode" '????r*' '???????r*'; then
+    for _ec_name; do
+      if grep -qE "^[[:space:]]*(export[[:space:]]+)?${_ec_name}[[:space:]]*=" "$_ec_file"; then
+        warn "%s sets %s and can be read by other users, chmod 600" "$_ec_file" "$_ec_name"
+      fi
+    done
+  fi
   unset _ec_file _ec_mode _ec_links _ec_uid _ec_rest _ec_me _ec_name
 }
 
@@ -160,7 +153,7 @@ EOF
 # prefixes in $1...
 env_names() {
   _en_re=$(printf '%s|' "$@")
-  set | { grep -oE "^(${_en_re%|})[A-Za-z0-9_]*=" || true; } | tr -d = | tr '\n' ' '
+  set | grep_lenient -oE "^(${_en_re%|})[A-Za-z0-9_]*=" | tr -d = | tr '\n' ' '
   unset _en_re
 }
 
@@ -170,9 +163,16 @@ env_names() {
 env_search() {
   _es_path=$1; _es_names=$2; _es_skip=$3; _es_private=$4
   shift 4
-  # Split on colons and spaces only: directory and file names are never globbed.
-  case $- in *f*) _es_glob=-f;; *) _es_glob=+f;; esac
+
+  # Remember the current state of filename expansion (glob) option.
+  if glob_match "$-" '*f*'; then
+    _es_glob=-f
+  else
+    _es_glob=+f
+  fi
   set -f
+
+  # Split on colons and spaces only: directory and file names are never globbed.
   _es_ifs=$IFS; IFS=:
   for _es_dir in $_es_path; do
     IFS=$_es_ifs
@@ -186,6 +186,8 @@ env_search() {
       env_load "$_es_file" "$_es_skip" "$_es_private" "$@"
     done
   done
+
+  # Restore field splitting and glob option.
   IFS=$_es_ifs
   set "$_es_glob"
   unset _es_path _es_names _es_skip _es_private _es_glob _es_ifs _es_dir _es_name _es_file

@@ -23,7 +23,9 @@
 # Otherwise, and with -a only, as exited with the status of the job. The first
 # $FAKE_MSB_JOBS_FAILS queries (default 0) fail, as on errors reaching msb. The kill
 # commands sent by lib/microvm.sh act on msb.entrypoint: TERM ends the
-# entrypoint, unless $FAKE_MSB_ENTRYPOINT_IGNORES_TERM is set.
+# entrypoint, unless $FAKE_MSB_ENTRYPOINT_IGNORES_TERM is set. msb image list
+# prints the images, then fails when $FAKE_MSB_LIST_FAILS is set, as when it
+# breaks midway.
 
 # Shell sanity. Stop on errors and undefined variables.
 set -eu
@@ -79,6 +81,7 @@ case "$cmd" in
           done < "$IMAGES"
         fi
         printf ']\n'
+        [ -z "${FAKE_MSB_LIST_FAILS:-}" ] || exit 1
         ;;
       remove)
         [ "${1:-}" = "-q" ] && shift

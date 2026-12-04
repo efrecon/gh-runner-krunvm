@@ -240,9 +240,9 @@ install_yq() {
 
   # checksums has one column per algorithm, in the order of
   # checksums_hashes_order, after the file name.
-  _iy_col=$(grep -nx 'SHA-256' "$_iy_tmp/order" | cut -d: -f1) || true
+  _iy_col=$(grep_lenient -nx 'SHA-256' "$_iy_tmp/order" | cut -d: -f1)
   [ -n "$_iy_col" ] || error "No SHA-256 in yq checksums"
-  _iy_sum=$(grep "^yq_linux_${_iy_arch} " "$_iy_tmp/checksums" | tr -s ' ' | cut -d' ' -f$((_iy_col + 1))) || true
+  _iy_sum=$(grep_lenient "^yq_linux_${_iy_arch} " "$_iy_tmp/checksums" | tr -s ' ' | cut -d' ' -f$((_iy_col + 1)))
   check_sha256 "$_iy_tmp/yq" "$_iy_sum"
 
   install -m 755 "$_iy_tmp/yq" /usr/local/bin/yq
@@ -267,7 +267,7 @@ install_pwsh() {
       dnf -y install libicu
       ;;
     ubuntu)
-      _ip_icu=$(apt-cache pkgnames libicu | grep -E '^libicu[0-9]+$' | sort -V | tail -n 1) || true
+      _ip_icu=$(apt-cache pkgnames libicu | grep_lenient -E '^libicu[0-9]+$' | sort -V | tail -n 1)
       [ -n "$_ip_icu" ] || error "No libicu package found"
       apt_install "$_ip_icu"
       ;;
@@ -286,7 +286,7 @@ install_pwsh() {
 
   # Lines are "<sha256> *<file>", in UTF-16 with a BOM and CRLF endings: keep
   # the ASCII characters only.
-  _ip_sum=$(tr -cd '0-9A-Za-z *._\n-' < "$_ip_tmp/hashes.sha256" | grep -F " *$_ip_file" | cut -d' ' -f1) || true
+  _ip_sum=$(tr -cd '0-9A-Za-z *._\n-' < "$_ip_tmp/hashes.sha256" | grep_lenient -F " *$_ip_file" | cut -d' ' -f1)
   check_sha256 "$_ip_tmp/$_ip_file" "$_ip_sum"
 
   _ip_dir=/opt/microsoft/powershell/${_ip_version%%.*}

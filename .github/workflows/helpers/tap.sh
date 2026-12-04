@@ -145,18 +145,20 @@ annotations() {
 # Print the path of the test file named $1 for annotations, relative to the
 # workspace, or nothing when it is missing or outside the workspace.
 test_file() {
-  case "$1" in
-    /*) _tf_file=$1;;
-    *) _tf_file=${TAP_TESTS%/}/$1;;
-  esac
+  if glob_match "$1" '/*'; then
+    _tf_file=$1
+  else
+    _tf_file=${TAP_TESTS%/}/$1
+  fi
   if [ -f "$_tf_file" ]; then
     _tf_file=$(cd -P -- "$(dirname -- "$_tf_file")" && pwd -P)/${_tf_file##*/}
     _tf_ws=$(cd -P -- "$TAP_WORKSPACE" && pwd -P)
-    case "$_tf_file" in
-      "$_tf_ws"/*) printf '%s' "${_tf_file#"$_tf_ws"/}";;
-    esac
+    _tf_rel=${_tf_file#"$_tf_ws"/}
+    if [ "$_tf_rel" != "$_tf_file" ]; then
+      printf '%s' "$_tf_rel"
+    fi
   fi
-  unset _tf_file _tf_ws
+  unset _tf_file _tf_ws _tf_rel
 }
 
 # Report the failed test named in FAILED, whose output is in OUTPUT: annotate it
@@ -167,8 +169,9 @@ report() {
   _rp_test=${FAILED#*:}
   _rp_file=$(test_file "$_rp_name")
   _rp_line=
-  if [ -n "$_rp_file" ]; then
-    _rp_line=$(grep -n -E "^${_rp_test}[[:space:]]*\(\)" "${TAP_WORKSPACE%/}/$_rp_file" | cut -d: -f1 | sed -n 1p) || true
+  # Tests are functions: other names cannot be found, and could break the regex.
+  if [ -n "$_rp_file" ] && ! glob_match "$_rp_test" '' '[0-9]*' '*[!A-Za-z0-9_]*'; then
+    _rp_line=$(grep_lenient -n -E "^${_rp_test}[[:space:]]*\(\)" "${TAP_WORKSPACE%/}/$_rp_file" | cut -d: -f1 | sed -n 1p)
   fi
   _rp_msg=$(last_lines "$OUTPUT" "$TAP_LINES")
   annotate "$TAP_TITLE: $_rp_test" "$_rp_file" "$_rp_line" "${_rp_msg:-Test failed}"

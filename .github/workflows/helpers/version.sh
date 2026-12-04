@@ -71,10 +71,9 @@ check_command curl
 # the tag page, as in docker/runner/install.sh, instead of using the rate-limited API.
 url=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://${VERSION_GITHUB}/${VERSION_PROJECT}/releases/latest")
 newest=${url##*/}
-case "$newest" in
-  v[0-9]*) ;;
-  *) error "Could not resolve latest version of ${VERSION_PROJECT}, got: '$newest'";;
-esac
+if ! glob_match "$newest" 'v[0-9]*'; then
+  error "Could not resolve latest version of ${VERSION_PROJECT}, got: '$newest'"
+fi
 info "Latest version of ${VERSION_PROJECT}: $newest"
 
 # Use the requested version, when one, once it is known to exist.
@@ -82,13 +81,10 @@ if [ -n "$VERSION_REQUESTED" ]; then
   version=v${VERSION_REQUESTED#v}
   # In globs, * matches anything, so first reject anything else than digits
   # and dots after the v, then require three dot-separated numbers.
-  case "${version#v}" in
-    *[!0-9.]* | *..* | .* | *. | *.*.*.*) error "Invalid version: '$VERSION_REQUESTED', expected e.g. v2.338.2";;
-  esac
-  case "$version" in
-    v[0-9]*.[0-9]*.[0-9]*) ;;
-    *) error "Invalid version: '$VERSION_REQUESTED', expected e.g. v2.338.2";;
-  esac
+  if glob_match "${version#v}" '*[!0-9.]*' '*..*' '.*' '*.' '*.*.*.*' ||
+      ! glob_match "$version" 'v[0-9]*.[0-9]*.[0-9]*'; then
+    error "Invalid version: '$VERSION_REQUESTED', expected e.g. v2.338.2"
+  fi
   if ! curl -fsSL -o /dev/null "https://${VERSION_GITHUB}/${VERSION_PROJECT}/releases/tag/${version}"; then
     error "No release ${version} in ${VERSION_PROJECT}"
   fi

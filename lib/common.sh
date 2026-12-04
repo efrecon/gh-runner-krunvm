@@ -34,11 +34,35 @@ to_lower() {
   fi
 }
 
+# Succeed when the string $1 matches at least one of the glob patterns in $2...
+glob_match() {
+  _gm_str=$1
+  shift
+  for _gm_pat; do
+    # shellcheck disable=SC2254 # unquoted on purpose, so the pattern is a glob
+    case "$_gm_str" in
+      $_gm_pat) unset _gm_str _gm_pat; return 0;;
+    esac
+  done
+  unset _gm_str _gm_pat
+  return 1
+}
+
+# grep that also succeeds when no line matches, but still fails on errors.
+grep_lenient() { grep "$@" || [ "$?" -eq 1 ]; }
+
+# Print the value of the first key named $2 in the TOML file $1, whatever its
+# table, without its quotes or trailing comment. Print nothing when absent.
+toml_value() {
+  sed -n "s/^[[:space:]]*${2}[[:space:]]*=[[:space:]]*//p" "$1" |
+    sed -n 1p |
+    sed -e 's/^"\([^"]*\)".*/\1/' -e t \
+        -e "s/^'\([^']*\)'.*/\1/" -e t \
+        -e 's/[[:space:]]*#.*//' -e 's/[[:space:]]*$//'
+}
+
 is_true() {
-  case "$(to_lower "${1:-}")" in
-    1 | true | yes | y | on | t) return 0;;
-    *) return 1;;
-  esac
+  glob_match "$(to_lower "${1:-}")" '1' 'true' 'yes' 'y' 'on' 't'
 }
 
 # Print a random string of alphanumerical characters, of the length passed as

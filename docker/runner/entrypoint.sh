@@ -331,10 +331,11 @@ docker_daemon() {
     # to be able to access the socket.
     chgrp "docker" /var/run/docker.sock
     chmod g+rw /var/run/docker.sock
-    # Forwards podman's log file (picked containers.conf)
-    logpath=$({ grep "^events_logfile_path" "$RUNNER_CONTAINERS_CONF" || true; }|
-              cut -d = -f 2|
-              sed -E -e 's/^\s//g' -e 's/\s$//g' -e 's/^"//g' -e 's/"$//g')
+    # Forwards podman's log file (picked containers.conf), when configured.
+    logpath=
+    if [ -f "$RUNNER_CONTAINERS_CONF" ]; then
+      logpath=$(toml_value "$RUNNER_CONTAINERS_CONF" events_logfile_path)
+    fi
     [ -n "$logpath" ] && sublog "$logpath" podmand &
   elif [ -n "$dockerd" ]; then
     # For docker, the user must be in the docker group to access the daemon.
@@ -354,20 +355,29 @@ docker_daemon() {
 # and GitHub forces the removal of runners, busy or not.
 runner_busy() {
   # PIDs of the runner, and of its descendants, padded with spaces for matching.
-  _tree=" $(ps_tree "$RUNNER_PID" | tr '\n' ' ') "
+  _rb_tree=" $(ps_tree "$RUNNER_PID" | tr '\n' ' ') "
   # Capture first: reading ps through a pipe and leaving the loop early could
   # kill ps with SIGPIPE, and fail the pipeline under pipefail.
-  _procs=$(ps -A -o pid,args 2>/dev/null) || return 1
-  while read -r _pid _args; do
-    case "$_tree" in
-      *" $_pid "*)
-        case "$_args" in
-          *Runner.Worker*) return 0;;
-        esac;;
-    esac
+  if ! _rb_procs=$(ps -A -o pid,args 2>/dev/null); then
+    unset _rb_tree _rb_procs
+    return 1
+  fi
+  _rb_busy=1
+  while read -r _rb_pid _rb_args; do
+    # PIDs are numbers, never glob characters.
+    if glob_match "$_rb_tree" "* $_rb_pid *" && glob_match "$_rb_args" '*Runner.Worker*'; then
+      _rb_busy=0
+      break
+    fi
   done <<EOF
-$_procs
+$_rb_procs
 EOF
+  unset _rb_tree _rb_procs _rb_pid _rb_args
+  if [ "$_rb_busy" = 0 ]; then
+    unset _rb_busy
+    return 0
+  fi
+  unset _rb_busy
   return 1
 }
 

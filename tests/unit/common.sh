@@ -24,6 +24,54 @@ test_is_true_rejects_falsy() {
   done
 }
 
+test_glob_match() {
+  glob_match "runner.sh" '*.sh' || fail "*.sh should match"
+  glob_match "runner.sh" '*.txt' '*.sh' || fail "the second pattern should match"
+  if glob_match "runner.sh" '*.txt' 'r'; then fail "no pattern should match"; fi
+  if glob_match "runner.sh"; then fail "no pattern should never match"; fi
+  glob_match "" '' || fail "the empty pattern should match the empty string"
+  if glob_match "x" ''; then fail "the empty pattern should only match the empty string"; fi
+  glob_match "a1" '[a-z][0-9]' || fail "character classes should match"
+  if glob_match "1a" '[!0-9]*'; then fail "negated classes should not match"; fi
+}
+
+test_glob_match_patterns_are_not_expanded() {
+  # Files in the current directory must not replace the patterns.
+  : > "$TEST_TMP/a.sh"
+  glob_match "b.sh" '*.sh' || fail "*.sh should match, whatever files exist"
+  glob_match "*" '[*]' || fail "a bracketed star should match a star only"
+  if glob_match "x" '[*]'; then fail "a bracketed star should not match other characters"; fi
+}
+
+test_grep_lenient() {
+  printf 'a=1\nb=2\n' > "$TEST_TMP/kv"
+  assert_eq "b=2" "$(grep_lenient '^b=' "$TEST_TMP/kv")"
+  assert_eq "" "$(grep_lenient '^c=' "$TEST_TMP/kv")" "no match prints nothing"
+  grep_lenient -q '^c=' "$TEST_TMP/kv" || fail "no match should succeed"
+  if grep_lenient '^a=' "$TEST_TMP/missing" 2>/dev/null; then fail "a missing file should fail"; fi
+}
+
+test_toml_value() {
+  conf=$TEST_TMP/conf.toml
+  printf '[engine]\nevents_logfile_path = "/var/log/a.log"\n' > "$conf"
+  assert_eq "/var/log/a.log" "$(toml_value "$conf" events_logfile_path)" "double quotes"
+  printf '  events_logfile_path\t=  "/var/log/a b.log"  # comment\n' > "$conf"
+  assert_eq "/var/log/a b.log" "$(toml_value "$conf" events_logfile_path)" "indented, tabs, comment"
+  printf "events_logfile_path='/var/log/a=b.log'\n" > "$conf"
+  assert_eq "/var/log/a=b.log" "$(toml_value "$conf" events_logfile_path)" "single quotes, = in the value"
+  printf 'events_logfile_path = /var/log/a.log # bare\n' > "$conf"
+  assert_eq "/var/log/a.log" "$(toml_value "$conf" events_logfile_path)" "bare value"
+  printf 'events_logfile_path = "/first"\nevents_logfile_path = "/second"\n' > "$conf"
+  assert_eq "/first" "$(toml_value "$conf" events_logfile_path)" "first key only"
+  printf '# events_logfile_path = "/x"\nevents_logfile_path_max_size = "1m"\n' > "$conf"
+  assert_eq "" "$(toml_value "$conf" events_logfile_path)" "comments and longer keys do not match"
+}
+
+test_toml_value_of_shipped_containers_conf() {
+  assert_eq "/var/log/podmand.log" \
+    "$(toml_value "$REPO_ROOTDIR/docker/base/root/etc/containers/containers.conf" events_logfile_path)"
+}
+
 test_to_lower_argument_and_stdin() {
   assert_eq "hello world" "$(to_lower "HeLLo WORLD")"
   assert_eq "abc" "$(printf 'ABC\n' | to_lower)"

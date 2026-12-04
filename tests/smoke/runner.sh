@@ -180,6 +180,15 @@ test_msb_prunes_old_images() {
   assert_eq 1 "$(grep -c '^image remove' "$TEST_TMP/msb.log")" "pruned once, for the new image only"
 }
 
+# Pruning is retried before next runner when images cannot be listed.
+test_msb_failed_prune_is_retried() {
+  PATH="$TESTS_ROOTDIR/fixtures/msb:$TESTS_ROOTDIR/fixtures/curl:$PATH"
+  FAKE_MSB_LIST_FAILS=1
+  export FAKE_MSB_LIST_FAILS
+  RUNNER_RUNTIME=msb RUNNER_KEEP=1 run_runner -i ghcr.io/o/i:latest -r 2 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_eq 2 "$(grep -c '^image list' "$TEST_TMP/msb.log")" "listing retried before every runner"
+}
+
 # Start runner.sh in the background, as run_runner does. Its PID is in
 # RUNNER_SH_PID, and it is killed at the end of the test.
 start_runner() {

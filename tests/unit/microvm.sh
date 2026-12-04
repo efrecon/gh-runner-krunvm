@@ -73,6 +73,16 @@ test_run_msb_relays_entrypoint_output_and_status() {
   assert_contains "$TEST_TMP/msb.log" "stop -f vm" "sandbox stopped even on failure"
 }
 
+# return only takes 0-255: a larger exit code must not wrap to a success.
+test_run_msb_fails_on_exit_codes_above_255() {
+  use_fake_msb
+  FAKE_MSB_EXEC_STATUS=256
+  export FAKE_MSB_EXEC_STATUS
+  status=0
+  microvm_run -n vm -e /ep -- img > /dev/null 2>&1 || status=$?
+  assert_eq 1 "$status" "exit code 256 of the entrypoint"
+}
+
 # msb logs interrupted, e.g. ctrl+c: the entrypoint still runs, and must be
 # left to the caller to terminate (microvm_stop), so it can clean up.
 test_run_msb_leaves_running_entrypoint_when_interrupted() {
@@ -438,6 +448,17 @@ test_prune_disabled_or_not_applicable() {
   microvm_runtime podman
   microvm_prune ghcr.io/o/i@sha256:d4 1
   assert_not_contains "$TEST_TMP/podman.log" "image"
+}
+
+# A partial list could hold old images only, and remove the ones to keep.
+test_prune_nothing_when_listing_fails() {
+  use_fake_msb
+  microvm_runtime msb
+  seed_msb_images
+  FAKE_MSB_LIST_FAILS=1
+  export FAKE_MSB_LIST_FAILS
+  if microvm_prune ghcr.io/o/i@sha256:d4 1; then fail "failing to list should be reported"; fi
+  assert_eq 6 "$(count_lines "$TEST_TMP/msb.images")" "nothing removed"
 }
 
 # Token endpoints may answer with token, access_token, or both.

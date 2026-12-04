@@ -141,24 +141,22 @@ microvm_list() {
 _msb_volume() {
   _src=${1%%:*}
   _rest=${1#*:}
-  case "$_src" in
-    /*) ;;
-    *)
-      if [ -e "$_src" ]; then
-        _src="$(pwd -P)/${_src#./}"
-      else
-        warn "Mount source '$_src' is not a host path, msb will use it as a named volume"
-      fi
-      ;;
-  esac
+  if ! glob_match "$_src" '/*'; then
+    if [ -e "$_src" ]; then
+      _src="$(pwd -P)/${_src#./}"
+    else
+      warn "Mount source '$_src' is not a host path, msb will use it as a named volume"
+    fi
+  fi
   _dst=${_rest%%:*}
   _opts=
   if [ "$_rest" != "$_dst" ]; then
     for _opt in $(printf %s\\n "${_rest#*:}" | tr ',' ' '); do
-      case "$_opt" in
-        z|Z) debug "Dropping unsupported mount option '$_opt' for msb";;
-        *) _opts="${_opts:+"${_opts},"}$_opt";;
-      esac
+      if glob_match "$_opt" 'z' 'Z'; then
+        debug "Dropping unsupported mount option '$_opt' for msb"
+      else
+        _opts="${_opts:+"${_opts},"}$_opt"
+      fi
     done
   fi
   printf %s:%s%s\\n "$_src" "$_dst" "${_opts:+":$_opts"}"
@@ -359,10 +357,12 @@ microvm_run() {
       else
         # The job has ended, or the sandbox was stopped, and the job is gone.
         _code=$(_msb_job "$KRUNVM_RUNNER_NAME" "$_job" exit_code || true)
-        case "$_code" in
-          "" | *[!0-9]*) _status=1;;
-          *) _status=$_code;;
-        esac
+        # return only takes 0-255: larger codes could wrap to a success.
+        if glob_match "$_code" '' '*[!0-9]*' || ! [ "$_code" -le 255 ] 2>/dev/null; then
+          _status=1
+        else
+          _status=$_code
+        fi
         # The sandbox idles once the entrypoint has ended. Stop it, so that it
         # ends as with msb run. Nothing runs in it anymore: there is no need to
         # wait. It might also already be stopped or removed.
@@ -567,7 +567,7 @@ _microvm_http_status() {
 # nothing, without failing, when the header is absent.
 _microvm_http_header() {
   _microvm_http_last "$1" |
-    { grep -i "^${2}:" || true; } |
+    grep_lenient -i "^${2}:" |
     sed -n 1p |
     sed 's/^[^:]*:[[:space:]]*//'
 }
@@ -584,38 +584,33 @@ microvm_resolve() {
     error "No image name specified"
   fi
 
-  case "$1" in
-    *@*) printf %s\\n "$1"; return 0;;
-  esac
+  if glob_match "$1" '*@*'; then
+    printf %s\\n "$1"
+    return 0
+  fi
 
   # Split the reference into name and tag. The tag is after the last colon of
   # the last path component, other colons separate the port of the registry.
   _name=$1
   _tag=latest
-  case "${1##*/}" in
-    *:*) _tag=${1##*:}; _name=${1%:*};;
-  esac
+  if glob_match "${1##*/}" '*:*'; then
+    _tag=${1##*:}
+    _name=${1%:*}
+  fi
 
   # The registry is the first path component, when it looks like a host.
   # Otherwise, this is an image at the Docker Hub.
   _registry=docker.io
   _repo=$_name
-  case "$_name" in
-    */*)
-      case "${_name%%/*}" in
-        *.* | *:* | localhost)
-          _registry=${_name%%/*}
-          _repo=${_name#*/}
-          ;;
-      esac
-      ;;
-  esac
+  if glob_match "$_name" '*/*' && glob_match "${_name%%/*}" '*.*' '*:*' 'localhost'; then
+    _registry=${_name%%/*}
+    _repo=${_name#*/}
+  fi
   if [ "$_registry" = "docker.io" ]; then
     _registry=registry-1.docker.io
-    case "$_repo" in
-      */*) ;;
-      *) _repo=library/$_repo;;
-    esac
+    if ! glob_match "$_repo" '*/*'; then
+      _repo=library/$_repo
+    fi
   fi
 
   # HEAD the manifest of the tag. Accept multi-platform indices first, so the
@@ -661,16 +656,13 @@ microvm_resolve() {
 
   _status=$(_microvm_http_status "$_headers")
   _digest=$(_microvm_http_header "$_headers" "docker-content-digest")
-  case "$_status:$_digest" in
-    200:sha256:*)
-      debug "$1 resolves to $_digest"
-      printf '%s@%s\n' "$_name" "$_digest"
-      ;;
-    *)
-      warn "Cannot resolve digest of $1 (HTTP status: '${_status:-none}'), using it as is"
-      printf %s\\n "$1"
-      ;;
-  esac
+  if glob_match "$_status:$_digest" '200:sha256:*'; then
+    debug "$1 resolves to $_digest"
+    printf '%s@%s\n' "$_name" "$_digest"
+  else
+    warn "Cannot resolve digest of $1 (HTTP status: '${_status:-none}'), using it as is"
+    printf %s\\n "$1"
+  fi
 }
 
 # Remove old images of the repository of the digest-pinned reference passed as
@@ -679,43 +671,46 @@ microvm_resolve() {
 # are kept, the reference itself always included. 0 keeps everything. Images
 # still used by sandboxes are kept: msb refuses to remove them, and this is
 # retried at next prune. Only for msb, other runtimes keep one image per tag.
+# Returns 1 when images cannot be listed, so the caller can retry later.
 microvm_prune() {
   [ -z "$KRUNVM_RUNNER_RUNTIME" ] && microvm_runtime
   [ "$KRUNVM_RUNNER_RUNTIME" = "msb" ] || return 0
-  case "$1" in
-    *@sha256:*) ;;
-    *) return 0;;
-  esac
+  glob_match "$1" '*@sha256:*' || return 0
   [ "${2:-0}" -gt 0 ] || return 0
 
-  _name=${1%@*}
-  _kept=1
+  _mp_name=${1%@*}
+  _mp_kept=1
   # Print the pull time and reference of all cached images, newest first, and
-  # remove the ones of the same repository beyond the ones to keep. Failing to
-  # list images is not an error: pruning will be retried next time.
-  { msb image list --format json || true; } |
+  # remove the ones of the same repository beyond the ones to keep.
+  if ! _mp_images=$(msb image list --format json); then
+    debug "Cannot list images, not pruning"
+    unset _mp_name _mp_kept _mp_images
+    return 1
+  fi
+  printf '%s\n' "$_mp_images" |
     awk '
       /"created_at"/ { c = $0; sub(/^[^:]*:[[:space:]]*"/, "", c); sub(/".*/, "", c) }
       /"reference"/  { r = $0; sub(/^[^:]*:[[:space:]]*"/, "", r); sub(/".*/, "", r) }
       /}/            { if (r != "") print c, r; c = ""; r = "" }
     ' |
     sort -r |
-    while read -r _ _ref; do
-      case "$_ref" in
+    while read -r _ _mp_ref; do
+      case "$_mp_ref" in
         "$1") continue;;
-        "${_name}@sha256:"*) ;;
+        "${_mp_name}@sha256:"*) ;;
         *) continue;;
       esac
-      if [ "$_kept" -lt "$2" ]; then
-        _kept=$((_kept+1))
+      if [ "$_mp_kept" -lt "$2" ]; then
+        _mp_kept=$((_mp_kept+1))
         continue
       fi
-      if msb image remove -q "$_ref" >/dev/null 2>&1; then
-        verbose "Removed old image $_ref"
+      if msb image remove -q "$_mp_ref" >/dev/null 2>&1; then
+        verbose "Removed old image $_mp_ref"
       else
-        debug "Could not remove old image $_ref, probably still in use"
+        debug "Could not remove old image $_mp_ref, probably still in use"
       fi
     done
+  unset _mp_name _mp_kept _mp_images _mp_ref
 }
 
 microvm_cleanup() {
