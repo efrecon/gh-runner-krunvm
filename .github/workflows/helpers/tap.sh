@@ -35,6 +35,9 @@ TAP_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 # Number of last output lines of a failed test in the summary
 : "${TAP_DETAILS:=200}"
 
+# Maximum size of the summary file in bytes, GitHub refuses more than 1 MiB
+: "${TAP_BYTES:=1000000}"
+
 # Workspace that annotated files are relative to
 : "${TAP_WORKSPACE:="${GITHUB_WORKSPACE:-$PWD}"}"
 
@@ -46,10 +49,12 @@ done
 # shellcheck disable=SC2034 # Used in sourced scripts
 KRUNVM_RUNNER_DESCR="Copy the TAP output of tests/run.sh from stdin to stdout, summarise it and annotate failures for GitHub"
 
-while getopts ":a:d:l:m:n:s:t:vh" opt; do
+while getopts ":a:b:d:l:m:n:s:t:vh" opt; do
   case "$opt" in
     a) # Annotate failed tests: true or false
       TAP_ANNOTATE="$OPTARG";;
+    b) # Maximum size of the summary file in bytes
+      TAP_BYTES="$OPTARG";;
     d) # Directory that the test files in the TAP output are relative to
       TAP_TESTS="$OPTARG";;
     l) # Where to send logs
@@ -171,15 +176,22 @@ report() {
     printf '<details><summary><code>%s</code></summary>\n\n<pre>\n' "$(printf '%s' "$FAILED" | escape_html)"
     last_lines "$OUTPUT" "$TAP_DETAILS" | escape_html
     printf '</pre>\n\n</details>\n\n'
-  } >> "$DETAILS"
+  } > "$BLOCK"
+  # Keep 1 KiB for the headline and the note about failures left out.
+  _rp_size=$(( $(wc -c < "$DETAILS") + $(wc -c < "$BLOCK") + SUMMARY_SIZE + 1024 ))
+  if [ "$_rp_size" -le "$TAP_BYTES" ]; then
+    cat "$BLOCK" >> "$DETAILS"
+  else
+    LEFT_OUT=$((LEFT_OUT + 1))
+  fi
   : > "$OUTPUT"
   FAILED=
-  unset _rp_name _rp_test _rp_file _rp_line _rp_msg
+  unset _rp_name _rp_test _rp_file _rp_line _rp_msg _rp_size
 }
 
 
 main() {
-  for _m_num in "$TAP_LINES" "$TAP_DETAILS" "$TAP_ANNOTATIONS"; do
+  for _m_num in "$TAP_LINES" "$TAP_DETAILS" "$TAP_ANNOTATIONS" "$TAP_BYTES"; do
     [ "$_m_num" -gt 0 ] 2>/dev/null || error 'Line and annotation counts must be positive integers: %s' "$_m_num"
   done
 
@@ -187,8 +199,14 @@ main() {
   # failures.
   OUTPUT=$(mktemp)
   DETAILS=$(mktemp)
+  BLOCK=$(mktemp)
   ANNOTATIONS=$(mktemp)
-  trap 'rm -f "$OUTPUT" "$DETAILS" "$ANNOTATIONS"' EXIT
+  trap 'rm -f "$OUTPUT" "$DETAILS" "$BLOCK" "$ANNOTATIONS"' EXIT
+  SUMMARY_SIZE=0
+  if [ -n "$TAP_SUMMARY" ] && [ -f "$TAP_SUMMARY" ]; then
+    SUMMARY_SIZE=$(wc -c < "$TAP_SUMMARY" | tr -d ' ')
+  fi
+  LEFT_OUT=0
 
   FAILED=
   _m_total=0
@@ -247,6 +265,9 @@ main() {
     {
       printf '### %s\n\n' "$_m_headline"
       cat "$DETAILS"
+      if [ "$LEFT_OUT" -gt 0 ]; then
+        printf '%d failed test(s) left out to keep the summary small, see the log of the job.\n' "$LEFT_OUT"
+      fi
     } >> "$TAP_SUMMARY"
   fi
   verbose '%s' "$_m_headline"

@@ -319,6 +319,22 @@ test_tap_escapes_and_limits_summary() {
   grep -qx 'line 53' "$TEST_TMP/summary" || fail "line 53 should be kept"
 }
 
+test_tap_limits_summary_size() {
+  {
+    for i in 1 2 3; do
+      printf 'not ok %d - unit/a.sh:test_%d\n' "$i" "$i"
+      j=1
+      while [ "$j" -le 20 ]; do printf '#   output line %d of test %d\n' "$j" "$i"; j=$((j + 1)); done
+    done
+    printf '1..3\n'
+  } > "$TEST_TMP/tap"
+  printf 'earlier content\n' > "$TEST_TMP/summary"
+  if tap -b 2000; then fail "tap.sh should fail on failed tests"; fi
+  assert_eq 1 "$(grep -c '<details>' "$TEST_TMP/summary")" "only the failures that fit"
+  assert_contains "$TEST_TMP/summary" "2 failed test(s) left out to keep the summary small"
+  [ "$(wc -c < "$TEST_TMP/summary")" -le 2000 ] || fail "summary larger than the budget"
+}
+
 test_tap_fails_when_tests_do_not_finish() {
   printf 'ok 1 - unit/a.sh:test_a\n' > "$TEST_TMP/tap"
   if tap -a true; then fail "tap.sh should fail without a plan"; fi
@@ -340,7 +356,7 @@ test_tap_fails_without_tests() {
 
 test_tap_rejects_invalid_counts() {
   : > "$TEST_TMP/tap"
-  for opt in -n -m; do
+  for opt in -n -m -b; do
     for n in 0 -1 x; do
       if tap "$opt" "$n"; then fail "tap.sh should reject $opt $n"; fi
       assert_contains "$TEST_TMP/err" "positive integers"
