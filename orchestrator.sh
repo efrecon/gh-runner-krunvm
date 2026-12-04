@@ -36,8 +36,8 @@ for module in common env microvm; do
   . "$ORCHESTRATOR_ROOTDIR/lib/$module.sh"
 done
 
-# Secrets go to runner.sh only, not to the commands run from here on, e.g.
-# while reading the env files.
+# Prevent already exported secrets to leak further down the process tree. Will
+# only reach the runner process.
 unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
 
 # Colon-separated directories where to look for env files. Environment only.
@@ -51,6 +51,7 @@ unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
 # the files. Options are not parsed yet: log as per the environment.
 KRUNVM_RUNNER_LOG=${ORCHESTRATOR_LOG:-2}
 KRUNVM_RUNNER_VERBOSE=${ORCHESTRATOR_VERBOSE:-0}
+
 # Variables already set take precedence over the files: they come from the
 # environment, secrets included once unexported, or are internal and never
 # read, e.g. ORCHESTRATOR_ROOTDIR, which locates the runner.sh to run.

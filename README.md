@@ -21,74 +21,6 @@ The project will create [microVMs][microvm] using either [msb], [krunvm] or [kru
   [podman]: https://github.com/containers/podman
   [demo]: https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/demo/demo.gif
 
-## Installation
-
-Each [release][releases] has an archive with the scripts that run on the host,
-i.e. the [orchestrator] and the [runner], and their libraries.
-The [installer] downloads the archive of a release and checks it against its `SHA256SUMS`.
-It then extracts it into a directory, or installs it onto the PATH.
-It ends by printing the version of the installed scripts.
-
-  [releases]: https://github.com/efrecon/gh-runner-krunvm/releases
-  [orchestrator]: ./orchestrator.sh
-  [runner]: ./runner.sh
-  [installer]: ./install/install.sh
-
-### Into a directory
-
-Give the target directory as an argument:
-
-```bash
-set -o pipefail
-curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
-  sh -s -- "$HOME/gh-runner-krunvm"
-```
-
-`pipefail` makes a failed download fail the command, since `sh` succeeds on empty input.
-The target directory is created when it does not exist.
-The installer uses `sudo` when it cannot write there, e.g. for `/opt/gh-runner-krunvm`.
-`-n` is a dry run: it downloads and checks the release, but only logs what it would change on disk.
-Pass `-r v1.2.0` before the directory to install another release, and `-h` to list all options:
-
-```bash
-set -o pipefail
-curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
-  sh -s -- -r v1.2.0 /opt/gh-runner-krunvm
-```
-
-### On the PATH
-
-With `-i`, the directory is optional and the scripts are linked as `ghr-orchestrator` and `ghr-runner`.
-`ghr` stands for GitHub runner, and `INSTALL_CMD_PREFIX` changes it.
-The installer warns when the PATH does not find the links.
-For a user, the release goes to `$XDG_DATA_HOME/gh-runner-krunvm` and the links to `$XDG_BIN_HOME`,
-i.e. `~/.local/share/gh-runner-krunvm` and `~/.local/bin` by default.
-As root, they go to `/usr/local/share/gh-runner-krunvm` and `/usr/local/bin`, or under `INSTALL_PREFIX`:
-
-```bash
-set -o pipefail
-curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
-  sh -s -- -i
-```
-
-### Without the installer
-
-Download the archive and its `SHA256SUMS`, check them, and extract the archive:
-
-```bash
-VERSION=v1.0.0  # Replace with the latest release
-URL=https://github.com/efrecon/gh-runner-krunvm/releases/download/$VERSION
-curl -fsSLO "$URL/gh-runner-krunvm-$VERSION.tar.gz"
-curl -fsSLO "$URL/SHA256SUMS"
-# On macOS, use shasum -a 256 -c instead of sha256sum -c
-sha256sum -c SHA256SUMS && tar -xzf "gh-runner-krunvm-$VERSION.tar.gz"
-cd "gh-runner-krunvm-$VERSION"
-```
-
-### Version
-
-`./orchestrator.sh -V` and `./runner.sh -V` print the version of the release.
-They print `dev` from a clone of this repository.
 
 ## Example
 
@@ -121,7 +53,165 @@ while variables starting with `RUNNER_` will affect the behaviour of each [runne
 
   [github-token]: #github-token
 
-### Configuration Files
+
+## Features
+
+- Fully isolated GitHub [runners] on your [infrastructure][self], through microVM.
+- container-like experience: microVMs boot quickly.
+- No special network configuration
+- Ephemeral runners, i.e. will start from a pristine "empty" state at each run.
+- Secrets isolation to avoid leaking to workflows.
+- Run on amd64 and arm64 platforms, probably able to run on macOS with [msb].
+- Standard "medium-sized" base OS installations (node, python, PowerShell, dev tools, etc.)
+- Run on top of any OCI image -- base "OS" separated from runner installation.
+- Support for registration at the repository, organisation and enterprise level.
+- Support for github.com, but also local installations of the forge.
+- Ability to mount local directories to cache local runner-based requirements or critical software tools.
+- Good compatibility with the regular GitHub [runners]: same user ID, member of the `docker` group,
+  password-less `sudo`, etc.
+- Supports [msb] ([microsandbox][msb]), [krunvm] or the [krun][crun] runtime under [podman].
+  When no runtime is specified, `msb` is preferred when available.
+- In theory, the main [ubuntu] and [fedora] images should be able to be used
+  in more traditional container-based solutions -- perhaps [sysbox]?
+  Reports and/or changes are welcome.
+- Relaying of the container daemon logs to provide for improved debugging of complex workflows.
+- Reads [configuration](#configuration-files) to store configuration in `git` and/or hide secrets.
+- Prevents secrets to leak into sub-processes.
+- [Automated](.github/workflows/release.yml) [releases] with download checksums.
+- Comes with an [installer](#installation), user- or host- level.
+
+[sysbox]: https://github.com/nestybox/sysbox
+[releases]: https://github.com/efrecon/gh-runner-krunvm/releases
+
+
+## Installation
+
+Each [release] has an archive with the scripts that run on the host,
+i.e. the [orchestrator] and the [runner], and their libraries.
+The [installer] downloads the archive of a release and checks it against its `SHA256SUMS`.
+It then extracts it into a directory, or installs it onto the PATH.
+It ends by printing the version of the installed scripts.
+
+  [orchestrator]: ./orchestrator.sh
+  [runner]: ./runner.sh
+  [installer]: ./install/install.sh
+
+### Into a directory
+
+Give the target directory as an argument:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
+  sh -s -- "$HOME/gh-runner-krunvm"
+```
+
+The target directory is created when it does not exist.
+The installer uses `sudo` when it cannot write there, e.g. for `/opt/gh-runner-krunvm`.
+`-n` is a dry run: it downloads and checks the release, but only logs what it would change on disk.
+Pass `-r v1.2.0` before the directory to install another release, and `-h` to list all options:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
+  sh -s -- -r v1.2.0 /opt/gh-runner-krunvm
+```
+
+### On the PATH
+
+With `-i`, the directory is optional and the scripts are linked as `ghr-orchestrator` and `ghr-runner`.
+`ghr` stands for "GitHub runner", set `INSTALL_CMD_PREFIX` to change it.
+The installer warns when the PATH does not find the links.
+For a user, the release goes to `$XDG_DATA_HOME/gh-runner-krunvm` and the links to `$XDG_BIN_HOME`,
+i.e. `~/.local/share/gh-runner-krunvm` and `~/.local/bin` by default.
+As root, they go to `/usr/local/share/gh-runner-krunvm` and `/usr/local/bin`, or under `INSTALL_PREFIX`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
+  sh -s -- -i
+```
+
+When installing with `-i`, use `ghr-orchestrator` in all [examples](#example).
+
+### Without the installer
+
+Download the archive and its `SHA256SUMS`, check them, and extract the archive:
+
+```bash
+VERSION=v1.0.0  # Replace with the latest release
+URL=https://github.com/efrecon/gh-runner-krunvm/releases/download/$VERSION
+curl -fsSLO "$URL/gh-runner-krunvm-$VERSION.tar.gz"
+curl -fsSLO "$URL/SHA256SUMS"
+# On macOS, use shasum -a 256 -c instead of sha256sum -c
+sha256sum -c SHA256SUMS && tar -xzf "gh-runner-krunvm-$VERSION.tar.gz"
+cd "gh-runner-krunvm-$VERSION"
+```
+
+### Version
+
+`./orchestrator.sh -V` and `./runner.sh -V` print the version of the release.
+They print `dev` from a clone of this repository.
+
+
+## Requirements
+
+This project is coded in pure POSIX shell and has only been tested on Linux.
+The images are automatically [built] both for amd64 and arm64.
+On macOS, only [msb] is supported, on Apple Silicon: podman runs containers in a Linux VM of its own,
+and [krunvm] is used behind `buildah unshare`, which requires Linux.
+CI runs the tests of the scripts that run on the host on macOS, but no runner has been run there yet.
+Reports and PRs are welcome.
+
+Apart from the standard UNIX binary utilities, you will need the following installed on the host.
+Installation is easiest on Fedora (see original [issue] for installation on older versions).
+
+- `curl`
+- `jq`
+- A compatible runtime, i.e. either (in order of preference when auto-detecting):
+  - [`msb`][msb], the microsandbox CLI, version 0.7.9 or later.
+    Avoid versions 0.8.2 and 0.8.3:
+    they cannot pull images pinned to the digest of a multi-platform index, as runners are.
+  - `krun` and [`podman`][podman].
+  - `krunvm`, its [requirements] and `buildah`
+
+Note: When opting for `msb` or `krunvm`, you do not need `podman`.
+
+With `msb`, sandboxes are created with `--net public`.
+Jobs, which may be untrusted, can only reach the public internet, not hosts on private networks nor the host itself.
+Set the `KRUNVM_RUNNER_MSB_NET` environment variable to another profile to widen this,
+e.g. `public,private` to also reach LAN hosts such as internal registries.
+`all` also exposes the services of the host: avoid it unless you trust all jobs.
+
+  [built]: https://github.com/efrecon/gh-runner-krunvm/blob/main/.github/workflows/images.yml
+  [issue]: https://github.com/efrecon/gh-runner-krunvm/issues/22
+  [requirements]: https://github.com/containers/krunvm#installation
+
+
+## GitHub Token
+
+The [runner] script requires a [PAT][pat] to register the runners at the principal.
+The token is only used to request short-lived tokens from the repository, organisation or enterprise:
+a [registration token][register] to register runners, and a [remove token][remove] to unregister them.
+Both require the same permissions.
+Its owner must be an administrator of the principal.
+Give the token the following permissions, depending on the scope (`-s`) of the runners.
+Nothing else is needed.
+
+| Scope        | Classic token               | Fine-grained token                                              |
+|--------------|-----------------------------|-----------------------------------------------------------------|
+| `repo`       | `repo`                      | Repository permissions: *Administration*, read and write        |
+| `org`        | `admin:org`                 | Organization permissions: *Self-hosted runners*, read and write |
+| `enterprise` | `manage_runners:enterprise` | Not supported, use a classic token                              |
+
+With a fine-grained token, choose the organisation or the owner of the repository as the *resource owner*.
+Restrict access to the repository when using the `repo` scope.
+The organisation might require fine-grained tokens to be approved before they can be used.
+*Metadata* read access is always included.
+
+  [pat]: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
+  [register]: https://docs.github.com/en/rest/actions/self-hosted-runners#create-a-registration-token-for-a-repository
+  [remove]: https://docs.github.com/en/rest/actions/self-hosted-runners#create-a-remove-token-for-a-repository
+
+
+## Configuration Files
 
 The [orchestrator] reads `ORCHESTRATOR_` and `RUNNER_` variables from env files before parsing its options.
 It looks for `gh-runner-krunvm.env`, then `.gh-runner-krunvm.env`,
@@ -154,62 +244,6 @@ RUNNER_PAT=ghp_XXXX
 - Reading files happens before options are parsed, so `-v` does not log which files are read.
   Set `ORCHESTRATOR_VERBOSE=1` in the environment for that.
 
-## Features
-
-- Fully isolated GitHub [runners] on your [infrastructure][self], through microVM.
-- container-like experience: microVMs boot quickly.
-- No special network configuration
-- Ephemeral runners, i.e. will start from a pristine "empty" state at each run.
-- Secrets isolation to avoid leaking to workflows.
-- Run on amd64 and arm64 platforms, probably able to run on macOS with [msb].
-- Standard "medium-sized" base OS installations (node, python, PowerShell, dev tools, etc.)
-- Run on top of any OCI image -- base "OS" separated from runner installation.
-- Support for registration at the repository, organisation and enterprise level.
-- Support for github.com, but also local installations of the forge.
-- Ability to mount local directories to cache local runner-based requirements or critical software tools.
-- Good compatibility with the regular GitHub [runners]: same user ID, member of the `docker` group,
-  password-less `sudo`, etc.
-- Supports [msb] ([microsandbox][msb]), [krunvm] or the [krun][crun] runtime under [podman].
-  When no runtime is specified, `msb` is preferred when available.
-- In theory, the main [ubuntu] and [fedora] images should be able to be used
-  in more traditional container-based solutions -- perhaps [sysbox]?
-  Reports and/or changes are welcome.
-- Relaying of the container daemon logs to provide for improved debugging of complex workflows.
-
-[sysbox]: https://github.com/nestybox/sysbox
-
-## Requirements
-
-This project is coded in pure POSIX shell and has only been tested on Linux.
-The images are automatically [built] both for amd64 and arm64.
-On macOS, only [msb] is supported, on Apple Silicon: podman runs containers in a Linux VM of its own,
-and [krunvm] is used behind `buildah unshare`, which requires Linux.
-CI runs the tests of the scripts that run on the host on macOS, but no runner has been run there yet.
-Reports and PRs are welcome.
-
-Apart from the standard UNIX binary utilities, you will need the following installed on the host.
-Installation is easiest on Fedora (see original [issue] for installation on older versions).
-
-- `curl`
-- `jq`
-- A compatible runtime, i.e. either (in order of preference when auto-detecting):
-  - [`msb`][msb], the microsandbox CLI, version 0.7.9 or later.
-    Avoid versions 0.8.2 and 0.8.3:
-    they cannot pull images pinned to the digest of a multi-platform index, as runners are.
-  - `krun` and [`podman`][podman].
-  - `krunvm`, its [requirements] and `buildah`
-
-Note: When opting for `msb` or `krunvm`, you do not need `podman`.
-
-With `msb`, sandboxes are created with `--net public`: jobs, which may be untrusted, can only reach the public internet,
-not hosts on private networks nor the host itself.
-Set the `KRUNVM_RUNNER_MSB_NET` environment variable to another `msb create --net` profile to widen this,
-e.g. `public,private` to also reach LAN hosts such as internal registries.
-`all` also exposes the services of the host: avoid it unless you trust all jobs.
-
-  [built]: https://github.com/efrecon/gh-runner-krunvm/blob/main/.github/workflows/images.yml
-  [issue]: https://github.com/efrecon/gh-runner-krunvm/issues/22
-  [requirements]: https://github.com/containers/krunvm#installation
 
 ## Breaking Changes
 
@@ -252,30 +286,6 @@ To migrate to `msb`, check the following:
 
 [reqs]: #requirements
 
-## GitHub Token
-
-The [runner] script requires a [PAT][pat] to register the runners at the principal.
-The token is only used to request short-lived tokens from the repository, organisation or enterprise:
-a [registration token][register] to register runners, and a [remove token][remove] to unregister them.
-Both require the same permissions.
-Its owner must be an administrator of the principal.
-Give the token the following permissions, depending on the scope (`-s`) of the runners.
-Nothing else is needed.
-
-| Scope        | Classic token               | Fine-grained token                                              |
-|--------------|-----------------------------|-----------------------------------------------------------------|
-| `repo`       | `repo`                      | Repository permissions: *Administration*, read and write        |
-| `org`        | `admin:org`                 | Organization permissions: *Self-hosted runners*, read and write |
-| `enterprise` | `manage_runners:enterprise` | Not supported, use a classic token                              |
-
-With a fine-grained token, choose the organisation or the owner of the repository as the *resource owner*.
-Restrict access to the repository when using the `repo` scope.
-The organisation might require fine-grained tokens to be approved before they can be used.
-*Metadata* read access is always included.
-
-  [pat]: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
-  [register]: https://docs.github.com/en/rest/actions/self-hosted-runners#create-a-registration-token-for-a-repository
-  [remove]: https://docs.github.com/en/rest/actions/self-hosted-runners#create-a-remove-token-for-a-repository
 
 ## Limitations
 
@@ -288,6 +298,7 @@ The organisation might require fine-grained tokens to be approved before they ca
 
 [emulation]: https://docs.podman.io/en/latest/markdown/podman-system-service.1.html
 [docker-sh]: https://github.com/efrecon/gh-runner-krunvm/blob/main/base/docker.sh
+
 
 ## Architecture and Design
 
@@ -354,6 +365,7 @@ they are also protected so that the `runner` user cannot read their content.
   [example]: https://github.com/gpsgate/github-runner
   [entrypoint]: https://github.com/efrecon/gh-runner-krunvm/blob/main/runner/entrypoint.sh
   [token-sh]: https://github.com/efrecon/gh-runner-krunvm/blob/main/runner/token.sh
+
 
 ## History
 
