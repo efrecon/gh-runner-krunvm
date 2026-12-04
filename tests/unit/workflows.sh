@@ -287,6 +287,14 @@ test_tap_encodes_carriage_returns() {
   assert_eq "::error title=Tests%3A test_a::progress%0Dfailed" "$(grep '^::' "$TEST_TMP/out")"
 }
 
+# A name that is not a function, here an invalid regex, gets no line.
+test_tap_annotates_odd_test_names() {
+  printf 'not ok 1 - unit/workflows.sh:test_x(\nok 2 - unit/workflows.sh:test_b\n1..2\n' > "$TEST_TMP/tap"
+  if TAP_WORKSPACE=$REPO_ROOTDIR tap -a true -d "$TESTS_ROOTDIR"; then fail "tap.sh should fail on failed tests"; fi
+  assert_eq "::error file=tests/unit/workflows.sh,title=Tests%3A test_x(::Test failed" "$(grep '^::' "$TEST_TMP/out")"
+  assert_contains "$TEST_TMP/out" "ok 2 - unit/workflows.sh:test_b" "the TAP output is copied whole"
+}
+
 test_tap_annotates_only_workspace_files() {
   printf 'not ok 1 - unit/workflows.sh:test_a\n1..1\n' > "$TEST_TMP/tap"
   if tap -a true -d "$TESTS_ROOTDIR"; then fail "tap.sh should fail on failed tests"; fi

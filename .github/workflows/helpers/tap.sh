@@ -170,7 +170,8 @@ report() {
   _rp_test=${FAILED#*:}
   _rp_file=$(test_file "$_rp_name")
   _rp_line=
-  if [ -n "$_rp_file" ]; then
+  # Tests are functions: other names cannot be found, and could break the regex.
+  if [ -n "$_rp_file" ] && ! glob_match "$_rp_test" '' '[0-9]*' '*[!A-Za-z0-9_]*'; then
     _rp_line=$(grep_lenient -n -E "^${_rp_test}[[:space:]]*\(\)" "${TAP_WORKSPACE%/}/$_rp_file" | cut -d: -f1 | sed -n 1p)
   fi
   _rp_msg=$(last_lines "$OUTPUT" "$TAP_LINES")
