@@ -281,6 +281,12 @@ test_tap_annotation_options() {
   assert_contains "$TEST_TMP/out" "::error" "annotations in GitHub"
 }
 
+test_tap_encodes_carriage_returns() {
+  printf 'not ok 1 - unit/a.sh:test_a\n#   progress\rfailed\r\n1..1\n' > "$TEST_TMP/tap"
+  if tap -a true; then fail "tap.sh should fail on failed tests"; fi
+  assert_eq "::error title=Tests%3A test_a::progress%0Dfailed" "$(grep '^::' "$TEST_TMP/out")"
+}
+
 test_tap_annotates_only_workspace_files() {
   printf 'not ok 1 - unit/workflows.sh:test_a\n1..1\n' > "$TEST_TMP/tap"
   if tap -a true -d "$TESTS_ROOTDIR"; then fail "tap.sh should fail on failed tests"; fi

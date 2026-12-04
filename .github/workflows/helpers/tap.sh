@@ -78,12 +78,12 @@ KRUNVM_RUNNER_LOG=$TAP_LOG KRUNVM_RUNNER_VERBOSE=$TAP_VERBOSE
 
 
 # Escape the data of a workflow command, read from stdin: % and line endings.
-# Lines are joined with an encoded newline.
+# Lines are joined with an encoded newline, DOS line endings are dropped.
 escape_data() {
   _ed_cr=$(printf '\r')
   _ed_out=
   while IFS= read -r _ed_line || [ -n "$_ed_line" ]; do
-    _ed_line=$(printf '%s' "${_ed_line%"$_ed_cr"}" | sed -e 's/%/%25/g')
+    _ed_line=$(printf '%s' "${_ed_line%"$_ed_cr"}" | sed -e 's/%/%25/g' -e "s/$_ed_cr/%0D/g")
     _ed_out=${_ed_out:+"${_ed_out}%0A"}$_ed_line
   done
   printf '%s' "$_ed_out"
