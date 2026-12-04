@@ -145,18 +145,21 @@ annotations() {
 # Print the path of the test file named $1 for annotations, relative to the
 # workspace, or nothing when it is missing or outside the workspace.
 test_file() {
-  case "$1" in
-    /*) _tf_file=$1;;
-    *) _tf_file=${TAP_TESTS%/}/$1;;
-  esac
+  if glob_match "$1" '/*'; then
+    _tf_file=$1
+  else
+    _tf_file=${TAP_TESTS%/}/$1
+  fi
   if [ -f "$_tf_file" ]; then
     _tf_file=$(cd -P -- "$(dirname -- "$_tf_file")" && pwd -P)/${_tf_file##*/}
     _tf_ws=$(cd -P -- "$TAP_WORKSPACE" && pwd -P)
-    case "$_tf_file" in
-      "$_tf_ws"/*) printf '%s' "${_tf_file#"$_tf_ws"/}";;
-    esac
+    # Not glob_match: the workspace is a path, which may hold glob characters.
+    _tf_rel=${_tf_file#"$_tf_ws"/}
+    if [ "$_tf_rel" != "$_tf_file" ]; then
+      printf '%s' "$_tf_rel"
+    fi
   fi
-  unset _tf_file _tf_ws
+  unset _tf_file _tf_ws _tf_rel
 }
 
 # Report the failed test named in FAILED, whose output is in OUTPUT: annotate it

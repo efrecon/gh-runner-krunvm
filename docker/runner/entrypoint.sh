@@ -359,12 +359,10 @@ runner_busy() {
   # kill ps with SIGPIPE, and fail the pipeline under pipefail.
   _procs=$(ps -A -o pid,args 2>/dev/null) || return 1
   while read -r _pid _args; do
-    case "$_tree" in
-      *" $_pid "*)
-        case "$_args" in
-          *Runner.Worker*) return 0;;
-        esac;;
-    esac
+    # PIDs are numbers, never glob characters.
+    if glob_match "$_tree" "* $_pid *" && glob_match "$_args" '*Runner.Worker*'; then
+      return 0
+    fi
   done <<EOF
 $_procs
 EOF

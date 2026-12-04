@@ -74,10 +74,9 @@ if [ "$INSTALL_VERSION" = "latest" ]; then
   INSTALL_VERSION=${INSTALL_VERSION##*/}
 fi
 INSTALL_VERSION=${INSTALL_VERSION#v}
-case "$INSTALL_VERSION" in
-  [0-9]*) ;;
-  *) error "Could not resolve the version of the runner to install, got: '$INSTALL_VERSION'";;
-esac
+if ! glob_match "$INSTALL_VERSION" '[0-9]*'; then
+  error "Could not resolve the version of the runner to install, got: '$INSTALL_VERSION'"
+fi
 
 # Collect the architecture to install from the environment or the second
 # argument.

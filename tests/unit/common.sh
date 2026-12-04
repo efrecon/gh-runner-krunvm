@@ -24,6 +24,25 @@ test_is_true_rejects_falsy() {
   done
 }
 
+test_glob_match() {
+  glob_match "runner.sh" '*.sh' || fail "*.sh should match"
+  glob_match "runner.sh" '*.txt' '*.sh' || fail "the second pattern should match"
+  if glob_match "runner.sh" '*.txt' 'r'; then fail "no pattern should match"; fi
+  if glob_match "runner.sh"; then fail "no pattern should never match"; fi
+  glob_match "" '' || fail "the empty pattern should match the empty string"
+  if glob_match "x" ''; then fail "the empty pattern should only match the empty string"; fi
+  glob_match "a1" '[a-z][0-9]' || fail "character classes should match"
+  if glob_match "1a" '[!0-9]*'; then fail "negated classes should not match"; fi
+}
+
+test_glob_match_patterns_are_not_expanded() {
+  # Files in the current directory must not replace the patterns.
+  : > "$TEST_TMP/a.sh"
+  glob_match "b.sh" '*.sh' || fail "*.sh should match, whatever files exist"
+  glob_match "*" '[*]' || fail "a bracketed star should match a star only"
+  if glob_match "x" '[*]'; then fail "a bracketed star should not match other characters"; fi
+}
+
 test_to_lower_argument_and_stdin() {
   assert_eq "hello world" "$(to_lower "HeLLo WORLD")"
   assert_eq "abc" "$(printf 'ABC\n' | to_lower)"

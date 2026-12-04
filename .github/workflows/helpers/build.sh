@@ -90,13 +90,11 @@ image_exists() {
   if _err=$(docker buildx imagetools inspect "$1" 2>&1 >/dev/null); then
     return 0
   fi
-  case "$_err" in
-    *"unrecognized command"* | *"not a docker command"* | *"unknown command"*)
-      if _err=$(docker manifest inspect "$1" 2>&1 >/dev/null); then
-        return 0
-      fi
-      ;;
-  esac
+  if glob_match "$_err" '*unrecognized command*' '*not a docker command*' '*unknown command*'; then
+    if _err=$(docker manifest inspect "$1" 2>&1 >/dev/null); then
+      return 0
+    fi
+  fi
   # Missing tags are reported as not found or manifest unknown. GHCR answers
   # 403/denied for packages that do not exist (yet), e.g. on the first run in a
   # fork.

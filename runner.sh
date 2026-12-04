@@ -455,9 +455,9 @@ while true; do
       RUNNER_IMAGE_RUN=$image
       # Only wait for the next refresh period when resolution succeeded, i.e.
       # retry before next runner when falling back to the (cached) tag.
-      case "$image" in
-        *@sha256:*) resolved=$now;;
-      esac
+      if glob_match "$image" '*@sha256:*'; then
+        resolved=$now
+      fi
     fi
   fi
 

@@ -141,24 +141,22 @@ microvm_list() {
 _msb_volume() {
   _src=${1%%:*}
   _rest=${1#*:}
-  case "$_src" in
-    /*) ;;
-    *)
-      if [ -e "$_src" ]; then
-        _src="$(pwd -P)/${_src#./}"
-      else
-        warn "Mount source '$_src' is not a host path, msb will use it as a named volume"
-      fi
-      ;;
-  esac
+  if ! glob_match "$_src" '/*'; then
+    if [ -e "$_src" ]; then
+      _src="$(pwd -P)/${_src#./}"
+    else
+      warn "Mount source '$_src' is not a host path, msb will use it as a named volume"
+    fi
+  fi
   _dst=${_rest%%:*}
   _opts=
   if [ "$_rest" != "$_dst" ]; then
     for _opt in $(printf %s\\n "${_rest#*:}" | tr ',' ' '); do
-      case "$_opt" in
-        z|Z) debug "Dropping unsupported mount option '$_opt' for msb";;
-        *) _opts="${_opts:+"${_opts},"}$_opt";;
-      esac
+      if glob_match "$_opt" 'z' 'Z'; then
+        debug "Dropping unsupported mount option '$_opt' for msb"
+      else
+        _opts="${_opts:+"${_opts},"}$_opt"
+      fi
     done
   fi
   printf %s:%s%s\\n "$_src" "$_dst" "${_opts:+":$_opts"}"
@@ -359,10 +357,11 @@ microvm_run() {
       else
         # The job has ended, or the sandbox was stopped, and the job is gone.
         _code=$(_msb_job "$KRUNVM_RUNNER_NAME" "$_job" exit_code || true)
-        case "$_code" in
-          "" | *[!0-9]*) _status=1;;
-          *) _status=$_code;;
-        esac
+        if glob_match "$_code" '' '*[!0-9]*'; then
+          _status=1
+        else
+          _status=$_code
+        fi
         # The sandbox idles once the entrypoint has ended. Stop it, so that it
         # ends as with msb run. Nothing runs in it anymore: there is no need to
         # wait. It might also already be stopped or removed.
@@ -584,38 +583,33 @@ microvm_resolve() {
     error "No image name specified"
   fi
 
-  case "$1" in
-    *@*) printf %s\\n "$1"; return 0;;
-  esac
+  if glob_match "$1" '*@*'; then
+    printf %s\\n "$1"
+    return 0
+  fi
 
   # Split the reference into name and tag. The tag is after the last colon of
   # the last path component, other colons separate the port of the registry.
   _name=$1
   _tag=latest
-  case "${1##*/}" in
-    *:*) _tag=${1##*:}; _name=${1%:*};;
-  esac
+  if glob_match "${1##*/}" '*:*'; then
+    _tag=${1##*:}
+    _name=${1%:*}
+  fi
 
   # The registry is the first path component, when it looks like a host.
   # Otherwise, this is an image at the Docker Hub.
   _registry=docker.io
   _repo=$_name
-  case "$_name" in
-    */*)
-      case "${_name%%/*}" in
-        *.* | *:* | localhost)
-          _registry=${_name%%/*}
-          _repo=${_name#*/}
-          ;;
-      esac
-      ;;
-  esac
+  if glob_match "$_name" '*/*' && glob_match "${_name%%/*}" '*.*' '*:*' 'localhost'; then
+    _registry=${_name%%/*}
+    _repo=${_name#*/}
+  fi
   if [ "$_registry" = "docker.io" ]; then
     _registry=registry-1.docker.io
-    case "$_repo" in
-      */*) ;;
-      *) _repo=library/$_repo;;
-    esac
+    if ! glob_match "$_repo" '*/*'; then
+      _repo=library/$_repo
+    fi
   fi
 
   # HEAD the manifest of the tag. Accept multi-platform indices first, so the
@@ -661,16 +655,13 @@ microvm_resolve() {
 
   _status=$(_microvm_http_status "$_headers")
   _digest=$(_microvm_http_header "$_headers" "docker-content-digest")
-  case "$_status:$_digest" in
-    200:sha256:*)
-      debug "$1 resolves to $_digest"
-      printf '%s@%s\n' "$_name" "$_digest"
-      ;;
-    *)
-      warn "Cannot resolve digest of $1 (HTTP status: '${_status:-none}'), using it as is"
-      printf %s\\n "$1"
-      ;;
-  esac
+  if glob_match "$_status:$_digest" '200:sha256:*'; then
+    debug "$1 resolves to $_digest"
+    printf '%s@%s\n' "$_name" "$_digest"
+  else
+    warn "Cannot resolve digest of $1 (HTTP status: '${_status:-none}'), using it as is"
+    printf %s\\n "$1"
+  fi
 }
 
 # Remove old images of the repository of the digest-pinned reference passed as
@@ -682,10 +673,7 @@ microvm_resolve() {
 microvm_prune() {
   [ -z "$KRUNVM_RUNNER_RUNTIME" ] && microvm_runtime
   [ "$KRUNVM_RUNNER_RUNTIME" = "msb" ] || return 0
-  case "$1" in
-    *@sha256:*) ;;
-    *) return 0;;
-  esac
+  glob_match "$1" '*@sha256:*' || return 0
   [ "${2:-0}" -gt 0 ] || return 0
 
   _name=${1%@*}
