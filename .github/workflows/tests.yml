@@ -25,7 +25,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Unknown shells fail, so that a matrix entry cannot pass without tests.
+      # tap.sh summarises the results and annotates failures.
       - name: Unit and smoke tests
+        shell: bash
         env:
           TESTS_SHELL: ${{ matrix.shell }}
           # Pinned, so that busybox does not change under our feet.
@@ -42,7 +44,7 @@ jobs:
             *)
               echo "::error::No tests for shell $TESTS_SHELL"
               exit 1;;
-          esac
+          esac | .github/workflows/helpers/tap.sh -t "tests ($TESTS_SHELL)"
 
   shellcheck:
     runs-on: ubuntu-26.04
@@ -77,9 +79,11 @@ jobs:
       - name: Host tests (bash 3.2, BSD tools)
         env:
           IMAGE: docker.io/library/bash:3.2.57-alpine3.22@sha256:2556c2da19c32c1614d318645c73a7bf64d38be21cf69e98e3ca51f053983719
+        shell: bash
         run: |
           docker run --rm -v "$PWD:/src:ro" -w /src "$IMAGE" \
-            sh .github/workflows/helpers/macos.sh
+            sh .github/workflows/helpers/macos.sh |
+            .github/workflows/helpers/tap.sh -t macos-like
 
   # runner.sh, orchestrator.sh and install.sh might run on macOS, where /bin/sh
   # is bash 3.2 and the tools are the BSD ones. Only the tests of what runs on
@@ -97,7 +101,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Host tests (sh)
-        run: sh tests/run.sh tests/unit/common.sh tests/unit/env.sh tests/unit/microvm.sh tests/unit/install.sh smoke
+        shell: bash
+        run: |
+          sh tests/run.sh tests/unit/common.sh tests/unit/env.sh tests/unit/microvm.sh tests/unit/install.sh smoke |
+            .github/workflows/helpers/tap.sh -t macos
 
   # The ruleset of main requires a single check called tests: it passes only
   # when the jobs above do, except macos, which does not run on PRs.

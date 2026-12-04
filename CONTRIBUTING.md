@@ -73,7 +73,7 @@ or `tests/run.sh tests/smoke/runner.sh` for a single file.
   against a fake client in `tests/fixtures/docker`.
   `tests/unit/workflows.sh` tests the helpers of the workflows, in `.github/workflows/helpers`:
   `version.sh` against a fake github.com in `tests/fixtures/github`,
-  `build.sh` against a fake registry in `tests/fixtures/registry`, and `release.sh`.
+  `build.sh` against a fake registry in `tests/fixtures/registry`, `release.sh` and `tap.sh`.
   `tests/unit/install.sh` tests the installer, `install/install.sh`, against the fake github.com,
   which serves archives built by the tests, and a fake `sudo` in `tests/fixtures/sudo`.
   The tests that need a read-only directory pass without running as root, to whom permissions do not apply.
@@ -97,6 +97,8 @@ The file is relative to `tests/`, or absolute for test files elsewhere.
 
 The scripts under test run with whatever `/bin/sh` is.
 CI runs the tests with dash and bash on Ubuntu, and with busybox ash in Alpine, in parallel jobs.
+[`helpers/tap.sh`][tap-sh] reads their TAP output: it adds the results to the summary of each job,
+with the output of failed tests, and annotates failed tests at their definition.
 To run them with ash locally:
 
 ```sh
@@ -124,6 +126,7 @@ podman run --rm -v "$PWD:/src:Z,ro" -w /src docker.io/library/bash:3.2.57-alpine
   sh .github/workflows/helpers/macos.sh
 ```
 
+  [tap-sh]: ./.github/workflows/helpers/tap.sh
   [macos-sh]: ./.github/workflows/helpers/macos.sh
   [chimerautils]: https://github.com/chimera-linux/chimerautils
 
