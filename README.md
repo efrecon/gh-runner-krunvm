@@ -325,6 +325,8 @@ They are tagged with:
 
 - `latest` (and `main`): the latest build, i.e. latest runner and latest code.
   `runner.sh` uses `ghcr.io/efrecon/runner-krunvm-ubuntu:latest` by default.
+  Each runner pulls its image again before it starts, so runners on `latest` move to new runner versions on their own.
+  With `msb`, this happens at most `RUNNER_REFRESH` seconds after the image is published.
 - The version of the runner, e.g. `v2.338.2`: the latest build with that runner version.
 - The version of the runner and the short commit of this project, e.g. `v2.338.2-1a2b3c4`:
   the latest build of that commit with that runner version.
