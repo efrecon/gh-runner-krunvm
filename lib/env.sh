@@ -225,6 +225,15 @@ env_names() {
   unset _en_re
 }
 
+# Print the variable named $1, a valid name, as an assignment that sh can
+# source. The value is single-quoted, so it can span several lines.
+env_assign() {
+  _ea_value=
+  eval "_ea_value=\${$1-}"
+  printf "%s='%s'\n" "$1" "$(printf %s "$_ea_value" | sed "s/'/'\\\\''/g")"
+  unset _ea_value
+}
+
 # Check and load the env files named in the space-separated list $2 from each
 # directory of the colon-separated list $1, in order. $3, $4 and $5... are the
 # skip list, the private names and the prefixes, as for env_load.

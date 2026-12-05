@@ -268,3 +268,12 @@ test_env_from_files_keeps_set_variables() {
   assert_eq "$TEST_TMP/token" "$OTHER_FILE" "other prefixes are left alone"
   assert_eq "unset" "${OTHER-unset}"
 }
+
+test_env_assign_round_trips_multiline_values() {
+  RUNNER_MULTI=$(printf "first 'line'\nsecond \$HOME \"line\"")
+  RUNNER_EMPTY=
+  { env_assign RUNNER_MULTI; env_assign RUNNER_EMPTY; } > "$TEST_TMP/vars.env"
+  assert_eq "$RUNNER_MULTI" "$(get_env "$TEST_TMP/vars.env" RUNNER_MULTI)"
+  assert_eq "" "$(get_env "$TEST_TMP/vars.env" RUNNER_EMPTY)"
+  unset RUNNER_MULTI RUNNER_EMPTY
+}

@@ -243,12 +243,13 @@ vm_run() {
     # Create an env file with most of the RUNNER_ variables. This works because
     # the `runner.sh` script that will be called uses the same set of variables.
     verbose "Creating isolation environment ${RUNNER_ENVIRONMENT}/${_id}.env"
-    while IFS= read -r varset; do
-      # shellcheck disable=SC2163 # We want to expand the variable
-      printf '%s\n' "$varset" >> "${RUNNER_ENVIRONMENT}/${_id}.env"
-    done <<EOF
-$(set | grep '^RUNNER_' | grep -vE '(ROOTDIR|ENVIRONMENT|IMAGE|MEMORY|CPUS|DNS|MOUNT|DIR|PREFIX)')
-EOF
+    # By name, as values can span several lines of the output of set.
+    for varname in $(env_names RUNNER_); do
+      if ! glob_match "$varname" \
+          '*ROOTDIR*' '*ENVIRONMENT*' '*IMAGE*' '*MEMORY*' '*CPUS*' '*DNS*' '*MOUNT*' '*DIR*' '*PREFIX*'; then
+        env_assign "$varname" >> "${RUNNER_ENVIRONMENT}/${_id}.env"
+      fi
+    done
 
     # Pass the location of the env. file to the runner script
     set -- -E "/${RUNNER_VM_ENVDIR}/${_id}.env"
