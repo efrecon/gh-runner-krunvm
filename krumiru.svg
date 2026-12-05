@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#351E14" />
+      <stop offset="100%" stop-color="#190C07" />
+    </linearGradient>
+
+    <linearGradient id="biscuitFront" x1="-54" y1="-20" x2="54" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7C66E" />
+      <stop offset="55%" stop-color="#DE9536" />
+      <stop offset="100%" stop-color="#A85E14" />
+    </linearGradient>
+
+    <linearGradient id="biscuitMid" x1="-54" y1="-20" x2="54" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E2A549" />
+      <stop offset="100%" stop-color="#8F4D0E" />
+    </linearGradient>
+
+    <linearGradient id="biscuitBack" x1="-54" y1="-20" x2="54" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C48332" />
+      <stop offset="100%" stop-color="#703908" />
+    </linearGradient>
+
+    <clipPath id="krumiroClip">
+      <path d="M -54,19 L -51,14 L -53,10 L -48,5 L -49,1 L -43,-4 L -42,-8 L -34,-12 L -31,-15 L -22,-17 L -17,-19 L -8,-19 L -3,-20 L 4,-19 L 11,-19 L 19,-16 L 25,-15 L 33,-11 L 38,-9 L 44,-3 L 47,0 L 51,7 L 53,12 L 54,19 L 53,26 L 49,30 L 46,35 L 40,37 L 35,38 L 31,34 L 29,28 L 26,23 L 23,17 L 19,13 L 14,9 L 8,7 L 2,6 L -4,7 L -10,8 L -16,11 L -21,15 L -25,21 L -28,27 L -31,34 L -36,38 L -42,36 L -47,34 L -51,29 L -54,24 Z" />
+    </clipPath>
+
+    <pattern id="cornmealGrain" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="3" r="0.9" fill="#5A2804" fill-opacity="0.35" />
+      <circle cx="8" cy="2" r="0.7" fill="#FFF0C2" fill-opacity="0.45" />
+      <circle cx="5" cy="7" r="1.1" fill="#4A1F02" fill-opacity="0.3" />
+      <circle cx="10" cy="9" r="0.8" fill="#FFE6A3" fill-opacity="0.4" />
+      <circle cx="2" cy="10" r="0.6" fill="#5A2804" fill-opacity="0.35" />
+    </pattern>
+
+    <g id="krumiroSurface">
+      <g clip-path="url(#krumiroClip)">
+        <rect x="-60" y="-25" width="120" height="70" fill="url(#cornmealGrain)" />
+
+        <path d="M -50,15 C -42,-16 42,-16 50,15" fill="none" stroke="#FFF3D1" stroke-opacity="0.55" stroke-width="2.4" stroke-dasharray="9 2 5 2" stroke-linecap="round" />
+        <path d="M -48,18 C -40,-12 40,-12 48,18" fill="none" stroke="#5E2B04" stroke-opacity="0.65" stroke-width="2.2" stroke-dasharray="12 3 7 2" stroke-linecap="round" />
+
+        <path d="M -46,21 C -38,-7 38,-7 46,21" fill="none" stroke="#FFE3A3" stroke-opacity="0.5" stroke-width="2.2" stroke-dasharray="7 2 11 2" stroke-linecap="round" />
+        <path d="M -44,24 C -36,-3 36,-3 44,24" fill="none" stroke="#4F2202" stroke-opacity="0.7" stroke-width="2.5" stroke-dasharray="10 2 6 3" stroke-linecap="round" />
+
+        <path d="M -42,27 C -33,1 33,1 42,27" fill="none" stroke="#FFD685" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="8 3 10 2" stroke-linecap="round" />
+        <path d="M -40,30 C -31,4 31,4 40,30" fill="none" stroke="#4A1E02" stroke-opacity="0.65" stroke-width="2.2" stroke-dasharray="6 2 12 2" stroke-linecap="round" />
+
+        <path d="M -37,33 C -28,8 28,8 37,33" fill="none" stroke="#FFE6AD" stroke-opacity="0.35" stroke-width="1.8" stroke-dasharray="5 3 8 2" stroke-linecap="round" />
+
+        <path d="M -28,-11 L -25,-5 M -12,-16 L -11,-10 M 7,-17 L 6,-11 M 24,-12 L 21,-6 M -36,4 L -31,7 M 35,5 L 30,8" fill="none" stroke="#471C02" stroke-opacity="0.6" stroke-width="1.4" stroke-linecap="round" />
+      </g>
+
+      <path d="M -54,19 L -51,14 L -53,10 L -48,5 L -49,1 L -43,-4 L -42,-8 L -34,-12 L -31,-15 L -22,-17 L -17,-19 L -8,-19 L -3,-20 L 4,-19 L 11,-19 L 19,-16 L 25,-15 L 33,-11 L 38,-9 L 44,-3 L 47,0 L 51,7 L 53,12 L 54,19 L 53,26 L 49,30 L 46,35 L 40,37 L 35,38 L 31,34 L 29,28 L 26,23 L 23,17 L 19,13 L 14,9 L 8,7 L 2,6 L -4,7 L -10,8 L -16,11 L -21,15 L -25,21 L -28,27 L -31,34 L -36,38 L -42,36 L -47,34 L -51,29 L -54,24 Z" fill="none" stroke="#4A1E02" stroke-width="2.2" stroke-linejoin="round" />
+
+      <path d="M -51,22 L -46,24 L -43,21 L -39,25 L -34,23 M 34,23 L 39,25 L 43,21 L 47,24 L 51,21" fill="none" stroke="#3D1701" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+
+    <path id="krumiroBasePath" d="M -54,19 L -51,14 L -53,10 L -48,5 L -49,1 L -43,-4 L -42,-8 L -34,-12 L -31,-15 L -22,-17 L -17,-19 L -8,-19 L -3,-20 L 4,-19 L 11,-19 L 19,-16 L 25,-15 L 33,-11 L 38,-9 L 44,-3 L 47,0 L 51,7 L 53,12 L 54,19 L 53,26 L 49,30 L 46,35 L 40,37 L 35,38 L 31,34 L 29,28 L 26,23 L 23,17 L 19,13 L 14,9 L 8,7 L 2,6 L -4,7 L -10,8 L -16,11 L -21,15 L -25,21 L -28,27 L -31,34 L -36,38 L -42,36 L -47,34 L -51,29 L -54,24 Z" />
+  </defs>
+
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#bgGrad)" stroke="#593524" stroke-width="3" />
+
+  <g transform="translate(86, 94) rotate(-32) scale(0.9)">
+    <use href="#krumiroBasePath" fill="url(#biscuitBack)" />
+    <use href="#krumiroSurface" />
+  </g>
+
+  <g transform="translate(170, 94) rotate(32) scale(0.9)">
+    <use href="#krumiroBasePath" fill="url(#biscuitMid)" />
+    <use href="#krumiroSurface" />
+  </g>
+
+  <g transform="translate(128, 148) scale(1.08)">
+    <use href="#krumiroBasePath" fill="url(#biscuitFront)" />
+    <use href="#krumiroSurface" />
+  </g>
+
+  <polygon points="72,186 76,184 78,188 73,190" fill="#E2A549" />
+  <polygon points="180,180 185,179 184,184 179,183" fill="#F7C66E" />
+  <polygon points="166,193 170,192 169,196" fill="#C48332" />
+  <polygon points="88,195 92,194 91,198 87,197" fill="#C48332" />
+  <circle cx="128" cy="196" r="1.5" fill="#E2A549" />
+</svg>
