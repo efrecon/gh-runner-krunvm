@@ -41,6 +41,11 @@ on:
         required: false
         type: string
         default: ''
+      flavor:
+        description: "Flavor for docker/metadata-action, one per line. Empty for its default flavor"
+        required: false
+        type: string
+        default: ''
     secrets:
       username:
         description: 'username at registry'
@@ -134,6 +139,7 @@ jobs:
         with:
           images: ${{ env.REGISTRY_IMAGE }}
           tags: ${{ inputs.tags }}
+          flavor: ${{ inputs.flavor }}
       -
         name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -206,6 +212,7 @@ jobs:
         with:
           images: ${{ env.REGISTRY_IMAGE }}
           tags: ${{ inputs.tags }}
+          flavor: ${{ inputs.flavor }}
       -
         name: Login to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

@@ -2,8 +2,10 @@ name: orchestrator
 
 # Build the image of docker/orchestrator.dockerfile, i.e. the orchestrator and
 # msb to run on the host, as ghcr.io/<owner>/runner-krunvm, and tag it with:
-#   - the release, e.g. v1.2.0 and v1.2, and latest, from version tags. latest
-#     is left alone by pre-releases, e.g. v1.2.0-rc.1;
+#   - the release, e.g. v1.2.0, from version tags;
+#   - its minor release, e.g. v1.2, and latest, from the highest release of the
+#     minor, and of all, only: neither pre-releases, e.g. v1.2.0-rc.1, nor
+#     older releases, e.g. backports or rebuilds, move them;
 #   - main and main-<short commit>, from the main branch.
 #
 # The image is built:
@@ -42,11 +44,18 @@ jobs:
   meta:
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-26.04
-    permissions: {}
+    permissions:
+      contents: read
     outputs:
       namespace: ${{ steps.namespace.outputs.namespace }}
       version: ${{ steps.version.outputs.version }}
+      latest: ${{ steps.latest.outputs.latest }}
+      minor: ${{ steps.latest.outputs.minor }}
     steps:
+      -
+        # Only for the credentials to list the tags of the repository.
+        name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       -
         # Image references must be lowercase, while GitHub logins need not be.
         name: Lowercase namespace
@@ -69,6 +78,33 @@ jobs:
           else
             printf 'version=main-%.7s\n' "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
           fi
+      -
+        name: Latest release
+        id: latest
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          # Print the highest release among the version tags matching $1.
+          highest() {
+            git ls-remote --tags --refs origin 'v*' \
+              | sed 's,.*refs/tags/,,' \
+              | { grep -E "^$1\$" || true; } \
+              | sort -V | tail -n 1
+          }
+          latest=false
+          minor=false
+          if [ "$REF_TYPE" = "tag" ]; then
+            if [ "$(highest 'v[0-9]+\.[0-9]+\.[0-9]+')" = "$REF_NAME" ]; then
+              latest=true
+            fi
+            # Dots of the prefix, e.g. v1.2., match themselves only.
+            series=$(printf %s "${REF_NAME%.*}." | sed 's/\./\\./g')
+            if [ "$(highest "${series}[0-9]+")" = "$REF_NAME" ]; then
+              minor=true
+            fi
+          fi
+          printf 'latest=%s\nminor=%s\n' "$latest" "$minor" >> "$GITHUB_OUTPUT"
 
   build:
     needs:
@@ -80,10 +116,13 @@ jobs:
     with:
       image: ${{ needs.meta.outputs.namespace }}/runner-krunvm
       file: docker/orchestrator.dockerfile
-      # semver tags also add latest, through the default flavor latest=auto.
+      # semver tags would also add latest, through the default latest=auto.
+      flavor: |
+        latest=false
       tags: |
         type=semver,pattern=v{{version}}
-        type=semver,pattern=v{{major}}.{{minor}}
+        type=semver,pattern=v{{major}}.{{minor}},enable=${{ needs.meta.outputs.minor }}
+        type=raw,value=latest,enable=${{ needs.meta.outputs.latest }}
         type=raw,value=main,enable={{is_default_branch}}
         type=sha,prefix=main-,format=short,enable={{is_default_branch}}
       build-args: |
