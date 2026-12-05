@@ -1,4 +1,14 @@
+<div align="center">
+
 # krumiru
+
+<img src="krumiru.svg" alt="krumiru logo: three krumiri biscuits" width="160">
+
+**Ephemeral, fully isolated GitHub runners in fast-booting microVMs.**
+
+</div>
+
+<br>
 
 krumiru, short for krun-based microVM runners, was called `gh-runner-krunvm` before.
 It creates [self-hosted][self] (ephemeral) GitHub [runners] based on [libkrun].

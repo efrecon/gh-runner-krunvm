@@ -1,0 +1,6 @@
+{
+  "MD033": {
+    "allowed_elements": ["div", "img", "br"]
+  },
+  "MD041": false
+}
