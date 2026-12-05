@@ -1,0 +1,5 @@
+# Only for this dockerfile: the other images are built from the same context.
+# The image only needs the scripts of docker/runner, and their modules.
+*
+!docker/runner/
+!lib/
