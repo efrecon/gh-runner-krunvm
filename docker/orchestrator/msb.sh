@@ -85,7 +85,9 @@ url=https://github.com/$MSB_PROJECT/releases/download/$MSB_VERSION
 verbose "Downloading %s from %s" "$bundle" "$url"
 curl -fsSL -o "$MSB_TMPDIR/$bundle" "$url/$bundle"
 curl -fsSL -o "$MSB_TMPDIR/checksums.sha256" "$url/checksums.sha256"
-( cd "$MSB_TMPDIR" && grep -F "  $bundle" checksums.sha256 | sha256sum -c - ) >&"$MSB_LOG" \
+# Only the line of the bundle, not e.g. of a signature named after it.
+( cd "$MSB_TMPDIR" && grep -E "^[0-9a-f]{64} [ *]$(printf %s "$bundle" | sed 's/\./\\./g')\$" checksums.sha256 \
+    | sha256sum -c - ) >&"$MSB_LOG" \
   || error "Checksum mismatch, or no checksum, for %s" "$bundle"
 tar -C "$MSB_TMPDIR" -xzf "$MSB_TMPDIR/$bundle"
 
