@@ -1,6 +1,7 @@
-# krun-based GitHub Runner(s)
+# krumiru
 
-This project creates [self-hosted][self] (ephemeral) GitHub [runners] based on [libkrun].
+krumiru, short for krun-based microVM runners, was called `gh-runner-krunvm` before.
+It creates [self-hosted][self] (ephemeral) GitHub [runners] based on [libkrun].
 [libkrun] creates [microVMs][microvm], so the project enables fully isolated [runners] inside your infrastruture.
 MicroVMs boot fast, providing an experience close to running containers.
 [libkrun] creates and starts VMs based on the multi-platform OCI images created for this project --
@@ -13,25 +14,25 @@ The project will create [microVMs][microvm] using either [msb], [krunvm] or [kru
   [runners]: https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners/about-github-hosted-runners
   [libkrun]: https://github.com/containers/libkrun
   [microvm]: https://github.com/infracloudio/awesome-microvm
-  [ubuntu]: https://github.com/efrecon/gh-runner-krunvm/pkgs/container/runner-krunvm-ubuntu
-  [fedora]: https://github.com/efrecon/gh-runner-krunvm/pkgs/container/runner-krunvm-fedora
+  [ubuntu]: https://github.com/efrecon/krumiru/pkgs/container/krumiru-runner-ubuntu
+  [fedora]: https://github.com/efrecon/krumiru/pkgs/container/krumiru-runner-fedora
   [msb]: https://github.com/superradcompany/microsandbox
   [krunvm]: https://github.com/containers/krunvm
   [crun]: https://github.com/containers/crun
   [podman]: https://github.com/containers/podman
-  [demo]: https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/demo/demo.gif
+  [demo]: https://raw.githubusercontent.com/efrecon/krumiru/main/demo/demo.gif
 
 
 ## Example
 
 Provided you are at the root directory of this project, the following would create two runner loops (the `-n` option)
-that are bound to *this* repository (the `efrecon/gh-runner-krunvm` principal).
+that are bound to *this* repository (the `efrecon/krumiru` principal).
 Runners can also be registered at the `organization` or `enterprise` scope using the `-s` option.
 In the example below, the value of the `-T` option should be an access [token][github-token].
 In each loop, as soon as one job has been picked up and executed, a new pristine runner will be created and registered.
 
 ```bash
-./orchestrator.sh -v -n 2 -- -T ghp_XXXX -p efrecon/gh-runner-krunvm
+./orchestrator.sh -v -n 2 -- -T ghp_XXXX -p efrecon/krumiru
 ```
 
 The project tries to have good default options and behaviour.
@@ -83,8 +84,8 @@ while variables starting with `RUNNER_` will affect the behaviour of each [runne
 - Comes with an [installer](#installation), user- or host- level.
 
 [sysbox]: https://github.com/nestybox/sysbox
-[releases]: https://github.com/efrecon/gh-runner-krunvm/releases
-[packages]: https://github.com/efrecon?tab=packages&repo_name=gh-runner-krunvm
+[releases]: https://github.com/efrecon/krumiru/releases
+[packages]: https://github.com/efrecon?tab=packages&repo_name=krumiru
 [gh-runner]: https://github.com/actions/runner
 
 
@@ -105,35 +106,35 @@ It ends by printing the version of the installed scripts.
 Give the target directory as an argument:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
-  sh -s -- "$HOME/gh-runner-krunvm"
+curl -fsSL https://raw.githubusercontent.com/efrecon/krumiru/main/install/install.sh |
+  sh -s -- "$HOME/krumiru"
 ```
 
 The target directory is created when it does not exist.
-The installer uses `sudo` when it cannot write there, e.g. for `/opt/gh-runner-krunvm`.
+The installer uses `sudo` when it cannot write there, e.g. for `/opt/krumiru`.
 `-n` is a dry run: it downloads and checks the release, but only logs what it would change on disk.
 Pass `-r v1.2.0` before the directory to install another release, and `-h` to list all options:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
-  sh -s -- -r v1.2.0 /opt/gh-runner-krunvm
+curl -fsSL https://raw.githubusercontent.com/efrecon/krumiru/main/install/install.sh |
+  sh -s -- -r v1.2.0 /opt/krumiru
 ```
 
 ### On the PATH
 
-With `-i`, the directory is optional and the scripts are linked as `ghr-orchestrator` and `ghr-runner`.
-`ghr` stands for "GitHub runner", set `INSTALL_CMD_PREFIX` to change it.
+With `-i`, the directory is optional and the scripts are linked as `krumiru-orchestrator` and `krumiru-runner`.
+Set `INSTALL_CMD_PREFIX` to change the `krumiru` prefix.
 The installer warns when the PATH does not find the links.
-For a user, the release goes to `$XDG_DATA_HOME/gh-runner-krunvm` and the links to `$XDG_BIN_HOME`,
-i.e. `~/.local/share/gh-runner-krunvm` and `~/.local/bin` by default.
-As root, they go to `/usr/local/share/gh-runner-krunvm` and `/usr/local/bin`, or under `INSTALL_PREFIX`:
+For a user, the release goes to `$XDG_DATA_HOME/krumiru` and the links to `$XDG_BIN_HOME`,
+i.e. `~/.local/share/krumiru` and `~/.local/bin` by default.
+As root, they go to `/usr/local/share/krumiru` and `/usr/local/bin`, or under `INSTALL_PREFIX`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/efrecon/gh-runner-krunvm/main/install/install.sh |
+curl -fsSL https://raw.githubusercontent.com/efrecon/krumiru/main/install/install.sh |
   sh -s -- -i
 ```
 
-When installing with `-i`, use `ghr-orchestrator` in all [examples](#example).
+When installing with `-i`, use `krumiru-orchestrator` in all [examples](#example).
 
 ### Without the installer
 
@@ -141,12 +142,12 @@ Download the archive and its `SHA256SUMS`, check them, and extract the archive:
 
 ```bash
 VERSION=v1.0.0  # Replace with the latest release
-URL=https://github.com/efrecon/gh-runner-krunvm/releases/download/$VERSION
-curl -fsSLO "$URL/gh-runner-krunvm-$VERSION.tar.gz"
+URL=https://github.com/efrecon/krumiru/releases/download/$VERSION
+curl -fsSLO "$URL/krumiru-$VERSION.tar.gz"
 curl -fsSLO "$URL/SHA256SUMS"
 # On macOS, use shasum -a 256 -c instead of sha256sum -c
-sha256sum -c SHA256SUMS && tar -xzf "gh-runner-krunvm-$VERSION.tar.gz"
-cd "gh-runner-krunvm-$VERSION"
+sha256sum -c SHA256SUMS && tar -xzf "krumiru-$VERSION.tar.gz"
+cd "krumiru-$VERSION"
 ```
 
 ### In a container
@@ -163,12 +164,12 @@ The host must be Linux: Docker Desktop on macOS has no `/dev/kvm`.
 through a [Docker secret][docker-secrets] and `RUNNER_PAT_FILE` (see [Configuration Files][config-files]):
 
 ```bash
-RUNNER_PAT_PATH=$HOME/.config/gh-runner-krunvm.pat \
-RUNNER_PRINCIPAL=efrecon/gh-runner-krunvm \
+RUNNER_PAT_PATH=$HOME/.config/krumiru.pat \
+RUNNER_PRINCIPAL=efrecon/krumiru \
   docker compose up -d
 ```
 
-This pulls the image `ghcr.io/efrecon/runner-krunvm:latest`, the latest release.
+This pulls the image `ghcr.io/efrecon/krumiru:latest`, the latest release.
 Releases are also tagged with their version, e.g. `v1.2.0`, and `v1.2` follows the latest release of 1.2.
 `main` follows the main branch.
 Add `--build` to build the image from your clone instead.
@@ -177,8 +178,8 @@ Without compose, the arguments of the container are those of the [orchestrator]:
 
 ```bash
 docker run -d --device /dev/kvm -v msb:/var/lib/microsandbox \
-  -v "$HOME/.config/gh-runner-krunvm.env:/etc/gh-runner-krunvm.env:ro" \
-  ghcr.io/efrecon/runner-krunvm -v -n 2
+  -v "$HOME/.config/krumiru.env:/etc/krumiru.env:ro" \
+  ghcr.io/efrecon/krumiru -v -n 2
 ```
 
 - `msb` keeps its cache of runner images in `/var/lib/microsandbox`:
@@ -190,7 +191,7 @@ docker run -d --device /dev/kvm -v msb:/var/lib/microsandbox \
 - Directories given to `-M` are paths inside the container: mount them from the host into the container first.
 - The container runs as root.
   It has not been tested with another user, which would need access to `/dev/kvm`, e.g. with `--group-add`.
-- To build the image yourself, run `docker build -f docker/orchestrator.dockerfile -t runner-krunvm .`.
+- To build the image yourself, run `docker build -f docker/orchestrator.dockerfile -t krumiru .`.
   Build arguments: `MSB_VERSION` picks the release of `msb`, `VERSION` is printed by `-V`.
 
 [orchestrator-dockerfile]: ./docker/orchestrator.dockerfile
@@ -234,8 +235,8 @@ Set the `KRUMIRU_MSB_NET` environment variable to another profile to widen this,
 e.g. `public,private` to also reach LAN hosts such as internal registries.
 `all` also exposes the services of the host: avoid it unless you trust all jobs.
 
-  [built]: https://github.com/efrecon/gh-runner-krunvm/blob/main/.github/workflows/images.yml
-  [issue]: https://github.com/efrecon/gh-runner-krunvm/issues/22
+  [built]: https://github.com/efrecon/krumiru/blob/main/.github/workflows/images.yml
+  [issue]: https://github.com/efrecon/krumiru/issues/22
   [requirements]: https://github.com/containers/krunvm#installation
 
 
@@ -268,7 +269,7 @@ The organisation might require fine-grained tokens to be approved before they ca
 ## Configuration Files
 
 The [orchestrator] reads `ORCHESTRATOR_` and `RUNNER_` variables from env files before parsing its options.
-It looks for `gh-runner-krunvm.env`, then `.gh-runner-krunvm.env`,
+It looks for `krumiru.env`, then `.krumiru.env`,
 in each of `/etc`, `/usr/local/etc`, `$XDG_CONFIG_HOME` (default `~/.config`) and `$HOME`, in that order.
 All files found are read, and later files override earlier ones.
 Variables already in the environment take precedence over the files, and options over both.
@@ -281,9 +282,9 @@ Values are never evaluated: `$HOME` stays `$HOME`.
 Other variables are ignored, with a warning.
 
 ```bash
-# ~/.config/gh-runner-krunvm.env
+# ~/.config/krumiru.env
 ORCHESTRATOR_RUNNERS=2
-RUNNER_PRINCIPAL=efrecon/gh-runner-krunvm
+RUNNER_PRINCIPAL=efrecon/krumiru
 RUNNER_PAT=ghp_XXXX
 ```
 
@@ -310,6 +311,45 @@ RUNNER_PAT=ghp_XXXX
 
 
 ## Breaking Changes
+
+### The project is now called krumiru
+
+The project was called `gh-runner-krunvm`, and lives at [efrecon/krumiru][repo].
+Nothing of the old name is kept: when upgrading from v0.2.0 or earlier, check the following.
+
+- **Installer**: the scripts are linked as `krumiru-orchestrator` and `krumiru-runner`,
+  instead of `ghr-orchestrator` and `ghr-runner`.
+  The default target is `krumiru` in the data directory, e.g. `~/.local/share/krumiru`.
+  Previous installations are left in place: remove the `ghr-*` links and the `gh-runner-krunvm` directory by hand.
+  The installer cannot install releases before v0.3.0, as their archives are named `gh-runner-krunvm-<version>.tar.gz`.
+  Download those [without the installer](#without-the-installer).
+- **Configuration files**: the [orchestrator] reads `krumiru.env` and `.krumiru.env`,
+  e.g. `~/.config/krumiru.env` or `/etc/krumiru.env`.
+  Rename existing `gh-runner-krunvm.env` files, or keep the old names through `ORCHESTRATOR_ENVFILES`.
+- **Environment variables**: `KRUNVM_RUNNER_MSB_NET`, `KRUNVM_RUNNER_MSB_STOP_TIMEOUT`
+  and the other `KRUNVM_RUNNER_` variables are now `KRUMIRU_MSB_NET`, `KRUMIRU_MSB_STOP_TIMEOUT`, and so on.
+  The old names are ignored.
+- **Images**: the images are published under new names, and the old ones are no longer updated.
+
+  | Before | Now |
+  | --- | --- |
+  | `ghcr.io/efrecon/runner-krunvm` | `ghcr.io/efrecon/krumiru` |
+  | `ghcr.io/efrecon/runner-krunvm-<distro>` | `ghcr.io/efrecon/krumiru-runner-<distro>` |
+  | `ghcr.io/efrecon/runner-krunvm-base-<distro>` | `ghcr.io/efrecon/krumiru-runner-base-<distro>` |
+
+  The scripts are installed under `/opt/krumiru` in the images, instead of `/opt/gh-runner-krunvm`.
+  As a result, the scripts only work with the new images.
+  Rebuild custom runner images `FROM` a `krumiru-runner-base-<distro>` image,
+  and update any `RUNNER_IMAGE` pointing to an old image.
+- **Compose**: the project is called `krumiru`.
+  Run `docker compose -p gh-runner-krunvm down` before upgrading.
+  The cache of runner images starts empty, in the new `krumiru_msb` volume.
+  Remove the old `gh-runner-krunvm_msb` volume.
+- **microVM names**: microVMs are named `krumiru-<loop>-<id>` instead of `GH-runner-<loop>-<id>`.
+  Set `ORCHESTRATOR_PREFIX`, or `RUNNER_PREFIX`, to `GH-runner` to keep the old names.
+  The names of the runners at GitHub and their `krun` label do not change.
+
+[repo]: https://github.com/efrecon/krumiru
 
 ### `msb` is the preferred runtime
 
@@ -361,7 +401,7 @@ To migrate to `msb`, check the following:
   This is alleviated by a docker [shim][docker-sh]
 
 [emulation]: https://docs.podman.io/en/latest/markdown/podman-system-service.1.html
-[docker-sh]: https://github.com/efrecon/gh-runner-krunvm/blob/main/base/docker.sh
+[docker-sh]: https://github.com/efrecon/krumiru/blob/main/docker/base/docker.sh
 
 
 ## Architecture and Design
@@ -389,7 +429,7 @@ and every week to pick up security updates of the OS.
 They are tagged with:
 
 - `latest` (and `main`): the latest build, i.e. latest runner and latest code.
-  `runner.sh` uses `ghcr.io/efrecon/runner-krunvm-ubuntu:latest` by default.
+  `runner.sh` uses `ghcr.io/efrecon/krumiru-runner-ubuntu:latest` by default.
   Each runner pulls its image again before it starts, so runners on `latest` move to new runner versions on their own.
   With `msb`, this happens at most `RUNNER_REFRESH` seconds after the image is published.
 - The version of the runner, e.g. `v2.338.2`: the latest build with that runner version.
@@ -400,7 +440,7 @@ They are tagged with:
 
 Use `-i` to pick another image or tag.
 You can use this to warm up your runners and minimize runtime, for [example].
-Tags move: to pin an exact image, use its digest instead, e.g. `ghcr.io/efrecon/runner-krunvm-ubuntu@sha256:<digest>`.
+Tags move: to pin an exact image, use its digest instead, e.g. `ghcr.io/efrecon/krumiru-runner-ubuntu@sha256:<digest>`.
 Find the digest of a tag with `docker buildx imagetools inspect` or `skopeo inspect`.
 
 As Docker-in-Docker does not work in krunvm microVMs, the base image installs podman and associated binaries.
@@ -427,12 +467,12 @@ to avoid starting up several runners at the same time from the main orchestrator
 The tokens are automatically removed as soon as the runner is up,
 they are also protected so that the `runner` user cannot read their content.
 
-  [dockerfile-fedora]: https://github.com/efrecon/gh-runner-krunvm/blob/main/docker/base.fedora.dockerfile
-  [dockerfile-ubuntu]: https://github.com/efrecon/gh-runner-krunvm/blob/main/docker/base.ubuntu.dockerfile
-  [dockerfile]: https://github.com/efrecon/gh-runner-krunvm/blob/main/docker/runner.dockerfile
+  [dockerfile-fedora]: https://github.com/efrecon/krumiru/blob/main/docker/base.fedora.dockerfile
+  [dockerfile-ubuntu]: https://github.com/efrecon/krumiru/blob/main/docker/base.ubuntu.dockerfile
+  [dockerfile]: https://github.com/efrecon/krumiru/blob/main/docker/runner.dockerfile
   [example]: https://github.com/gpsgate/github-runner
-  [entrypoint]: https://github.com/efrecon/gh-runner-krunvm/blob/main/runner/entrypoint.sh
-  [token-sh]: https://github.com/efrecon/gh-runner-krunvm/blob/main/runner/token.sh
+  [entrypoint]: https://github.com/efrecon/krumiru/blob/main/docker/runner/entrypoint.sh
+  [token-sh]: https://github.com/efrecon/krumiru/blob/main/docker/runner/token.sh
 
 
 ## History

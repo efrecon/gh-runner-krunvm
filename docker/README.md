@@ -34,14 +34,14 @@ Add a path there when a dockerfile starts copying it.
 This image is for the host side only.
 It needs the KVM device of the host, and nothing else: `msb` runs each microVM as one of its own processes.
 See [In a container][container] for how to run it, and [compose.yml][compose] for an example.
-The [orchestrator workflow][workflow] publishes it as `ghcr.io/efrecon/runner-krunvm`, for amd64 and arm64.
+The [orchestrator workflow][workflow] publishes it as `ghcr.io/efrecon/krumiru`, for amd64 and arm64.
 Each release gets its version tag, e.g. `v1.2.0`.
 `v1.2` follows the latest release of 1.2, and `latest` the latest release.
 Pushes to `main` that change what the image is built from get `main` and `main-<short commit>`.
 To build it locally:
 
 ```bash
-docker build -f docker/orchestrator.dockerfile -t runner-krunvm .
+docker build -f docker/orchestrator.dockerfile -t krumiru .
 ```
 
   [orchestrator]: ../orchestrator.sh
@@ -64,13 +64,13 @@ These are the images that the orchestrator boots, one microVM per job.
 Pick one with `RUNNER_IMAGE`, or with the `-i` option of `runner.sh`.
 They are built in two stages:
 the base images change rarely, and `runner.dockerfile` builds on one of them, chosen with `--build-arg DISTRO=`.
-The [images workflow][images] publishes them as `ghcr.io/efrecon/runner-krunvm-base-<distro>`
-and `ghcr.io/efrecon/runner-krunvm-<distro>`.
+The [images workflow][images] publishes them as `ghcr.io/efrecon/krumiru-runner-base-<distro>`
+and `ghcr.io/efrecon/krumiru-runner-<distro>`.
 They are large: several gigabytes each.
 
 ```bash
-docker build -f docker/base.ubuntu.dockerfile -t runner-krunvm-base-ubuntu .
-docker build -f docker/runner.dockerfile --build-arg DISTRO=ubuntu -t runner-krunvm-ubuntu .
+docker build -f docker/base.ubuntu.dockerfile -t krumiru-runner-base-ubuntu .
+docker build -f docker/runner.dockerfile --build-arg DISTRO=ubuntu -t krumiru-runner-ubuntu .
 ```
 
 The second command builds on the published base image.
