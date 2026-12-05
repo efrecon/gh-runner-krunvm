@@ -168,6 +168,15 @@ env_from_files() {
   for _ef_from in $(env_names "$@"); do
     glob_match "$_ef_from" '?*_FILE' || continue
     _ef_name=${_ef_from%_FILE}
+    # Leave alone e.g. RUNNER_FILE, which would set RUNNER, out of the prefixes.
+    _ef_known=0
+    for _ef_pfx; do
+      if glob_match "$_ef_name" "${_ef_pfx}*"; then
+        _ef_known=1
+        break
+      fi
+    done
+    [ "$_ef_known" = 1 ] || continue
     # Names from env_names are valid: safe to eval.
     _ef_path=
     eval "_ef_path=\${$_ef_from}"
@@ -187,7 +196,7 @@ env_from_files() {
       _env_set "$_ef_name" "$_ef_value" 0
     fi
   done
-  unset _ef_private _ef_from _ef_name _ef_path _ef_value
+  unset _ef_private _ef_from _ef_name _ef_known _ef_pfx _ef_path _ef_value
 }
 
 # Warn when other users could change the env file at $1: it is not owned by us

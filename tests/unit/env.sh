@@ -269,6 +269,15 @@ test_env_from_files_keeps_set_variables() {
   assert_eq "unset" "${OTHER-unset}"
 }
 
+test_env_from_files_keeps_names_within_prefixes() {
+  printf 'fromfile\n' > "$TEST_TMP/value"
+  RUNNER_FILE=$TEST_TMP/value
+  export RUNNER_FILE
+  env_from_files "" RUNNER_
+  assert_eq "unset" "${RUNNER-unset}"
+  assert_eq "$TEST_TMP/value" "$RUNNER_FILE"
+}
+
 test_env_assign_round_trips_multiline_values() {
   RUNNER_MULTI=$(printf "first 'line'\nsecond \$HOME \"line\"")
   RUNNER_EMPTY=
