@@ -172,6 +172,7 @@ test_release_archive_content() {
   assert_file "$TEST_TMP/dist/krumiru-v1.2.0.tar.gz"
   assert_eq "krumiru-v1.2.0/LICENSE
 krumiru-v1.2.0/README.md
+krumiru-v1.2.0/krumiru.svg
 krumiru-v1.2.0/lib/common.sh
 krumiru-v1.2.0/lib/env.sh
 krumiru-v1.2.0/lib/microvm.sh

@@ -92,7 +92,7 @@ trap cleanup EXIT
 
 top=${RELEASE_NAME}-${RELEASE_VERSION}
 mkdir "$STAGING/$top"
-cp -p "$REPO_ROOTDIR/LICENSE" "$REPO_ROOTDIR/README.md" \
+cp -p "$REPO_ROOTDIR/LICENSE" "$REPO_ROOTDIR/README.md" "$REPO_ROOTDIR/krumiru.svg" \
       "$REPO_ROOTDIR/orchestrator.sh" "$REPO_ROOTDIR/runner.sh" \
       "$STAGING/$top"
 cp -Rp "$REPO_ROOTDIR/lib" "$STAGING/$top"
