@@ -26,6 +26,19 @@ get_env() (
   fi
 )
 
+# Set the variable named $1, a valid name, to $2. When $3 is 1, the variable is
+# set without being exported, not even for a moment: the commands run meanwhile,
+# e.g. to log, would inherit it. Otherwise, it is exported. Values can span
+# several lines.
+_env_set() {
+  if [ "$3" = 1 ]; then
+    unset "$1"
+    eval "$1=\$2"
+  else
+    export "$1=$2"
+  fi
+}
+
 # Read the env file at $1, made of KEY=VALUE lines. Blank lines, comments and an
 # optional leading "export" are allowed. Values can be single- or double-quoted,
 # unquoted values end at a whitespace-preceded #. Values are never evaluated.
@@ -33,7 +46,10 @@ get_env() (
 # $2 is a space-separated list of names to skip, e.g. those already in the
 # environment. $3 is a space-separated list of names to set without exporting
 # them, e.g. secrets. Only names starting with one of the prefixes in $4... are
-# set, and exported so child processes inherit them.
+# set, and exported so child processes inherit them. A NAME_FILE=PATH line sets
+# NAME to the content of the file at PATH, trailing newlines removed, e.g. to
+# read Docker secrets. A relative PATH is relative to the directory of the env
+# file. The skip list, private names and prefixes apply to NAME.
 # shellcheck disable=SC2094 # $1 is only mentioned in logs, never written to
 env_load() {
   _el_file=$1
@@ -64,6 +80,11 @@ env_load() {
     if glob_match "$_el_name" '' '[0-9]*' '*[!A-Za-z0-9_]*'; then
       warn "%s:%d: Invalid variable name %s, ignored" "$_el_file" "$_el_lineno" "$_el_name"
       continue
+    fi
+    # NAME_FILE sets NAME, from the content of a file.
+    _el_from=$_el_name
+    if glob_match "$_el_name" '?*_FILE'; then
+      _el_name=${_el_name%_FILE}
     fi
     # Prefixes are variable names as well, so they hold no glob characters.
     _el_known=0
@@ -106,20 +127,67 @@ env_load() {
       _el_value=${_el_value%"${_el_value##*[![:space:]]}"}
     fi
 
-    trace "%s:%d: Setting %s" "$_el_file" "$_el_lineno" "$_el_name"
-    if glob_match "$_el_private" "* $_el_name *"; then
-      # Never exported, not even for a moment: the commands run while
-      # loading, e.g. to log, would inherit it.
-      unset "$_el_name"
-      # shellcheck disable=SC2229 # reads into the variable named by $_el_name
-      IFS= read -r "$_el_name" <<EOF || true
-$_el_value
-EOF
+    if [ "$_el_from" != "$_el_name" ]; then
+      _el_path=$_el_value
+      if ! glob_match "$_el_path" '/*'; then
+        _el_path=$(dirname -- "$_el_file")/$_el_path
+      fi
+      if ! _el_value=$(_env_read_file "$_el_path"); then
+        warn "%s:%d: Cannot read %s from %s, ignored" "$_el_file" "$_el_lineno" "$_el_from" "$_el_path"
+        continue
+      fi
+      trace "%s:%d: Setting %s from the file in %s" "$_el_file" "$_el_lineno" "$_el_name" "$_el_from"
     else
-      export "$_el_name=$_el_value"
+      trace "%s:%d: Setting %s" "$_el_file" "$_el_lineno" "$_el_name"
+    fi
+    if glob_match "$_el_private" "* $_el_name *"; then
+      _env_set "$_el_name" "$_el_value" 1
+    else
+      _env_set "$_el_name" "$_el_value" 0
     fi
   done < "$_el_file"
-  unset _el_file _el_skip _el_private _el_cr _el_lineno _el_line _el_name _el_known _el_pfx _el_value _el_quote _el_rest
+  unset _el_file _el_skip _el_private _el_cr _el_lineno _el_line _el_name _el_from _el_path _el_known _el_pfx _el_value _el_quote _el_rest
+}
+
+# Print the content of the file at $1, without its trailing newlines. Fail when
+# it cannot be read, e.g. it is missing or a directory.
+_env_read_file() {
+  [ -f "$1" ] && [ -r "$1" ] || return 1
+  cat -- "$1"
+}
+
+# For each set variable called NAME_FILE, where NAME starts with one of the
+# prefixes in $2..., set NAME to the content of the file at the path held by
+# NAME_FILE, trailing newlines removed, then unset NAME_FILE. This is for Docker
+# secrets, e.g. RUNNER_PAT_FILE=/run/secrets/pat. Names in the space-separated
+# list $1 are set without being exported, e.g. secrets, others are exported. A
+# NAME already set wins over NAME_FILE, which is then ignored.
+env_from_files() {
+  _ef_private=" $1 "
+  shift
+  for _ef_from in $(env_names "$@"); do
+    glob_match "$_ef_from" '?*_FILE' || continue
+    _ef_name=${_ef_from%_FILE}
+    # Names from env_names are valid: safe to eval.
+    _ef_path=
+    eval "_ef_path=\${$_ef_from}"
+    unset "$_ef_from"
+    if eval "[ -n \"\${$_ef_name+x}\" ]"; then
+      warn "Both %s and %s are set, %s ignored" "$_ef_name" "$_ef_from" "$_ef_from"
+      continue
+    fi
+    if ! _ef_value=$(_env_read_file "$_ef_path"); then
+      warn "Cannot read %s from %s, ignored" "$_ef_from" "$_ef_path"
+      continue
+    fi
+    trace "Setting %s from the file in %s" "$_ef_name" "$_ef_from"
+    if glob_match "$_ef_private" "* $_ef_name *"; then
+      _env_set "$_ef_name" "$_ef_value" 1
+    else
+      _env_set "$_ef_name" "$_ef_value" 0
+    fi
+  done
+  unset _ef_private _ef_from _ef_name _ef_path _ef_value
 }
 
 # Warn when other users could change the env file at $1: it is not owned by us

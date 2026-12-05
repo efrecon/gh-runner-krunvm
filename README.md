@@ -237,6 +237,14 @@ RUNNER_PRINCIPAL=efrecon/gh-runner-krunvm
 RUNNER_PAT=ghp_XXXX
 ```
 
+- A variable ending with `_FILE` sets the variable of the same name without the suffix
+  to the content of the file it points to, trailing newlines removed.
+  This is meant for [Docker secrets][docker-secrets], e.g. `RUNNER_PAT_FILE=/run/secrets/github_pat`.
+  It works both in the environment and in the files, where relative paths are relative to the file itself.
+  The rules above apply to the name without the suffix: `RUNNER_PAT_FILE` reads a secret,
+  and a `RUNNER_PAT` in the environment wins over a `RUNNER_PAT_FILE` in a file.
+  When both `RUNNER_PAT` and `RUNNER_PAT_FILE` are in the environment, `RUNNER_PAT` wins, with a warning.
+  [`runner.sh`][runner] also reads `RUNNER_` variables ending with `_FILE` from its environment.
 - Restrict access to files that hold a token, e.g. `chmod 600`.
   The [orchestrator] warns when a file sets `RUNNER_PAT`, `RUNNER_TOKEN` or `RUNNER_SECRET` and others can read it,
   when others can write to a file, or when a file is owned by neither you nor root.
@@ -247,6 +255,8 @@ RUNNER_PAT=ghp_XXXX
   from their `ORCHESTRATOR_` counterparts: set those instead.
 - Reading files happens before options are parsed, so `-v` does not log which files are read.
   Set `ORCHESTRATOR_VERBOSE=1` in the environment for that.
+
+  [docker-secrets]: https://docs.docker.com/compose/how-tos/use-secrets/
 
 
 ## Breaking Changes

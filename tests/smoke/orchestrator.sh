@@ -206,3 +206,38 @@ test_secrets_from_environment_win_over_env_files() {
   assert_eq "ghp_smokesecret123" "$(cat "$TEST_TMP/podman.envfile")"
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
 }
+
+# Docker secrets: the PAT comes from a file named in the environment, or in an
+# env file, and never reaches podman's environment.
+test_secrets_from_file_variables_stay_away_from_podman() {
+  mkdir -p "$TEST_TMP/etc" "$TEST_TMP/tmp"
+  printf 'ghp_fromsecret\n' > "$TEST_TMP/pat"
+  with_timeout 60 env \
+    TMPDIR="$TEST_TMP/tmp" \
+    ORCHESTRATOR_PATH="$TEST_TMP/etc" \
+    RUNNER_PAT_FILE="$TEST_TMP/pat" \
+    RUNNER_PRINCIPAL=o/r \
+    ORCHESTRATOR_RUNTIME=podman \
+      "$REPO_ROOTDIR/orchestrator.sh" -v -n 1 -- -r 1 \
+        > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr" \
+          || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_eq "ghp_fromsecret" "$(cat "$TEST_TMP/podman.envfile")"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
+}
+
+test_secrets_from_file_variables_in_env_files() {
+  mkdir -p "$TEST_TMP/etc" "$TEST_TMP/tmp"
+  printf 'ghp_fromsecret\n' > "$TEST_TMP/etc/pat"
+  printf 'RUNNER_PAT_FILE=pat\n' > "$TEST_TMP/etc/gh-runner-krunvm.env"
+  with_timeout 60 env \
+    TMPDIR="$TEST_TMP/tmp" \
+    ORCHESTRATOR_PATH="$TEST_TMP/etc" \
+    RUNNER_PRINCIPAL=o/r \
+    ORCHESTRATOR_RUNTIME=podman \
+      "$REPO_ROOTDIR/orchestrator.sh" -v -n 1 -- -r 1 \
+        > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr" \
+          || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_eq "ghp_fromsecret" "$(cat "$TEST_TMP/podman.envfile")"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
+  assert_not_contains "$TEST_TMP/stderr" "can be read by other users"
+}

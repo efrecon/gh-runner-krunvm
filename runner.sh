@@ -40,6 +40,12 @@ done
 # away from the commands run from here on, e.g. random_string, podman or msb.
 unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
 
+# Set NAME from the file at NAME_FILE, e.g. a Docker secret, before the defaults
+# below. Options are not parsed yet: log as per the environment.
+KRUNVM_RUNNER_LOG=${RUNNER_LOG:-2}
+KRUNVM_RUNNER_VERBOSE=${RUNNER_VERBOSE:-0}
+env_from_files "RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET" RUNNER_
+
 # Level of verbosity, the higher the more verbose. All messages are sent to the
 # stderr.
 : "${RUNNER_VERBOSE:=0}"

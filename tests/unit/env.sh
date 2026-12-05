@@ -199,3 +199,72 @@ test_env_load_keeps_private_names_unexported() {
   # shellcheck disable=SC2016 # Expanded by the child shell
   assert_eq "unset public" "$(sh -c 'printf "%s %s" "${RUNNER_PAT-unset}" "$RUNNER_PUBLIC"')"
 }
+
+test_env_load_reads_file_variables() {
+  mkdir -p "$TEST_TMP/conf/secrets"
+  printf 'ghp_fromfile\n\n' > "$TEST_TMP/conf/secrets/pat"
+  printf 'example.com/image:1' > "$TEST_TMP/image"
+  printf 'line 1\nline 2\n' > "$TEST_TMP/lines"
+  printf '%s\n' \
+    'RUNNER_PAT_FILE=secrets/pat' \
+    "RUNNER_IMAGE_FILE=\"$TEST_TMP/image\"" \
+    "RUNNER_LINES_FILE=$TEST_TMP/lines" \
+    > "$TEST_TMP/conf/test.env"
+  env_load "$TEST_TMP/conf/test.env" "" "RUNNER_PAT" RUNNER_
+  assert_eq "ghp_fromfile" "$RUNNER_PAT" "relative to the env file, trailing newlines removed"
+  assert_eq "example.com/image:1" "$RUNNER_IMAGE"
+  assert_eq "line 1
+line 2" "$RUNNER_LINES"
+  assert_eq "unset unset" "${RUNNER_PAT_FILE-unset} ${RUNNER_IMAGE_FILE-unset}" "_FILE variables are not set"
+  # shellcheck disable=SC2016 # Expanded by the child shell
+  assert_eq "unset example.com/image:1" "$(sh -c 'printf "%s %s" "${RUNNER_PAT-unset}" "$RUNNER_IMAGE"')"
+}
+
+test_env_load_file_variables_follow_rules_of_their_name() {
+  printf 'file\n' > "$TEST_TMP/value"
+  printf '%s\n' \
+    "RUNNER_KEPT_FILE=$TEST_TMP/value" \
+    "OTHER_FILE=$TEST_TMP/value" \
+    "RUNNER_MISSING_FILE=$TEST_TMP/missing" \
+    "RUNNER_DIR_FILE=$TEST_TMP" \
+    > "$TEST_TMP/test.env"
+  RUNNER_KEPT=from-env
+  env_load "$TEST_TMP/test.env" "RUNNER_KEPT" "" RUNNER_ 2> "$TEST_TMP/err"
+  assert_eq "from-env" "$RUNNER_KEPT"
+  assert_eq "unset" "${OTHER-unset}"
+  assert_contains "$TEST_TMP/err" "OTHER does not start with any of: RUNNER_"
+  assert_eq "unset" "${RUNNER_MISSING-unset}"
+  assert_contains "$TEST_TMP/err" ":3: Cannot read RUNNER_MISSING_FILE from $TEST_TMP/missing"
+  assert_eq "unset" "${RUNNER_DIR-unset}"
+  assert_contains "$TEST_TMP/err" ":4: Cannot read RUNNER_DIR_FILE"
+}
+
+test_env_from_files_sets_and_unsets() {
+  printf 'ghp_fromfile\n' > "$TEST_TMP/pat"
+  printf '3\n' > "$TEST_TMP/runners"
+  RUNNER_PAT_FILE=$TEST_TMP/pat
+  ORCHESTRATOR_RUNNERS_FILE=$TEST_TMP/runners
+  export RUNNER_PAT_FILE ORCHESTRATOR_RUNNERS_FILE
+  env_from_files "RUNNER_PAT" ORCHESTRATOR_ RUNNER_
+  assert_eq "ghp_fromfile" "$RUNNER_PAT"
+  assert_eq "3" "$ORCHESTRATOR_RUNNERS"
+  assert_eq "unset unset" "${RUNNER_PAT_FILE-unset} ${ORCHESTRATOR_RUNNERS_FILE-unset}"
+  # shellcheck disable=SC2016 # Expanded by the child shell
+  assert_eq "unset 3" "$(sh -c 'printf "%s %s" "${RUNNER_PAT-unset}" "$ORCHESTRATOR_RUNNERS"')"
+}
+
+test_env_from_files_keeps_set_variables() {
+  printf 'fromfile\n' > "$TEST_TMP/token"
+  RUNNER_TOKEN=fromenv
+  RUNNER_TOKEN_FILE=$TEST_TMP/token
+  RUNNER_MISSING_FILE=$TEST_TMP/missing
+  OTHER_FILE=$TEST_TMP/token
+  export RUNNER_TOKEN_FILE RUNNER_MISSING_FILE OTHER_FILE
+  env_from_files "" RUNNER_ 2> "$TEST_TMP/err"
+  assert_eq "fromenv" "$RUNNER_TOKEN"
+  assert_contains "$TEST_TMP/err" "Both RUNNER_TOKEN and RUNNER_TOKEN_FILE are set, RUNNER_TOKEN_FILE ignored"
+  assert_eq "unset" "${RUNNER_MISSING-unset}"
+  assert_contains "$TEST_TMP/err" "Cannot read RUNNER_MISSING_FILE from $TEST_TMP/missing"
+  assert_eq "$TEST_TMP/token" "$OTHER_FILE" "other prefixes are left alone"
+  assert_eq "unset" "${OTHER-unset}"
+}

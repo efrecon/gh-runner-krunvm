@@ -52,6 +52,10 @@ unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
 KRUNVM_RUNNER_LOG=${ORCHESTRATOR_LOG:-2}
 KRUNVM_RUNNER_VERBOSE=${ORCHESTRATOR_VERBOSE:-0}
 
+# Set NAME from the file at NAME_FILE, e.g. a Docker secret, for the variables
+# of the environment. They then take precedence over the env files, as NAME.
+env_from_files "RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET" ORCHESTRATOR_ RUNNER_
+
 # Variables already set take precedence over the files: they come from the
 # environment, secrets included once unexported, or are internal and never
 # read, e.g. ORCHESTRATOR_ROOTDIR, which locates the runner.sh to run.
