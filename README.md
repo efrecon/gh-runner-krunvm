@@ -164,16 +164,20 @@ through a [Docker secret][docker-secrets] and `RUNNER_PAT_FILE` (see [Configurat
 ```bash
 RUNNER_PAT_PATH=$HOME/.config/gh-runner-krunvm.pat \
 RUNNER_PRINCIPAL=efrecon/gh-runner-krunvm \
-  docker compose up -d --build
+  docker compose up -d
 ```
+
+This pulls the image `ghcr.io/efrecon/runner-krunvm:latest`, the latest release.
+Releases are also tagged with their version, e.g. `v1.2.0` and `v1.2`,
+and `main` follows the main branch.
+Add `--build` to build the image from your clone instead.
 
 Without compose, the arguments of the container are those of the [orchestrator]:
 
 ```bash
-docker build -f docker/orchestrator.dockerfile -t gh-runner-krunvm .
 docker run -d --device /dev/kvm -v msb:/var/lib/microsandbox \
   -v "$HOME/.config/gh-runner-krunvm.env:/etc/gh-runner-krunvm.env:ro" \
-  gh-runner-krunvm -v -n 2
+  ghcr.io/efrecon/runner-krunvm -v -n 2
 ```
 
 - `msb` keeps its cache of runner images in `/var/lib/microsandbox`:
@@ -185,7 +189,8 @@ docker run -d --device /dev/kvm -v msb:/var/lib/microsandbox \
 - Directories given to `-M` are paths inside the container: mount them from the host into the container first.
 - The container runs as root.
   It has not been tested with another user, which would need access to `/dev/kvm`, e.g. with `--group-add`.
-- Build arguments: `MSB_VERSION` picks the release of `msb`, `VERSION` is printed by `-V`.
+- To build the image yourself, run `docker build -f docker/orchestrator.dockerfile -t runner-krunvm .`.
+  Build arguments: `MSB_VERSION` picks the release of `msb`, `VERSION` is printed by `-V`.
 
 ### Version
 

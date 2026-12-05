@@ -1,0 +1,93 @@
+name: orchestrator
+
+# Build the image of docker/orchestrator.dockerfile, i.e. the orchestrator and
+# msb to run on the host, as ghcr.io/<owner>/runner-krunvm, and tag it with:
+#   - the release, e.g. v1.2.0 and v1.2, and latest, from version tags. latest
+#     is left alone by pre-releases, e.g. v1.2.0-rc.1;
+#   - main and main-<short commit>, from the main branch.
+#
+# The image is built:
+#   - on every push to main that changes what the image is built from;
+#   - on every version tag, i.e. at each release, see release.yml;
+#   - on demand, from main or from a version tag to rebuild a release:
+#       gh workflow run orchestrator.yml --ref v1.2.0
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    # What the image is built from: it copies the whole of lib/. Tags ignore
+    # paths, so that every release gets its image.
+    paths:
+      - docker/orchestrator.dockerfile
+      - docker/orchestrator.dockerfile.dockerignore
+      - docker/orchestrator/**
+      - lib/**
+      - orchestrator.sh
+      - runner.sh
+      - .github/workflows/orchestrator.yml
+      - .github/workflows/_build.yml
+  workflow_dispatch:
+
+# Never run two builds of the same ref at once: they would race to push the
+# same tags. Queue instead of cancel, so a push is never interrupted half-way.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Only main and version tags have tags to push: images of other branches are
+  # left to dev.yml. The build job needs this one, so it is skipped too.
+  meta:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-26.04
+    permissions: {}
+    outputs:
+      namespace: ${{ steps.namespace.outputs.namespace }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      -
+        # Image references must be lowercase, while GitHub logins need not be.
+        name: Lowercase namespace
+        id: namespace
+        env:
+          NAMESPACE: ${{ github.repository_owner }}
+        run: |
+          printf 'namespace=%s\n' "$(printf %s "$NAMESPACE" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+      -
+        # Printed by -V: the release, as in the archive of release.yml, or the
+        # main-<short commit> tag of the image.
+        name: Version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            printf 'version=%s\n' "$REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            printf 'version=main-%.7s\n' "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs:
+      - meta
+    uses: ./.github/workflows/_build.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      image: ${{ needs.meta.outputs.namespace }}/runner-krunvm
+      file: docker/orchestrator.dockerfile
+      # semver tags also add latest, through the default flavor latest=auto.
+      tags: |
+        type=semver,pattern=v{{version}}
+        type=semver,pattern=v{{major}}.{{minor}}
+        type=raw,value=main,enable={{is_default_branch}}
+        type=sha,prefix=main-,format=short,enable={{is_default_branch}}
+      build-args: |
+        VERSION=${{ needs.meta.outputs.version }}
+    secrets:
+      username: ${{ github.actor }}
+      password: ${{ secrets.GITHUB_TOKEN }}

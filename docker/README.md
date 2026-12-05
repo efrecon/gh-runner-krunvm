@@ -34,16 +34,20 @@ Add a path there when a dockerfile starts copying it.
 This image is for the host side only.
 It needs the KVM device of the host, and nothing else: `msb` runs each microVM as one of its own processes.
 See [In a container][container] for how to run it, and [compose.yml][compose] for an example.
-No workflow publishes this image yet.
+The [orchestrator workflow][workflow] publishes it as `ghcr.io/efrecon/runner-krunvm`, for amd64 and arm64.
+Each release gets its version tags, e.g. `v1.2.0` and `v1.2`, and `latest`.
+Pushes to `main` that change what the image is built from get `main` and `main-<short commit>`.
+To build it locally:
 
 ```bash
-docker build -f docker/orchestrator.dockerfile -t gh-runner-krunvm .
+docker build -f docker/orchestrator.dockerfile -t runner-krunvm .
 ```
 
   [orchestrator]: ../orchestrator.sh
   [runner]: ../runner.sh
   [container]: ../README.md#in-a-container
   [compose]: ../compose.yml
+  [workflow]: ../.github/workflows/orchestrator.yml
 
 ## Runner Images
 

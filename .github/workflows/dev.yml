@@ -8,7 +8,7 @@ on:
     # lib modules match the COPY lines of the Dockerfiles.
     paths:
       - docker/**
-      # Not the orchestrator image, which no workflow builds.
+      # Not the orchestrator image, built by orchestrator.yml.
       - '!docker/orchestrator.dockerfile*'
       - '!docker/orchestrator/**'
       - lib/common.sh

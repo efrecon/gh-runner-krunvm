@@ -4,9 +4,11 @@
 #
 #   RUNNER_PAT_PATH=$HOME/.config/gh-runner-krunvm.pat \
 #   RUNNER_PRINCIPAL=efrecon/gh-runner-krunvm \
-#     docker compose up -d --build
+#     docker compose up -d
 #
-# The host must be Linux, with KVM: Docker Desktop on macOS has no /dev/kvm.
+# This pulls the latest release of the image. Add --build to build it from
+# this checkout instead. The host must be Linux, with KVM: Docker Desktop on
+# macOS has no /dev/kvm.
 
 name: gh-runner-krunvm
 
@@ -15,7 +17,7 @@ services:
     build:
       context: .
       dockerfile: docker/orchestrator.dockerfile
-    image: gh-runner-krunvm
+    image: ghcr.io/efrecon/runner-krunvm:latest
     restart: unless-stopped
     # The only access to the host that msb needs: it runs the microVMs as its
     # own processes, inside the container, with their network in userspace.
