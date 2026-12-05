@@ -149,6 +149,44 @@ sha256sum -c SHA256SUMS && tar -xzf "gh-runner-krunvm-$VERSION.tar.gz"
 cd "gh-runner-krunvm-$VERSION"
 ```
 
+### In a container
+
+The [Dockerfile](./Dockerfile) at the root of the project builds an image with the [orchestrator], the [runner]
+and [msb], which is then the only runtime.
+It is not one of the images that the microVMs boot, which live under [docker](./docker/).
+`msb` runs each microVM as one of its processes, inside the container, and handles their network in userspace.
+The container only needs the KVM device of the host: no `--privileged`, no host network and no access to a container daemon.
+The host must be Linux: Docker Desktop on macOS has no `/dev/kvm`.
+
+[compose.yaml](./compose.yaml) is an example that reads the [PAT](#github-token) from a file on the host,
+through a [Docker secret][docker-secrets] and `RUNNER_PAT_FILE` (see [Configuration Files](#configuration-files)):
+
+```bash
+RUNNER_PAT_PATH=$HOME/.config/gh-runner-krunvm.pat \
+RUNNER_PRINCIPAL=efrecon/gh-runner-krunvm \
+  docker compose up -d --build
+```
+
+Without compose, the arguments of the container are those of the [orchestrator]:
+
+```bash
+docker build -t gh-runner-krunvm .
+docker run -d --device /dev/kvm -v msb:/var/lib/microsandbox \
+  -v "$HOME/.config/gh-runner-krunvm.env:/etc/gh-runner-krunvm.env:ro" \
+  gh-runner-krunvm -v -n 2
+```
+
+- `msb` keeps its cache of runner images in `/var/lib/microsandbox`:
+  keep it on a volume, or the large runner image is pulled again at every start.
+- Stopping the container gives each runner `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`)
+  to unregister from GitHub.
+  Give the container more time than Docker's default 10 seconds, e.g. `docker stop -t 120`
+  or `stop_grace_period` in compose, or runners are left registered at GitHub.
+- Directories given to `-M` are paths inside the container: mount them from the host into the container first.
+- The container runs as root.
+  It has not been tested with another user, which would need access to `/dev/kvm`, e.g. with `--group-add`.
+- Build arguments: `MSB_VERSION` picks the release of `msb`, `VERSION` is printed by `-V`.
+
 ### Version
 
 `./orchestrator.sh -V` and `./runner.sh -V` print the version of the release.

@@ -1,0 +1,44 @@
+# Example: two loops of ephemeral runners for a repository, from the image of
+# the Dockerfile next to this file. The PAT is read from a file on the host,
+# kept out of the environment of the container through a Docker secret.
+#
+#   RUNNER_PAT_PATH=$HOME/.config/gh-runner-krunvm.pat \
+#   RUNNER_PRINCIPAL=efrecon/gh-runner-krunvm \
+#     docker compose up -d --build
+#
+# The host must be Linux, with KVM: Docker Desktop on macOS has no /dev/kvm.
+
+name: gh-runner-krunvm
+
+services:
+  orchestrator:
+    build: .
+    image: gh-runner-krunvm
+    restart: unless-stopped
+    # The only access to the host that msb needs: it runs the microVMs as its
+    # own processes, inside the container, with their network in userspace.
+    devices:
+      - /dev/kvm
+    # Leave time for all runners to unregister from GitHub when stopped: each
+    # runner gets KRUNVM_RUNNER_MSB_STOP_TIMEOUT seconds (default 10) to end.
+    stop_grace_period: 2m
+    command: ["-v"]
+    environment:
+      ORCHESTRATOR_RUNNERS: 2
+      RUNNER_PRINCIPAL: ${RUNNER_PRINCIPAL:?Set RUNNER_PRINCIPAL, e.g. owner/repo}
+      # Or org, or enterprise, with RUNNER_PRINCIPAL the organisation or
+      # enterprise. The PAT needs the matching permissions, see the README.
+      RUNNER_SCOPE: repo
+      RUNNER_PAT_FILE: /run/secrets/github_pat
+    secrets:
+      - github_pat
+    volumes:
+      # Cache of the runner images, which are large, across restarts.
+      - msb:/var/lib/microsandbox
+
+volumes:
+  msb:
+
+secrets:
+  github_pat:
+    file: ${RUNNER_PAT_PATH:?Set RUNNER_PAT_PATH to the file holding the GitHub PAT}
