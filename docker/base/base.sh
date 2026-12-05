@@ -34,7 +34,7 @@ done
 : "${BASE_DOCKER_WRAPPER:="$BASE_ROOTDIR/docker.sh"}"
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Install a base GitHub runner environment in Fedora"
+KRUMIRU_DESCR="Install a base GitHub runner environment in Fedora"
 while getopts ":dl:vh" opt; do
   case "$opt" in
     d) # Install docker
@@ -53,7 +53,7 @@ shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_LOG=$BASE_LOG KRUNVM_RUNNER_VERBOSE=$BASE_VERBOSE
+KRUMIRU_LOG=$BASE_LOG KRUMIRU_VERBOSE=$BASE_VERBOSE
 
 BASE_DISTRO=$(get_env /etc/os-release ID | to_lower)
 

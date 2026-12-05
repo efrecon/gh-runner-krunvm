@@ -39,7 +39,7 @@ for module in common; do
 done
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Decide if images for a version need to be built, i.e. when a base or main image is missing"
+KRUMIRU_DESCR="Decide if images for a version need to be built, i.e. when a base or main image is missing"
 
 while getopts ":d:fl:n:p:r:vh" opt; do
   case "$opt" in
@@ -67,7 +67,7 @@ shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_LOG=$BUILD_LOG KRUNVM_RUNNER_VERBOSE=$BUILD_VERBOSE
+KRUMIRU_LOG=$BUILD_LOG KRUMIRU_VERBOSE=$BUILD_VERBOSE
 
 # Version of the images to check, i.e. their tag, e.g. v2.338.2
 BUILD_VERSION=${1:-}

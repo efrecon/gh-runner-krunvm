@@ -20,9 +20,9 @@ use_fake_msb() {
 
 test_runtime_autodetects_msb() {
   use_fake_msb
-  KRUNVM_RUNNER_RUNTIME=
+  KRUMIRU_RUNTIME=
   microvm_runtime ""
-  assert_eq "msb" "$KRUNVM_RUNNER_RUNTIME"
+  assert_eq "msb" "$KRUMIRU_RUNTIME"
 }
 
 test_runtime_autodetects_podman_krun() {
@@ -32,16 +32,16 @@ test_runtime_autodetects_podman_krun() {
   ln -s "$(command -v tr)" "$TEST_TMP/bin/tr"
   _path=$PATH
   PATH="$TESTS_ROOTDIR/fixtures/bin:$TEST_TMP/bin"
-  KRUNVM_RUNNER_RUNTIME=
+  KRUMIRU_RUNTIME=
   microvm_runtime ""
   PATH=$_path
-  assert_eq "podman+krun" "$KRUNVM_RUNNER_RUNTIME"
+  assert_eq "podman+krun" "$KRUMIRU_RUNTIME"
 }
 
 test_runtime_accepts_msb() {
   use_fake_msb
   microvm_runtime "msb"
-  assert_eq "msb" "$KRUNVM_RUNNER_RUNTIME"
+  assert_eq "msb" "$KRUMIRU_RUNTIME"
 }
 
 test_run_builds_msb_command() {
@@ -133,7 +133,7 @@ test_run_msb_omits_zero_resources() {
   use_fake_msb
   microvm_runtime msb
   # shellcheck disable=SC2034 # Used in lib/microvm.sh
-  KRUNVM_RUNNER_MSB_NET=all
+  KRUMIRU_MSB_NET=all
   microvm_run -n vm -e /ep -- img
   log=$TEST_TMP/msb.log
   assert_contains "$log" "create --name vm --dns-nameserver 1.1.1.1 --net all img"
@@ -178,7 +178,7 @@ test_msb_stop_gives_up_on_entrypoint_after_timeout() {
   printf 'vm\n' > "$TEST_TMP/msb.entrypoint"
   FAKE_MSB_ENTRYPOINT_IGNORES_TERM=1
   # shellcheck disable=SC2034 # Used in lib/microvm.sh
-  KRUNVM_RUNNER_MSB_STOP_TIMEOUT=1
+  KRUMIRU_MSB_STOP_TIMEOUT=1
   export FAKE_MSB_ENTRYPOINT_IGNORES_TERM
   microvm_stop vm 2> "$TEST_TMP/err"
   assert_contains "$TEST_TMP/err" "did not end within 1s"
@@ -223,13 +223,13 @@ test_msb_stop_kills_after_timeout() {
 
 test_runtime_os_defaults_to_uname() {
   # shellcheck disable=SC2016 # Expanded by the shell started
-  _os=$(KRUNVM_RUNNER_OS='' sh -c '. "$1" && printf %s "$KRUNVM_RUNNER_OS"' sh "$REPO_ROOTDIR/lib/microvm.sh")
+  _os=$(KRUMIRU_OS='' sh -c '. "$1" && printf %s "$KRUMIRU_OS"' sh "$REPO_ROOTDIR/lib/microvm.sh")
   assert_eq "$(uname -s)" "$_os"
 }
 
 # On macOS, only msb runs microVMs.
 test_runtime_macos_rejects_podman_and_krunvm() {
-  KRUNVM_RUNNER_OS=Darwin
+  KRUMIRU_OS=Darwin
   assert_fails microvm_runtime podman
   assert_contains "$TEST_TMP/out" "Runtime podman+krun is not supported on macOS, use msb"
   assert_fails microvm_runtime krunvm
@@ -238,12 +238,12 @@ test_runtime_macos_rejects_podman_and_krunvm() {
 
 test_runtime_macos_accepts_msb() {
   use_fake_msb
-  KRUNVM_RUNNER_OS=Darwin
+  KRUMIRU_OS=Darwin
   microvm_runtime msb
-  assert_eq "msb" "$KRUNVM_RUNNER_RUNTIME"
-  KRUNVM_RUNNER_RUNTIME=
+  assert_eq "msb" "$KRUMIRU_RUNTIME"
+  KRUMIRU_RUNTIME=
   microvm_runtime ""
-  assert_eq "msb" "$KRUNVM_RUNNER_RUNTIME"
+  assert_eq "msb" "$KRUMIRU_RUNTIME"
 }
 
 # Without msb, macOS has no runtime, even when krun is installed.
@@ -253,8 +253,8 @@ test_runtime_macos_autodetects_msb_only() {
   _path=$PATH
   PATH="$TESTS_ROOTDIR/fixtures/bin:$TEST_TMP/bin"
   # shellcheck disable=SC2034 # Used in lib/microvm.sh
-  KRUNVM_RUNNER_OS=Darwin
-  KRUNVM_RUNNER_RUNTIME=
+  KRUMIRU_OS=Darwin
+  KRUMIRU_RUNTIME=
   assert_fails microvm_runtime ""
   PATH=$_path
   assert_contains "$TEST_TMP/out" "Please install 'msb', the only runtime supported on macOS"
@@ -262,9 +262,9 @@ test_runtime_macos_autodetects_msb_only() {
 
 test_runtime_normalises_podman() {
   microvm_runtime "podman"
-  assert_eq "podman+krun" "$KRUNVM_RUNNER_RUNTIME"
+  assert_eq "podman+krun" "$KRUMIRU_RUNTIME"
   microvm_runtime "podman+whatever"
-  assert_eq "podman+krun" "$KRUNVM_RUNNER_RUNTIME"
+  assert_eq "podman+krun" "$KRUMIRU_RUNTIME"
 }
 
 test_runtime_rejects_unknown() {

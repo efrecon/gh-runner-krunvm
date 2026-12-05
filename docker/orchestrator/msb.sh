@@ -36,7 +36,7 @@ done
 : "${MSB_PROJECT:="superradcompany/microsandbox"}"
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Install msb and its libkrunfw, checked against the release checksums"
+KRUMIRU_DESCR="Install msb and its libkrunfw, checked against the release checksums"
 
 while getopts ":a:l:p:r:vh" opt; do
   case "$opt" in
@@ -60,7 +60,7 @@ shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_LOG=$MSB_LOG KRUNVM_RUNNER_VERBOSE=$MSB_VERBOSE
+KRUMIRU_LOG=$MSB_LOG KRUMIRU_VERBOSE=$MSB_VERBOSE
 
 
 cleanup() { rm -rf "${MSB_TMPDIR:-}"; }

@@ -49,8 +49,8 @@ unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
 
 # Read the env files before the defaults below, so these keep the values from
 # the files. Options are not parsed yet: log as per the environment.
-KRUNVM_RUNNER_LOG=${ORCHESTRATOR_LOG:-2}
-KRUNVM_RUNNER_VERBOSE=${ORCHESTRATOR_VERBOSE:-0}
+KRUMIRU_LOG=${ORCHESTRATOR_LOG:-2}
+KRUMIRU_VERBOSE=${ORCHESTRATOR_VERBOSE:-0}
 
 # Set NAME from the file at NAME_FILE, e.g. a Docker secret, for the variables
 # of the environment. They then take precedence over the env files, as NAME.
@@ -92,7 +92,7 @@ env_search "$ORCHESTRATOR_PATH" "$ORCHESTRATOR_ENVFILES" \
 : "${ORCHESTRATOR_RUNTIME:=""}"
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Run libkrun-based GitHub runners on a single host, arguments after -- go to runner.sh"
+KRUMIRU_DESCR="Run libkrun-based GitHub runners on a single host, arguments after -- go to runner.sh"
 
 
 while getopts ":s:Il:n:p:R:Vvh" opt; do
@@ -110,7 +110,7 @@ while getopts ":s:Il:n:p:R:Vvh" opt; do
     R) # Runtime to use when managing microVMs, msb, podman+krun or krunvm. Empty==first available
       ORCHESTRATOR_RUNTIME="$OPTARG";;
     V) # Print version and exit
-      printf %s\\n "$KRUNVM_RUNNER_VERSION"; exit 0;;
+      printf %s\\n "$KRUMIRU_VERSION"; exit 0;;
     v) # Increase verbosity, will otherwise log on errors/warnings only
       ORCHESTRATOR_VERBOSE=$((ORCHESTRATOR_VERBOSE+1));;
     h) # Print help and exit
@@ -123,7 +123,7 @@ shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_LOG=$ORCHESTRATOR_LOG KRUNVM_RUNNER_VERBOSE=$ORCHESTRATOR_VERBOSE
+KRUMIRU_LOG=$ORCHESTRATOR_LOG KRUMIRU_VERBOSE=$ORCHESTRATOR_VERBOSE
 
 cleanup() {
   trap '' EXIT

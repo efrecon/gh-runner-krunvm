@@ -44,9 +44,9 @@ COPY orchestrator.sh runner.sh /opt/gh-runner-krunvm/
 
 # Version printed by -V, e.g. v1.2.0, as stamped in releases.
 ARG VERSION=dev
-RUN sed -i "s/^KRUNVM_RUNNER_VERSION=.*/KRUNVM_RUNNER_VERSION=\"$VERSION\"/" \
+RUN sed -i "s/^KRUMIRU_VERSION=.*/KRUMIRU_VERSION=\"$VERSION\"/" \
       /opt/gh-runner-krunvm/lib/common.sh \
-    && grep -qxF "KRUNVM_RUNNER_VERSION=\"$VERSION\"" /opt/gh-runner-krunvm/lib/common.sh
+    && grep -qxF "KRUMIRU_VERSION=\"$VERSION\"" /opt/gh-runner-krunvm/lib/common.sh
 
 # msb keeps its images, sandboxes and logs in MSB_HOME, apart from its binaries,
 # so a volume there keeps the cache of runner images across restarts. msb wants

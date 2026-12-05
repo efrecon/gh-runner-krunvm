@@ -24,7 +24,7 @@ services:
     devices:
       - /dev/kvm
     # Leave time for all runners to unregister from GitHub when stopped: each
-    # runner gets KRUNVM_RUNNER_MSB_STOP_TIMEOUT seconds (default 10) to end.
+    # runner gets KRUMIRU_MSB_STOP_TIMEOUT seconds (default 10) to end.
     stop_grace_period: 2m
     command: ["-v"]
     environment:

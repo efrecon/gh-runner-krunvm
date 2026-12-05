@@ -47,7 +47,7 @@ for module in common; do
 done
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Copy the TAP output of tests/run.sh from stdin to stdout, summarise it and annotate failures for GitHub"
+KRUMIRU_DESCR="Copy the TAP output of tests/run.sh from stdin to stdout, summarise it and annotate failures for GitHub"
 
 while getopts ":a:b:d:l:m:n:s:t:vh" opt; do
   case "$opt" in
@@ -79,7 +79,7 @@ shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_LOG=$TAP_LOG KRUNVM_RUNNER_VERBOSE=$TAP_VERBOSE
+KRUMIRU_LOG=$TAP_LOG KRUMIRU_VERBOSE=$TAP_VERBOSE
 
 
 # Escape the data of a workflow command, read from stdin: % and line endings.

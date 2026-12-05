@@ -6,7 +6,7 @@ set -eu
 if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 # Version of the project, replaced in release archives.
-KRUNVM_RUNNER_VERSION="dev"
+KRUMIRU_VERSION="dev"
 
 
 # Find the executable passed as an argument in the PATH variable and print it.
@@ -95,7 +95,7 @@ usage() {
   fi
   # This uses the comments behind the options to show the help. Not extremly
   # correct, but effective and simple.
-  echo "$0 $KRUNVM_RUNNER_VERSION -- ${KRUNVM_RUNNER_DESCR:-"Part of the gh-krunvm-runner project"}" && \
+  echo "$0 $KRUMIRU_VERSION -- ${KRUMIRU_DESCR:-"Part of the gh-krunvm-runner project"}" && \
     grep "[[:space:]].) #" "$0" |
     sed 's/#//' |
     sed -E 's/([a-zA-Z-])\)/-\1/'
@@ -301,22 +301,22 @@ check_positive_number() {
 _log() {
   # Capture level and shift it away, rest will be passed blindly to printf
   _lvl=${1:-LOG}; shift
-  if [ -z "${KRUNVM_RUNNER_BIN:-}" ]; then
-    KRUNVM_RUNNER_BIN=$(basename "$0")
-    KRUNVM_RUNNER_BIN=${KRUNVM_RUNNER_BIN%.sh}
+  if [ -z "${KRUMIRU_BIN:-}" ]; then
+    KRUMIRU_BIN=$(basename "$0")
+    KRUMIRU_BIN=${KRUMIRU_BIN%.sh}
   fi
   # shellcheck disable=SC2059 # We want to expand the format string
   printf '[%s] [%s] [%s] %s\n' \
-    "${KRUNVM_RUNNER_BIN:-$(basename "$0")}" \
+    "${KRUMIRU_BIN:-$(basename "$0")}" \
     "$_lvl" \
     "$(date +'%Y%m%d-%H%M%S')" \
     "$(printf "$@")" \
-    >&"$KRUNVM_RUNNER_LOG"
+    >&"$KRUMIRU_LOG"
 }
-trace() { if [ "${KRUNVM_RUNNER_VERBOSE:-0}" -ge "3" ]; then _log TRC "$@"; fi; }
-debug() { if [ "${KRUNVM_RUNNER_VERBOSE:-0}" -ge "2" ]; then _log DBG "$@"; fi; }
-verbose() { if [ "${KRUNVM_RUNNER_VERBOSE:-0}" -ge "1" ]; then _log NFO "$@"; fi; }
-info() { if [ "${KRUNVM_RUNNER_VERBOSE:-0}" -ge "1" ]; then _log NFO "$@"; fi; }
+trace() { if [ "${KRUMIRU_VERBOSE:-0}" -ge "3" ]; then _log TRC "$@"; fi; }
+debug() { if [ "${KRUMIRU_VERBOSE:-0}" -ge "2" ]; then _log DBG "$@"; fi; }
+verbose() { if [ "${KRUMIRU_VERBOSE:-0}" -ge "1" ]; then _log NFO "$@"; fi; }
+info() { if [ "${KRUMIRU_VERBOSE:-0}" -ge "1" ]; then _log NFO "$@"; fi; }
 warn() { _log WRN "$@"; }
 error() { _log ERR "$@" && exit 1; }
 
@@ -329,10 +329,10 @@ sublog() {
   tail -n +0 -f "$1" 2>/dev/null | while IFS= read -r line; do
     if [ -n "$line" ]; then
       printf '[%s] [%s] %s\n' \
-        "${2:-}@${KRUNVM_RUNNER_BIN:-$(basename "$0")}" \
+        "${2:-}@${KRUMIRU_BIN:-$(basename "$0")}" \
         "$(date +'%Y%m%d-%H%M%S')" \
         "$line" \
-        >&"$KRUNVM_RUNNER_LOG"
+        >&"$KRUMIRU_LOG"
     fi
   done
 }

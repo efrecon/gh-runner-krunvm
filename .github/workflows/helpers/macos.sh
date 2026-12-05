@@ -29,7 +29,7 @@ for module in common; do
 done
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Turn an Alpine container into a macOS-like environment, and run the tests in it"
+KRUMIRU_DESCR="Turn an Alpine container into a macOS-like environment, and run the tests in it"
 
 while getopts ":b:l:t:vh" opt; do
   case "$opt" in
@@ -51,7 +51,7 @@ shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_LOG=$MACOS_LOG KRUNVM_RUNNER_VERBOSE=$MACOS_VERBOSE
+KRUMIRU_LOG=$MACOS_LOG KRUMIRU_VERBOSE=$MACOS_VERBOSE
 
 # Suites or files to test, as for tests/run.sh. Default to the tests of the
 # scripts that run on the host, which might be macOS.

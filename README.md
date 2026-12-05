@@ -183,7 +183,7 @@ docker run -d --device /dev/kvm -v msb:/var/lib/microsandbox \
 
 - `msb` keeps its cache of runner images in `/var/lib/microsandbox`:
   keep it on a volume, or the large runner image is pulled again at every start.
-- Stopping the container gives each runner `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`)
+- Stopping the container gives each runner `KRUMIRU_MSB_STOP_TIMEOUT` seconds (default `10`)
   to unregister from GitHub.
   Give the container more time than Docker's default 10 seconds, e.g. `docker stop -t 120`
   or `stop_grace_period` in compose, or runners are left registered at GitHub.
@@ -230,7 +230,7 @@ Note: When opting for `msb` or `krunvm`, you do not need `podman`.
 
 With `msb`, sandboxes are created with `--net public`.
 Jobs, which may be untrusted, can only reach the public internet, not hosts on private networks nor the host itself.
-Set the `KRUNVM_RUNNER_MSB_NET` environment variable to another profile to widen this,
+Set the `KRUMIRU_MSB_NET` environment variable to another profile to widen this,
 e.g. `public,private` to also reach LAN hosts such as internal registries.
 `all` also exposes the services of the host: avoid it unless you trust all jobs.
 
@@ -324,7 +324,7 @@ or [`runner.sh`][runner], or set `ORCHESTRATOR_RUNTIME=podman` or `RUNNER_RUNTIM
 To migrate to `msb`, check the following:
 
 - **Network**: contrary to `podman+krun` and `krunvm`, jobs can only reach the public internet by default.
-  Jobs that reach internal hosts, e.g. private registries, need a wider profile in `KRUNVM_RUNNER_MSB_NET`,
+  Jobs that reach internal hosts, e.g. private registries, need a wider profile in `KRUMIRU_MSB_NET`,
   see [Requirements][reqs].
 - **Mounts**: `-M` mounts are passed to `msb create --volume`.
   The SELinux relabelling options `z` and `Z` are not supported by `msb` and are dropped; `ro` and `rw` are kept.
@@ -343,7 +343,7 @@ To migrate to `msb`, check the following:
   When the registry cannot be queried, e.g. a private image, the tag is used as is.
 - **Stopping**: `msb stop` powers sandboxes off without giving their processes time to clean up.
   Instead, the entrypoint gets `TERM` first, so the runner can unregister from GitHub,
-  and the sandbox is stopped once it has ended, or after `KRUNVM_RUNNER_MSB_STOP_TIMEOUT` seconds (default `10`).
+  and the sandbox is stopped once it has ended, or after `KRUMIRU_MSB_STOP_TIMEOUT` seconds (default `10`).
   A sandbox that does not stop within the same time is killed.
   The entrypoint runs as a detached `msb` job: interrupting the scripts, e.g. with `ctrl+c`,
   does not kill it before it has unregistered.

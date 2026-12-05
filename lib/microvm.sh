@@ -11,30 +11,30 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 
 # Runtime to use for microVMs: msb, podman+krun, krunvm. When empty, it will be
 # automatically selected, in that order of preference.
-: "${KRUNVM_RUNNER_RUNTIME:=""}"
+: "${KRUMIRU_RUNTIME:=""}"
 
 # Network profile passed to `msb create --net` when using the msb runtime. The
 # default, public, only lets (possibly untrusted) jobs reach the public
 # internet. Use e.g. public,private to also reach LAN hosts, or all to also
 # reach the host itself.
-: "${KRUNVM_RUNNER_MSB_NET:="public"}"
+: "${KRUMIRU_MSB_NET:="public"}"
 
 # Seconds to wait for the entrypoint to end after TERM, then for the sandbox to
 # stop gracefully before killing it, when using the msb runtime. Same as the
 # podman default.
-: "${KRUNVM_RUNNER_MSB_STOP_TIMEOUT:="10"}"
+: "${KRUMIRU_MSB_STOP_TIMEOUT:="10"}"
 
 # Maximum time, in seconds, for each registry request when resolving the digest
 # of an image, connecting included. On timeout, the image tag is used as is.
-: "${KRUNVM_RUNNER_RESOLVE_TIMEOUT:="30"}"
+: "${KRUMIRU_RESOLVE_TIMEOUT:="30"}"
 
 # Directory used for VM->PID mapping when using krunvm
-: "${KRUNVM_RUNNER_STORAGE:=""}"
+: "${KRUMIRU_STORAGE:=""}"
 
 # Operating system of the host, as printed by uname -s. On macOS, i.e. Darwin,
 # only msb runs microVMs: podman runs containers in a Linux VM of its own, and
 # buildah unshare, used with krunvm, requires Linux user namespaces.
-: "${KRUNVM_RUNNER_OS:="$(uname -s)"}"
+: "${KRUMIRU_OS:="$(uname -s)"}"
 
 # Run krunvm with the provided arguments, behind a buildah unshare.
 run_krunvm() {
@@ -43,36 +43,36 @@ run_krunvm() {
 }
 
 _podman_runtime() {
-  _runtime=${KRUNVM_RUNNER_RUNTIME#podman+}
+  _runtime=${KRUMIRU_RUNTIME#podman+}
   [ -z "$_runtime" ] && _runtime="krun"
   printf %s\\n "$_runtime"
 }
 
 
 # Automatically select a microVM runtime based on the available commands. Set
-# the KRUNVM_RUNNER_RUNTIME variable.
+# the KRUMIRU_RUNTIME variable.
 _microvm_runtime_auto() {
   if check_command -s -- msb; then
-    KRUNVM_RUNNER_RUNTIME="msb"
-  elif [ "$KRUNVM_RUNNER_OS" = "Darwin" ]; then
+    KRUMIRU_RUNTIME="msb"
+  elif [ "$KRUMIRU_OS" = "Darwin" ]; then
     error "No suitable runtime found. Please install 'msb', the only runtime supported on macOS"
   elif check_command -s -- krun; then
     check_command podman
-    KRUNVM_RUNNER_RUNTIME="podman+krun"
+    KRUMIRU_RUNTIME="podman+krun"
   elif check_command -s -- krunvm; then
     check_command buildah
-    KRUNVM_RUNNER_RUNTIME="krunvm"
+    KRUMIRU_RUNTIME="krunvm"
   else
     error "No suitable runtime found. Please install 'msb', 'krun' or 'krunvm'"
   fi
-  info "Automatically selected $KRUNVM_RUNNER_RUNTIME to handle microVMs"
+  info "Automatically selected $KRUMIRU_RUNTIME to handle microVMs"
 }
 
 
-# Fail when the host is macOS, where only msb is supported, see KRUNVM_RUNNER_OS.
+# Fail when the host is macOS, where only msb is supported, see KRUMIRU_OS.
 _microvm_runtime_linux() {
-  if [ "$KRUNVM_RUNNER_OS" = "Darwin" ]; then
-    error "Runtime $KRUNVM_RUNNER_RUNTIME is not supported on macOS, use msb"
+  if [ "$KRUMIRU_OS" = "Darwin" ]; then
+    error "Runtime $KRUMIRU_RUNTIME is not supported on macOS, use msb"
   fi
 }
 
@@ -82,16 +82,16 @@ _microvm_runtime_linux() {
 # shellcheck disable=SC2120
 microvm_runtime() {
   # Pick runtime provided as an argument, when available.
-  [ "$#" -gt 0 ] && KRUNVM_RUNNER_RUNTIME="$1"
+  [ "$#" -gt 0 ] && KRUMIRU_RUNTIME="$1"
 
   # When no runtime is provided, try to auto-detect it.
-  [ -z "${KRUNVM_RUNNER_RUNTIME:-""}" ] && _microvm_runtime_auto
+  [ -z "${KRUMIRU_RUNTIME:-""}" ] && _microvm_runtime_auto
 
   # Enforce podman+krun as soon as anything starting podman is provided.
-  [ "${KRUNVM_RUNNER_RUNTIME#podman}" != "$KRUNVM_RUNNER_RUNTIME" ] && KRUNVM_RUNNER_RUNTIME="podman+krun"
+  [ "${KRUMIRU_RUNTIME#podman}" != "$KRUMIRU_RUNTIME" ] && KRUMIRU_RUNTIME="podman+krun"
 
   # Check if the runtime is valid.
-  case "$KRUNVM_RUNNER_RUNTIME" in
+  case "$KRUMIRU_RUNTIME" in
     msb)
       check_command msb
       # To read the state of sandboxes and jobs, see _msb_job.
@@ -106,12 +106,12 @@ microvm_runtime() {
       _microvm_runtime_linux
       check_command krunvm
       check_command buildah
-      if [ -z "$KRUNVM_RUNNER_STORAGE" ]; then
-        KRUNVM_RUNNER_STORAGE="$(mktemp -d)"
+      if [ -z "$KRUMIRU_STORAGE" ]; then
+        KRUMIRU_STORAGE="$(mktemp -d)"
       fi
       ;;
     *)
-      error "Unknown microVM runtime: $KRUNVM_RUNNER_RUNTIME"
+      error "Unknown microVM runtime: $KRUMIRU_RUNTIME"
       ;;
   esac
 }
@@ -119,8 +119,8 @@ microvm_runtime() {
 
 # List all microVMs.
 microvm_list() {
-  [ -z "$KRUNVM_RUNNER_RUNTIME" ] && microvm_runtime
-  case "$KRUNVM_RUNNER_RUNTIME" in
+  [ -z "$KRUMIRU_RUNTIME" ] && microvm_runtime
+  case "$KRUMIRU_RUNTIME" in
     podman*)
       podman ps -a --format "{{.Names}}"
       ;;
@@ -227,82 +227,82 @@ _msb_wait_entrypoint() {
 # Create, and boot, an idle sandbox for the image passed as an argument, from
 # the options parsed by microvm_run. The image command is not started.
 _msb_create() {
-  KRUNVM_RUNNER_IMAGE=$1
+  KRUMIRU_IMAGE=$1
   # Note: reset arguments!
   set -- \
-    --name "$KRUNVM_RUNNER_NAME" \
-    --dns-nameserver "$KRUNVM_RUNNER_DNS" \
-    --net "$KRUNVM_RUNNER_MSB_NET"
-  if [ "$KRUNVM_RUNNER_CPUS" != "0" ]; then
-    set -- "$@" --cpus "$KRUNVM_RUNNER_CPUS"
+    --name "$KRUMIRU_NAME" \
+    --dns-nameserver "$KRUMIRU_DNS" \
+    --net "$KRUMIRU_MSB_NET"
+  if [ "$KRUMIRU_CPUS" != "0" ]; then
+    set -- "$@" --cpus "$KRUMIRU_CPUS"
   fi
-  if [ "$KRUNVM_RUNNER_MEM" != "0" ]; then
-    set -- "$@" --memory "${KRUNVM_RUNNER_MEM}M"
+  if [ "$KRUMIRU_MEM" != "0" ]; then
+    set -- "$@" --memory "${KRUMIRU_MEM}M"
   fi
-  if [ -n "$KRUNVM_RUNNER_VOLS" ]; then
+  if [ -n "$KRUMIRU_VOLS" ]; then
     while IFS= read -r mount || [ -n "$mount" ]; do
       if [ -n "$mount" ]; then
         set -- "$@" --volume "$(_msb_volume "$mount")"
       fi
     done <<EOF
-$(printf %s\\n "$KRUNVM_RUNNER_VOLS")
+$(printf %s\\n "$KRUMIRU_VOLS")
 EOF
   fi
-  verbose "Creating sandbox '${KRUNVM_RUNNER_NAME}' from $KRUNVM_RUNNER_IMAGE"
-  trace "Running: msb create $* $KRUNVM_RUNNER_IMAGE"
-  msb create "$@" "$KRUNVM_RUNNER_IMAGE"
+  verbose "Creating sandbox '${KRUMIRU_NAME}' from $KRUMIRU_IMAGE"
+  trace "Running: msb create $* $KRUMIRU_IMAGE"
+  msb create "$@" "$KRUMIRU_IMAGE"
 }
 
 
 _krunvm_create() {
-  KRUNVM_RUNNER_IMAGE=$1
-  verbose "Creating microVM '${KRUNVM_RUNNER_NAME}', $KRUNVM_RUNNER_CPUS vCPUs, ${KRUNVM_RUNNER_MEM}M memory"
+  KRUMIRU_IMAGE=$1
+  verbose "Creating microVM '${KRUMIRU_NAME}', $KRUMIRU_CPUS vCPUs, ${KRUMIRU_MEM}M memory"
   # Note: reset arguments!
   set -- \
-    --cpus "$KRUNVM_RUNNER_CPUS" \
-    --mem "$KRUNVM_RUNNER_MEM" \
-    --dns "$KRUNVM_RUNNER_DNS" \
-    --name "$KRUNVM_RUNNER_NAME"
-  if [ -n "$KRUNVM_RUNNER_VOLS" ]; then
+    --cpus "$KRUMIRU_CPUS" \
+    --mem "$KRUMIRU_MEM" \
+    --dns "$KRUMIRU_DNS" \
+    --name "$KRUMIRU_NAME"
+  if [ -n "$KRUMIRU_VOLS" ]; then
     while IFS= read -r mount || [ -n "$mount" ]; do
       if [ -n "$mount" ]; then
         set -- "$@" --volume "$mount"
       fi
     done <<EOF
-$(printf %s\\n "$KRUNVM_RUNNER_VOLS")
+$(printf %s\\n "$KRUMIRU_VOLS")
 EOF
   fi
-  run_krunvm create "$KRUNVM_RUNNER_IMAGE" "$@"
+  run_krunvm create "$KRUMIRU_IMAGE" "$@"
 }
 
 
 microvm_run() {
-  [ -z "$KRUNVM_RUNNER_RUNTIME" ] && microvm_runtime
+  [ -z "$KRUMIRU_RUNTIME" ] && microvm_runtime
 
   OPTIND=1
-  KRUNVM_RUNNER_CPUS=0
-  KRUNVM_RUNNER_MEM=0
-  KRUNVM_RUNNER_DNS="1.1.1.1"
-  KRUNVM_RUNNER_NAME=""
-  KRUNVM_RUNNER_VOLS=""
-  KRUNVM_RUNNER_ENTRYPOINT=""
+  KRUMIRU_CPUS=0
+  KRUMIRU_MEM=0
+  KRUMIRU_DNS="1.1.1.1"
+  KRUMIRU_NAME=""
+  KRUMIRU_VOLS=""
+  KRUMIRU_ENTRYPOINT=""
   while getopts ":c:d:e:m:n:v:" _opt; do
     case "$_opt" in
       c) # Number of CPUs
-        KRUNVM_RUNNER_CPUS="$OPTARG";;
+        KRUMIRU_CPUS="$OPTARG";;
       d) # DNS Server
-        KRUNVM_RUNNER_DNS="$OPTARG";;
+        KRUMIRU_DNS="$OPTARG";;
       e) # Entrypoint
-        KRUNVM_RUNNER_ENTRYPOINT="$OPTARG";;
+        KRUMIRU_ENTRYPOINT="$OPTARG";;
       m) # Memory in Mb
-        KRUNVM_RUNNER_MEM="$OPTARG";;
+        KRUMIRU_MEM="$OPTARG";;
       n) # Name of container/VM
-        KRUNVM_RUNNER_NAME="$OPTARG";;
+        KRUMIRU_NAME="$OPTARG";;
       v) # Volumes to mount
-        if [ -z "$KRUNVM_RUNNER_VOLS" ]; then
-          KRUNVM_RUNNER_VOLS="$OPTARG"
+        if [ -z "$KRUMIRU_VOLS" ]; then
+          KRUMIRU_VOLS="$OPTARG"
         else
-          KRUNVM_RUNNER_VOLS="$(printf %s\\n%s\\n "$KRUNVM_RUNNER_VOLS" "$OPTARG")"
+          KRUMIRU_VOLS="$(printf %s\\n%s\\n "$KRUMIRU_VOLS" "$OPTARG")"
         fi;;
       ?)
         error "-%s is an unrecognised option, or misses its argument" "$OPTARG";;
@@ -312,9 +312,9 @@ microvm_run() {
   if [ "$#" -lt 1 ]; then
     error "No image specified"
   fi
-  [ -z "$KRUNVM_RUNNER_NAME" ] && error "No name specified for microVM"
+  [ -z "$KRUMIRU_NAME" ] && error "No name specified for microVM"
 
-  case "$KRUNVM_RUNNER_RUNTIME" in
+  case "$KRUMIRU_RUNTIME" in
     msb)
       # Without a terminal, msb run only prints the output of its command once
       # it has ended. msb exec --stream relays output as it comes, but kills
@@ -325,38 +325,38 @@ microvm_run() {
       # does not report it.
       _msb_create "$1" || return
       shift
-      verbose "Starting entrypoint $KRUNVM_RUNNER_ENTRYPOINT in sandbox '${KRUNVM_RUNNER_NAME}'"
-      trace "Running: msb exec -d --no-stdin $KRUNVM_RUNNER_NAME -- $KRUNVM_RUNNER_ENTRYPOINT $*"
+      verbose "Starting entrypoint $KRUMIRU_ENTRYPOINT in sandbox '${KRUMIRU_NAME}'"
+      trace "Running: msb exec -d --no-stdin $KRUMIRU_NAME -- $KRUMIRU_ENTRYPOINT $*"
       # Record the PID of the entrypoint, to signal it from microvm_stop. exec
       # keeps the PID of the wrapper shell.
       # shellcheck disable=SC2016 # Expanded by the shell in the sandbox
-      _job=$(msb exec -d --no-stdin "$KRUNVM_RUNNER_NAME" -- \
+      _job=$(msb exec -d --no-stdin "$KRUMIRU_NAME" -- \
               sh -c 'echo "$$" > "$0" && exec "$@"' "$_MSB_PIDFILE" \
-                "$KRUNVM_RUNNER_ENTRYPOINT" "$@" </dev/null) || return
+                "$KRUMIRU_ENTRYPOINT" "$@" </dev/null) || return
       debug "Entrypoint runs as job $_job"
       # Replays output from the start, and ends with the job, or the sandbox.
       _status=0
-      msb logs -f --job "$_job" "$KRUNVM_RUNNER_NAME" || _status=$?
+      msb logs -f --job "$_job" "$KRUMIRU_NAME" || _status=$?
       # The state of the job might lag behind the end of its output: check it
       # a few times before deciding that it still runs. A failed query leaves
       # the state unknown, and is retried as well.
       _tries=0
-      _state=$(_msb_job "$KRUNVM_RUNNER_NAME" "$_job" state) || _state=unknown
+      _state=$(_msb_job "$KRUMIRU_NAME" "$_job" state) || _state=unknown
       while { [ "$_state" = "running" ] || [ "$_state" = "unknown" ]; } && [ "$_tries" -lt 5 ]; do
         sleep 0.2
         _tries=$((_tries+1))
-        _state=$(_msb_job "$KRUNVM_RUNNER_NAME" "$_job" state) || _state=unknown
+        _state=$(_msb_job "$KRUMIRU_NAME" "$_job" state) || _state=unknown
       done
       if [ "$_state" = "running" ] || [ "$_state" = "unknown" ]; then
         # msb logs was interrupted, e.g. ctrl+c, or the end of the job cannot
         # be confirmed. Leave the entrypoint running, for the caller to
         # terminate it through microvm_stop or microvm_wait, and let it clean
         # up.
-        debug "Entrypoint of sandbox '${KRUNVM_RUNNER_NAME}' still running, or in an unknown state ($_state)"
+        debug "Entrypoint of sandbox '${KRUMIRU_NAME}' still running, or in an unknown state ($_state)"
         if [ "$_status" = 0 ]; then _status=1; fi
       else
         # The job has ended, or the sandbox was stopped, and the job is gone.
-        _code=$(_msb_job "$KRUNVM_RUNNER_NAME" "$_job" exit_code || true)
+        _code=$(_msb_job "$KRUMIRU_NAME" "$_job" exit_code || true)
         # return only takes 0-255: larger codes could wrap to a success.
         if glob_match "$_code" '' '*[!0-9]*' || ! [ "$_code" -le 255 ] 2>/dev/null; then
           _status=1
@@ -366,8 +366,8 @@ microvm_run() {
         # The sandbox idles once the entrypoint has ended. Stop it, so that it
         # ends as with msb run. Nothing runs in it anymore: there is no need to
         # wait. It might also already be stopped or removed.
-        if ! msb stop -f "$KRUNVM_RUNNER_NAME" >/dev/null 2>&1; then
-          debug "Sandbox '${KRUNVM_RUNNER_NAME}' already stopped"
+        if ! msb stop -f "$KRUMIRU_NAME" >/dev/null 2>&1; then
+          debug "Sandbox '${KRUMIRU_NAME}' already stopped"
         fi
       fi
       return "$_status"
@@ -377,13 +377,13 @@ microvm_run() {
         --runtime "$(_podman_runtime)" \
         --rm \
         --tty \
-        --name "$KRUNVM_RUNNER_NAME" \
-        --cpus "$KRUNVM_RUNNER_CPUS" \
-        --memory "${KRUNVM_RUNNER_MEM}m" \
-        --dns "$KRUNVM_RUNNER_DNS" \
-        --entrypoint "$KRUNVM_RUNNER_ENTRYPOINT" \
+        --name "$KRUMIRU_NAME" \
+        --cpus "$KRUMIRU_CPUS" \
+        --memory "${KRUMIRU_MEM}m" \
+        --dns "$KRUMIRU_DNS" \
+        --entrypoint "$KRUMIRU_ENTRYPOINT" \
         "$@"
-      if [ -n "$KRUNVM_RUNNER_VOLS" ]; then
+      if [ -n "$KRUMIRU_VOLS" ]; then
         while IFS= read -r mount || [ -n "$mount" ]; do
           if [ -n "$mount" ]; then
             if [ -z "$(printf %s\\n "$mount"|cut -d ':' -f 3)" ]; then
@@ -393,10 +393,10 @@ microvm_run() {
             fi
           fi
         done <<EOF
-$(printf %s\\n "$KRUNVM_RUNNER_VOLS")
+$(printf %s\\n "$KRUMIRU_VOLS")
 EOF
       fi
-      verbose "Starting container '${KRUNVM_RUNNER_NAME}' with entrypoint $KRUNVM_RUNNER_ENTRYPOINT"
+      verbose "Starting container '${KRUMIRU_NAME}' with entrypoint $KRUMIRU_ENTRYPOINT"
       trace "Running: podman run $*"
       podman run "$@"
       ;;
@@ -404,32 +404,32 @@ EOF
       _krunvm_create "$1"
       shift
 
-      verbose "Starting microVM '${KRUNVM_RUNNER_NAME}' with entrypoint $KRUNVM_RUNNER_ENTRYPOINT"
+      verbose "Starting microVM '${KRUMIRU_NAME}' with entrypoint $KRUMIRU_ENTRYPOINT"
       optstate=$(set +o)
       set -m; # Disable job control
-      run_krunvm start "$KRUNVM_RUNNER_NAME" "$KRUNVM_RUNNER_ENTRYPOINT" -- "$@" </dev/null &
-      KRUNVM_RUNNER_PID=$!
+      run_krunvm start "$KRUMIRU_NAME" "$KRUMIRU_ENTRYPOINT" -- "$@" </dev/null &
+      KRUMIRU_PID=$!
       eval "$optstate"; # Restore options
-      printf %d\\n "$KRUNVM_RUNNER_PID" > "${KRUNVM_RUNNER_STORAGE}/${KRUNVM_RUNNER_NAME}.pid"
-      verbose "Started microVM '$KRUNVM_RUNNER_NAME' with PID $KRUNVM_RUNNER_PID"
-      wait "$KRUNVM_RUNNER_PID"
-      KRUNVM_RUNNER_PID=
+      printf %d\\n "$KRUMIRU_PID" > "${KRUMIRU_STORAGE}/${KRUMIRU_NAME}.pid"
+      verbose "Started microVM '$KRUMIRU_NAME' with PID $KRUMIRU_PID"
+      wait "$KRUMIRU_PID"
+      KRUMIRU_PID=
       ;;
     *)
-      error "Unknown microVM runtime: $KRUNVM_RUNNER_RUNTIME"
+      error "Unknown microVM runtime: $KRUMIRU_RUNTIME"
       ;;
   esac
 }
 
 
 microvm_wait() {
-  [ -z "$KRUNVM_RUNNER_RUNTIME" ] && microvm_runtime
+  [ -z "$KRUMIRU_RUNTIME" ] && microvm_runtime
 
   if [ "$#" -lt 1 ]; then
     error "No name specified"
   fi
 
-  case "$KRUNVM_RUNNER_RUNTIME" in
+  case "$KRUMIRU_RUNTIME" in
     msb)
       # The sandbox idles once its entrypoint has ended, and only microvm_run
       # stops it then, which might have been interrupted. Wait for the
@@ -441,15 +441,15 @@ microvm_wait() {
     podman*)
       podman wait "$1";;
     krunvm)
-      KRUNVM_RUNNER_PID=$(cat "${KRUNVM_RUNNER_STORAGE}/$1.pid")
-      if [ -n "$KRUNVM_RUNNER_PID" ]; then
+      KRUMIRU_PID=$(cat "${KRUMIRU_STORAGE}/$1.pid")
+      if [ -n "$KRUMIRU_PID" ]; then
         # shellcheck disable=SC2046 # We want to wait for all children
-        waitpid $(ps_tree "$KRUNVM_RUNNER_PID"|tac)
-        KRUNVM_RUNNER_PID=
+        waitpid $(ps_tree "$KRUMIRU_PID"|tac)
+        KRUMIRU_PID=
       fi
       ;;
     *)
-      error "Unknown microVM runtime: $KRUNVM_RUNNER_RUNTIME"
+      error "Unknown microVM runtime: $KRUMIRU_RUNTIME"
       ;;
   esac
 }
@@ -457,55 +457,55 @@ microvm_wait() {
 
 # NOTE: we won't be using this much, since we terminate through the .trm file in most cases.
 microvm_stop() {
-  [ -z "$KRUNVM_RUNNER_RUNTIME" ] && microvm_runtime
+  [ -z "$KRUMIRU_RUNTIME" ] && microvm_runtime
 
   if [ "$#" -lt 1 ]; then
     error "No name specified"
   fi
 
-  case "$KRUNVM_RUNNER_RUNTIME" in
+  case "$KRUMIRU_RUNTIME" in
     msb)
       # msb stop powers the sandbox off right after signalling its processes,
       # so they have no time to clean up. As podman stop, send TERM to the
       # entrypoint, and give it some time to end, e.g. unregister the runner.
       if _msb_signal "$1" TERM; then
-        verbose "Waiting up to ${KRUNVM_RUNNER_MSB_STOP_TIMEOUT}s for the entrypoint of sandbox '$1' to end"
-        if ! _msb_wait_entrypoint "$1" "$KRUNVM_RUNNER_MSB_STOP_TIMEOUT"; then
-          warn "Entrypoint of sandbox '$1' did not end within ${KRUNVM_RUNNER_MSB_STOP_TIMEOUT}s, stopping the sandbox"
+        verbose "Waiting up to ${KRUMIRU_MSB_STOP_TIMEOUT}s for the entrypoint of sandbox '$1' to end"
+        if ! _msb_wait_entrypoint "$1" "$KRUMIRU_MSB_STOP_TIMEOUT"; then
+          warn "Entrypoint of sandbox '$1' did not end within ${KRUMIRU_MSB_STOP_TIMEOUT}s, stopping the sandbox"
         fi
       fi
       # Without a timeout, msb stop waits forever. Give the sandbox the same
       # grace period as podman, then kill it.
-      if ! msb stop -t "$KRUNVM_RUNNER_MSB_STOP_TIMEOUT" "$1"; then
-        warn "Sandbox '$1' did not stop within ${KRUNVM_RUNNER_MSB_STOP_TIMEOUT}s, killing it"
+      if ! msb stop -t "$KRUMIRU_MSB_STOP_TIMEOUT" "$1"; then
+        warn "Sandbox '$1' did not stop within ${KRUMIRU_MSB_STOP_TIMEOUT}s, killing it"
         msb stop -f "$1"
       fi;;
     podman*)
       # TODO: Specify how long to wait between TERM and KILL?
       podman stop "$1";;
     krunvm)
-      KRUNVM_RUNNER_PID=$(cat "${KRUNVM_RUNNER_STORAGE}/$1.pid")
-      if [ -n "$KRUNVM_RUNNER_PID" ]; then
-        kill_tree "$KRUNVM_RUNNER_PID"
+      KRUMIRU_PID=$(cat "${KRUMIRU_STORAGE}/$1.pid")
+      if [ -n "$KRUMIRU_PID" ]; then
+        kill_tree "$KRUMIRU_PID"
         # shellcheck disable=SC2046 # We want to wait for all children
         microvm_wait "$1"
-        rm -f "${KRUNVM_RUNNER_STORAGE}/$1.pid" || true
+        rm -f "${KRUMIRU_STORAGE}/$1.pid" || true
       fi
       ;;
     *)
-      error "Unknown microVM runtime: $KRUNVM_RUNNER_RUNTIME"
+      error "Unknown microVM runtime: $KRUMIRU_RUNTIME"
       ;;
   esac
 }
 
 microvm_delete() {
-  [ -z "$KRUNVM_RUNNER_RUNTIME" ] && microvm_runtime
+  [ -z "$KRUMIRU_RUNTIME" ] && microvm_runtime
 
   if [ "$#" -lt 1 ]; then
     error "No name specified"
   fi
 
-  case "$KRUNVM_RUNNER_RUNTIME" in
+  case "$KRUMIRU_RUNTIME" in
     msb)
       verbose "Removing sandbox '$1'"
       msb remove -f "$1";;
@@ -517,20 +517,20 @@ microvm_delete() {
       run_krunvm delete "$1"
       ;;
     *)
-      error "Unknown microVM runtime: $KRUNVM_RUNNER_RUNTIME"
+      error "Unknown microVM runtime: $KRUMIRU_RUNTIME"
       ;;
   esac
 }
 
 microvm_pull() {
-  [ -z "$KRUNVM_RUNNER_RUNTIME" ] && microvm_runtime
+  [ -z "$KRUMIRU_RUNTIME" ] && microvm_runtime
 
   if [ "$#" -lt 1 ]; then
     error "No image name specified"
   fi
 
   verbose "Pulling image(s) '$*'"
-  case "$KRUNVM_RUNNER_RUNTIME" in
+  case "$KRUMIRU_RUNTIME" in
     msb)
       # msb pull takes a single reference. Fail on the first error, as podman.
       for _img; do
@@ -541,7 +541,7 @@ microvm_pull() {
     krunvm)
       buildah pull "$@";;
     *)
-      error "Unknown microVM runtime: $KRUNVM_RUNNER_RUNTIME"
+      error "Unknown microVM runtime: $KRUMIRU_RUNTIME"
       ;;
   esac
 }
@@ -623,7 +623,7 @@ microvm_resolve() {
   debug "Resolving digest of $1 at $_url"
   # Bound all requests, so an unresponsive registry cannot block runners.
   # Timeouts are failures, and lead to using the tag as is.
-  _timeouts="--connect-timeout $((KRUNVM_RUNNER_RESOLVE_TIMEOUT < 10 ? KRUNVM_RUNNER_RESOLVE_TIMEOUT : 10)) --max-time $KRUNVM_RUNNER_RESOLVE_TIMEOUT"
+  _timeouts="--connect-timeout $((KRUMIRU_RESOLVE_TIMEOUT < 10 ? KRUMIRU_RESOLVE_TIMEOUT : 10)) --max-time $KRUMIRU_RESOLVE_TIMEOUT"
   # shellcheck disable=SC2086 # Split timeout options on purpose
   _headers=$(curl -sSI $_timeouts -H "Accept: $_accept" "$_url" 2>/dev/null) || _headers=""
 
@@ -673,8 +673,8 @@ microvm_resolve() {
 # retried at next prune. Only for msb, other runtimes keep one image per tag.
 # Returns 1 when images cannot be listed, so the caller can retry later.
 microvm_prune() {
-  [ -z "$KRUNVM_RUNNER_RUNTIME" ] && microvm_runtime
-  [ "$KRUNVM_RUNNER_RUNTIME" = "msb" ] || return 0
+  [ -z "$KRUMIRU_RUNTIME" ] && microvm_runtime
+  [ "$KRUMIRU_RUNTIME" = "msb" ] || return 0
   glob_match "$1" '*@sha256:*' || return 0
   [ "${2:-0}" -gt 0 ] || return 0
 
@@ -716,7 +716,7 @@ microvm_prune() {
 microvm_cleanup() {
   # Use if/then: a bare `[ ] && rm` would return non-zero when there is no
   # storage (podman runtime), and become the exit code of the calling scripts.
-  if [ -n "$KRUNVM_RUNNER_STORAGE" ]; then
-    rm -rf "$KRUNVM_RUNNER_STORAGE"
+  if [ -n "$KRUMIRU_STORAGE" ]; then
+    rm -rf "$KRUMIRU_STORAGE"
   fi
 }

@@ -28,7 +28,7 @@ for module in common; do
 done
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Create the release archive of a version, and its SHA256SUMS"
+KRUMIRU_DESCR="Create the release archive of a version, and its SHA256SUMS"
 
 while getopts ":d:l:vh" opt; do
   case "$opt" in
@@ -48,7 +48,7 @@ shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_LOG=$RELEASE_LOG KRUNVM_RUNNER_VERBOSE=$RELEASE_VERBOSE
+KRUMIRU_LOG=$RELEASE_LOG KRUMIRU_VERBOSE=$RELEASE_VERBOSE
 
 # Version to release, i.e. the tag, e.g. v1.2.0
 RELEASE_VERSION=${1:-}
@@ -99,9 +99,9 @@ cp -Rp "$REPO_ROOTDIR/lib" "$STAGING/$top"
 
 # Stamp the version. Check it was, so a renamed variable cannot ship "dev".
 common=$STAGING/$top/lib/common.sh
-sed "s/^KRUNVM_RUNNER_VERSION=.*/KRUNVM_RUNNER_VERSION=\"$RELEASE_VERSION\"/" \
+sed "s/^KRUMIRU_VERSION=.*/KRUMIRU_VERSION=\"$RELEASE_VERSION\"/" \
   "$common" > "$STAGING/common.sh"
-grep -qxF "KRUNVM_RUNNER_VERSION=\"$RELEASE_VERSION\"" "$STAGING/common.sh" ||
+grep -qxF "KRUMIRU_VERSION=\"$RELEASE_VERSION\"" "$STAGING/common.sh" ||
   error "Could not stamp version $RELEASE_VERSION in lib/common.sh"
 cat "$STAGING/common.sh" > "$common"
 debug "Stamped $RELEASE_VERSION in lib/common.sh"
