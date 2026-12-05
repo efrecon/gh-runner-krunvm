@@ -1,5 +1,5 @@
 # Example: two loops of ephemeral runners for a repository, from the image of
-# the Dockerfile next to this file. The PAT is read from a file on the host,
+# docker/orchestrator.dockerfile. The PAT is read from a file on the host,
 # kept out of the environment of the container through a Docker secret.
 #
 #   RUNNER_PAT_PATH=$HOME/.config/gh-runner-krunvm.pat \
@@ -12,7 +12,9 @@ name: gh-runner-krunvm
 
 services:
   orchestrator:
-    build: .
+    build:
+      context: .
+      dockerfile: docker/orchestrator.dockerfile
     image: gh-runner-krunvm
     restart: unless-stopped
     # The only access to the host that msb needs: it runs the microVMs as its

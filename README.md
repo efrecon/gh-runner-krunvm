@@ -151,14 +151,14 @@ cd "gh-runner-krunvm-$VERSION"
 
 ### In a container
 
-The [Dockerfile](./Dockerfile) at the root of the project builds an image with the [orchestrator], the [runner]
+[orchestrator.dockerfile](./docker/orchestrator.dockerfile) builds an image with the [orchestrator], the [runner]
 and [msb], which is then the only runtime.
-It is not one of the images that the microVMs boot, which live under [docker](./docker/).
+It is not one of the images that the microVMs boot, which the other dockerfiles under [docker](./docker/) build.
 `msb` runs each microVM as one of its processes, inside the container, and handles their network in userspace.
 The container only needs the KVM device of the host: no `--privileged`, no host network and no access to a container daemon.
 The host must be Linux: Docker Desktop on macOS has no `/dev/kvm`.
 
-[compose.yaml](./compose.yaml) is an example that reads the [PAT](#github-token) from a file on the host,
+[compose.yml](./compose.yml) is an example that reads the [PAT](#github-token) from a file on the host,
 through a [Docker secret][docker-secrets] and `RUNNER_PAT_FILE` (see [Configuration Files](#configuration-files)):
 
 ```bash
@@ -170,7 +170,7 @@ RUNNER_PRINCIPAL=efrecon/gh-runner-krunvm \
 Without compose, the arguments of the container are those of the [orchestrator]:
 
 ```bash
-docker build -t gh-runner-krunvm .
+docker build -f docker/orchestrator.dockerfile -t gh-runner-krunvm .
 docker run -d --device /dev/kvm -v msb:/var/lib/microsandbox \
   -v "$HOME/.config/gh-runner-krunvm.env:/etc/gh-runner-krunvm.env:ro" \
   gh-runner-krunvm -v -n 2
@@ -415,9 +415,9 @@ to avoid starting up several runners at the same time from the main orchestrator
 The tokens are automatically removed as soon as the runner is up,
 they are also protected so that the `runner` user cannot read their content.
 
-  [dockerfile-fedora]: https://github.com/efrecon/gh-runner-krunvm/blob/main/docker/Dockerfile.base.fedora
-  [dockerfile-ubuntu]: https://github.com/efrecon/gh-runner-krunvm/blob/main/docker/Dockerfile.base.ubuntu
-  [dockerfile]: https://github.com/efrecon/gh-runner-krunvm/blob/main/docker/Dockerfile
+  [dockerfile-fedora]: https://github.com/efrecon/gh-runner-krunvm/blob/main/docker/base.fedora.dockerfile
+  [dockerfile-ubuntu]: https://github.com/efrecon/gh-runner-krunvm/blob/main/docker/base.ubuntu.dockerfile
+  [dockerfile]: https://github.com/efrecon/gh-runner-krunvm/blob/main/docker/runner.dockerfile
   [example]: https://github.com/gpsgate/github-runner
   [entrypoint]: https://github.com/efrecon/gh-runner-krunvm/blob/main/runner/entrypoint.sh
   [token-sh]: https://github.com/efrecon/gh-runner-krunvm/blob/main/runner/token.sh

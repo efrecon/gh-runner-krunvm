@@ -1,6 +1,0 @@
-# Only for the Dockerfile at the root: the images under docker/ are built from
-# the same context. The image only needs the scripts that run on the host.
-*
-!lib/
-!orchestrator.sh
-!runner.sh

@@ -11,7 +11,7 @@ on:
         description: 'Dockerfile to use'
         required: false
         type: string
-        default: 'docker/Dockerfile'
+        default: 'docker/runner.dockerfile'
       context:
         description: 'Build context'
         required: false
