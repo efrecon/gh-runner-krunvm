@@ -347,6 +347,7 @@ Nothing of the old name is kept: when upgrading from v0.2.0 or earlier, check th
   Remove the old `gh-runner-krunvm_msb` volume.
 - **microVM names**: microVMs are named `krumiru-<loop>-<id>` instead of `GH-runner-<loop>-<id>`.
   Set `ORCHESTRATOR_PREFIX`, or `RUNNER_PREFIX`, to `GH-runner` to keep the old names.
+  The orchestrator no longer cleans up `GH-runner-*` microVMs left behind, e.g. by a crash: remove them by hand.
   The names of the runners at GitHub and their `krun` label do not change.
 
 [repo]: https://github.com/efrecon/krumiru
