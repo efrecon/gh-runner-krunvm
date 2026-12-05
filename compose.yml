@@ -2,29 +2,29 @@
 # docker/orchestrator.dockerfile. The PAT is read from a file on the host,
 # kept out of the environment of the container through a Docker secret.
 #
-#   RUNNER_PAT_PATH=$HOME/.config/gh-runner-krunvm.pat \
-#   RUNNER_PRINCIPAL=efrecon/gh-runner-krunvm \
+#   RUNNER_PAT_PATH=$HOME/.config/krumiru.pat \
+#   RUNNER_PRINCIPAL=efrecon/krumiru \
 #     docker compose up -d
 #
 # This pulls the latest release of the image. Add --build to build it from
 # this checkout instead. The host must be Linux, with KVM: Docker Desktop on
 # macOS has no /dev/kvm.
 
-name: gh-runner-krunvm
+name: krumiru
 
 services:
   orchestrator:
     build:
       context: .
       dockerfile: docker/orchestrator.dockerfile
-    image: ghcr.io/efrecon/runner-krunvm:latest
+    image: ghcr.io/efrecon/krumiru:latest
     restart: unless-stopped
     # The only access to the host that msb needs: it runs the microVMs as its
     # own processes, inside the container, with their network in userspace.
     devices:
       - /dev/kvm
     # Leave time for all runners to unregister from GitHub when stopped: each
-    # runner gets KRUNVM_RUNNER_MSB_STOP_TIMEOUT seconds (default 10) to end.
+    # runner gets KRUMIRU_MSB_STOP_TIMEOUT seconds (default 10) to end.
     stop_grace_period: 2m
     command: ["-v"]
     environment:

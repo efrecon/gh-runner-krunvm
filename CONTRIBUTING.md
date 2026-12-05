@@ -165,7 +165,7 @@ git push origin v1.2.0
 ```
 
 The [`release.yml`][release-yml] workflow creates a draft release for the tag, with generated notes.
-It attaches `gh-runner-krunvm-v1.2.0.tar.gz` and its `SHA256SUMS` to the draft.
+It attaches `krumiru-v1.2.0.tar.gz` and its `SHA256SUMS` to the draft.
 [`release.sh`][release-sh] builds the archive, with the version stamped in `lib/common.sh`, so that `-V` prints it.
 Review the notes of the draft, then publish it on GitHub.
 

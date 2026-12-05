@@ -59,7 +59,7 @@ fi
 : "${RUNNER_EPHEMERAL:="0"}"
 
 # Root installation of the runner
-: "${RUNNER_INSTALL:="/opt/gh-runner-krunvm/share/runner"}"
+: "${RUNNER_INSTALL:="/opt/krumiru/share/runner"}"
 
 # Should the runner auto-update
 : "${RUNNER_UPDATE:="0"}"
@@ -86,7 +86,7 @@ RUNNER_CONTAINERS_CONF="${RUNNER_CONTAINERS_CONFDIR%/}/containers.conf"
 : "${RUNNER_DEFAULT_LABELS:="krun"}"
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Configure and run the installed GitHub runner, or the command after --, as the relevant user"
+KRUMIRU_DESCR="Configure and run the installed GitHub runner, or the command after --, as the relevant user"
 
 
 while getopts ":eE:g:G:i:k:l:L:n:p:s:S:t:T:u:Uvh" opt; do
@@ -134,13 +134,13 @@ done
 shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
-KRUNVM_RUNNER_LOG=$RUNNER_LOG
-KRUNVM_RUNNER_VERBOSE=$RUNNER_VERBOSE
+KRUMIRU_LOG=$RUNNER_LOG
+KRUMIRU_VERBOSE=$RUNNER_VERBOSE
 if [ -z "$RUNNER_ID" ]; then
   RUNNER_ID=$(random_string)
 fi
-KRUNVM_RUNNER_BIN=$(basename "$0")
-KRUNVM_RUNNER_BIN="${KRUNVM_RUNNER_BIN%.sh}-$RUNNER_ID"
+KRUMIRU_BIN=$(basename "$0")
+KRUMIRU_BIN="${KRUMIRU_BIN%.sh}-$RUNNER_ID"
 
 # Install a copy of the runner installation into the work directory. Perform a
 # minimal verification of the installation through checking that there is a
@@ -408,9 +408,9 @@ if [ -n "$RUNNER_ENVFILE" ]; then
     # Pass logging configuration and level to imported scripts (again!) since we
     # might have modified in the .env file.
     # shellcheck disable=SC2034 # Used in sourced scripts
-    KRUNVM_RUNNER_LOG=$RUNNER_LOG KRUNVM_RUNNER_VERBOSE=$RUNNER_VERBOSE
-    KRUNVM_RUNNER_BIN=$(basename "$0")
-    KRUNVM_RUNNER_BIN="${KRUNVM_RUNNER_BIN%.sh}-$RUNNER_ID"
+    KRUMIRU_LOG=$RUNNER_LOG KRUMIRU_VERBOSE=$RUNNER_VERBOSE
+    KRUMIRU_BIN=$(basename "$0")
+    KRUMIRU_BIN="${KRUMIRU_BIN%.sh}-$RUNNER_ID"
 
     # Remove the environment file, as it is not needed anymore and might
     # contains secrets.

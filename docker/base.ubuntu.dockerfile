@@ -2,7 +2,7 @@
 ARG UBUNTU_VERSION=26.04
 FROM ubuntu:${UBUNTU_VERSION}
 
-ARG INSTALL_NAMESPACE=/opt/gh-runner-krunvm
+ARG INSTALL_NAMESPACE=/opt/krumiru
 
 COPY docker/base/*.sh ${INSTALL_NAMESPACE}/bin/
 # The modules loaded by docker/base/*.sh, also the paths of images.yml and dev.yml.

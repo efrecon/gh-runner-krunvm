@@ -161,21 +161,21 @@ test_tac_reverses_lines() {
 
 # shellcheck disable=SC2034 # Used in lib/common.sh
 test_log_format() {
-  KRUNVM_RUNNER_LOG=1
-  KRUNVM_RUNNER_BIN=unit
+  KRUMIRU_LOG=1
+  KRUMIRU_BIN=unit
   assert_match "$(warn "hello %s" world)" '^\[unit\] \[WRN\] \[[0-9]{8}-[0-9]{6}\] hello world$'
 }
 
 # shellcheck disable=SC2034 # Used in lib/common.sh
 test_verbosity_gates() {
-  KRUNVM_RUNNER_LOG=1
-  KRUNVM_RUNNER_VERBOSE=0
+  KRUMIRU_LOG=1
+  KRUMIRU_VERBOSE=0
   assert_eq "" "$(verbose "quiet")"
   assert_eq "" "$(debug "quiet")"
-  KRUNVM_RUNNER_VERBOSE=1
+  KRUMIRU_VERBOSE=1
   assert_contains "$(verbose "loud")" "[NFO]"
   assert_eq "" "$(debug "quiet")"
-  KRUNVM_RUNNER_VERBOSE=2
+  KRUMIRU_VERBOSE=2
   assert_contains "$(debug "loud")" "[DBG]"
 }
 

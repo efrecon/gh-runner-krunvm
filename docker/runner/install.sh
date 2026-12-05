@@ -36,7 +36,7 @@ done
 : "${INSTALL_USER:=runner}"
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Install the GitHub runner"
+KRUMIRU_DESCR="Install the GitHub runner"
 
 while getopts ":l:u:vh" opt; do
   case "$opt" in
@@ -56,7 +56,7 @@ shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_LOG=$INSTALL_LOG KRUNVM_RUNNER_VERBOSE=$INSTALL_VERBOSE
+KRUMIRU_LOG=$INSTALL_LOG KRUMIRU_VERBOSE=$INSTALL_VERBOSE
 
 # Collect the version to install from the environment or the first argument.
 INSTALL_VERSION=${INSTALL_VERSION:-${1:-latest}}

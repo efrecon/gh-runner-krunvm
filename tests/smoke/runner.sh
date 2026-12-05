@@ -91,7 +91,7 @@ test_repeat_limit() {
   setup_envdir
   run_runner -r 3 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
   assert_eq 3 "$(count_lines "$TEST_TMP/podman.runs")"
-  assert_eq 3 "$(sort -u "$TEST_TMP/podman.runs" | grep -c '^GH-runner-0-')" "names should be unique"
+  assert_eq 3 "$(sort -u "$TEST_TMP/podman.runs" | grep -c '^krumiru-0-')" "names should be unique"
   assert_contains "$TEST_TMP/stderr" "Reached maximum number of iterations (3)"
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "all microVMs should be removed"
 }
@@ -99,7 +99,7 @@ test_repeat_limit() {
 test_loop_id_used_in_names() {
   setup_envdir
   run_runner -r 1 -- 7 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
-  assert_match "$(cat "$TEST_TMP/podman.runs")" '^GH-runner-7-[a-zA-Z0-9]+$'
+  assert_match "$(cat "$TEST_TMP/podman.runs")" '^krumiru-7-[a-zA-Z0-9]+$'
 }
 
 test_env_file_isolation() {
@@ -229,7 +229,7 @@ test_lifetime_stops_runner() {
   [ $(( $(date +%s) - start )) -lt 20 ] || fail "runners should have been terminated after 2s"
   assert_eq 2 "$(count_lines "$TEST_TMP/podman.runs")" "a new runner after the first"
   assert_eq 2 "$(grep -c 'has run for 2 seconds, terminating it' "$TEST_TMP/stderr")"
-  assert_eq 2 "$(grep -c '^stop GH-runner-0-' "$TEST_TMP/podman.log")"
+  assert_eq 2 "$(grep -c '^stop krumiru-0-' "$TEST_TMP/podman.log")"
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVMs should be removed"
 }
 
@@ -289,7 +289,7 @@ test_term_requests_termination_of_running_vm() {
   kill -TERM "$RUNNER_SH_PID"
   wait_for 20 runner_ended
   assert_contains "$TEST_TMP/stderr" "Requesting termination via"
-  assert_match "$(grep '^wait ' "$TEST_TMP/podman.log")" '^wait GH-runner-0-'
+  assert_match "$(grep '^wait ' "$TEST_TMP/podman.log")" '^wait krumiru-0-'
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVM should be removed"
   assert_eq "" "$(find "$TEST_TMP/env" -name '*.trm' -o -name '*.tkn' -o -name '.*')" "termination handled"
 }
@@ -302,7 +302,7 @@ test_term_stops_running_vm() {
   wait_for 20 vm_running
   kill -TERM "$RUNNER_SH_PID"
   wait_for 20 runner_ended
-  assert_match "$(grep '^stop ' "$TEST_TMP/podman.log")" '^stop GH-runner-0-'
+  assert_match "$(grep '^stop ' "$TEST_TMP/podman.log")" '^stop krumiru-0-'
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "microVM should be removed"
 }
 

@@ -28,7 +28,7 @@ for module in common; do
 done
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Resolve the version of a GitHub project to build, and whether it is the latest release"
+KRUMIRU_DESCR="Resolve the version of a GitHub project to build, and whether it is the latest release"
 
 while getopts ":g:l:p:vh" opt; do
   case "$opt" in
@@ -50,7 +50,7 @@ shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_LOG=$VERSION_LOG KRUNVM_RUNNER_VERBOSE=$VERSION_VERBOSE
+KRUMIRU_LOG=$VERSION_LOG KRUMIRU_VERBOSE=$VERSION_VERBOSE
 
 # Version requested as the first argument, e.g. v2.338.2 or 2.338.2. Empty for
 # the latest release.

@@ -42,7 +42,7 @@ for module in common; do
 done
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Acquire a runner token from GitHub API"
+KRUMIRU_DESCR="Acquire a runner token from GitHub API"
 
 while getopts ":g:k:l:p:s:T:vh" opt; do
   case "$opt" in
@@ -70,7 +70,7 @@ shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_LOG=$TOKEN_LOG KRUNVM_RUNNER_VERBOSE=$TOKEN_VERBOSE
+KRUMIRU_LOG=$TOKEN_LOG KRUMIRU_VERBOSE=$TOKEN_VERBOSE
 
 if [ -z "$TOKEN_PRINCIPAL" ]; then
   error "Principal must be set to name of repo, org or enterprise"

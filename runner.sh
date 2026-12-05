@@ -42,8 +42,8 @@ unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
 
 # Set NAME from the file at NAME_FILE, e.g. a Docker secret, before the defaults
 # below. Options are not parsed yet: log as per the environment.
-KRUNVM_RUNNER_LOG=${RUNNER_LOG:-2}
-KRUNVM_RUNNER_VERBOSE=${RUNNER_VERBOSE:-0}
+KRUMIRU_LOG=${RUNNER_LOG:-2}
+KRUMIRU_VERBOSE=${RUNNER_VERBOSE:-0}
 env_from_files "RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET" RUNNER_
 
 # Level of verbosity, the higher the more verbose. All messages are sent to the
@@ -54,7 +54,7 @@ env_from_files "RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET" RUNNER_
 : "${RUNNER_LOG:=2}"
 
 # Name of the OCI image (fully-qualified) to use. You need to have access.
-: "${RUNNER_IMAGE:="ghcr.io/efrecon/runner-krunvm-ubuntu:latest"}"
+: "${RUNNER_IMAGE:="ghcr.io/efrecon/krumiru-runner-ubuntu:latest"}"
 
 # Seconds between resolutions of the image tag to the digest it points to at the
 # registry, when using msb. 0 to resolve before every runner.
@@ -112,7 +112,7 @@ env_from_files "RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET" RUNNER_
 : "${RUNNER_UPDATE:="0"}"
 
 # Prefix to use for the VM names. The VM name will be $RUNNER_PREFIX-xxx
-: "${RUNNER_PREFIX:="GH-runner"}"
+: "${RUNNER_PREFIX:="krumiru"}"
 
 # Location (at host) where to place environment files for each run.
 : "${RUNNER_ENVIRONMENT:=""}"
@@ -136,7 +136,7 @@ env_from_files "RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET" RUNNER_
 
 
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_DESCR="Create runners forever using krunvm, the identifier of the runner follows the options"
+KRUMIRU_DESCR="Create runners forever in microVMs, the identifier of the runner follows the options"
 
 
 while getopts ":c:d:D:g:G:i:l:L:m:M:p:k:r:R:s:S:T:u:UVvh" opt; do
@@ -184,7 +184,7 @@ while getopts ":c:d:D:g:G:i:l:L:m:M:p:k:r:R:s:S:T:u:UVvh" opt; do
     U) # Turn on auto-updating of the runner
       RUNNER_UPDATE=1;;
     V) # Print version and exit
-      printf %s\\n "$KRUNVM_RUNNER_VERSION"; exit 0;;
+      printf %s\\n "$KRUMIRU_VERSION"; exit 0;;
     v) # Increase verbosity, will otherwise log on errors/warnings only
       RUNNER_VERBOSE=$((RUNNER_VERBOSE+1));;
     h) # Print help and exit
@@ -197,11 +197,11 @@ shift $((OPTIND-1))
 
 # Pass logging configuration and level to imported scripts
 # shellcheck disable=SC2034 # Used in sourced scripts
-KRUNVM_RUNNER_LOG=$RUNNER_LOG KRUNVM_RUNNER_VERBOSE=$RUNNER_VERBOSE
+KRUMIRU_LOG=$RUNNER_LOG KRUMIRU_VERBOSE=$RUNNER_VERBOSE
 loop=${1:-"0"}
 if [ -n "${loop:-}" ]; then
-  KRUNVM_RUNNER_BIN=$(basename "$0")
-  KRUNVM_RUNNER_BIN="${KRUNVM_RUNNER_BIN%.sh}-$loop"
+  KRUMIRU_BIN=$(basename "$0")
+  KRUMIRU_BIN="${KRUMIRU_BIN%.sh}-$loop"
 fi
 
 # Name of the root directory in the VM where to map environment and
@@ -220,7 +220,7 @@ fi
 # Decide which runner.sh implementation (this is the "entrypoint" of the
 # microVM) to use: the one from the mount point, or the built-in one.
 if [ -z "$RUNNER_DIR" ]; then
-  RUNNER_ENTRYPOINT=/opt/gh-runner-krunvm/bin/entrypoint.sh
+  RUNNER_ENTRYPOINT=/opt/krumiru/bin/entrypoint.sh
 else
   check_command "${RUNNER_ROOTDIR}/docker/runner/entrypoint.sh"
   RUNNER_ENTRYPOINT=${RUNNER_DIR%/}/docker/runner/entrypoint.sh
@@ -452,7 +452,7 @@ pruned=
 while true; do
   # msb never refreshes a cached tag: run the image by its digest, resolved
   # from time to time, so new versions of the tag get downloaded.
-  if [ "$KRUNVM_RUNNER_RUNTIME" = "msb" ]; then
+  if [ "$KRUMIRU_RUNTIME" = "msb" ]; then
     now=$(date +%s)
     if [ -z "$resolved" ] || [ "$((now - resolved))" -ge "$RUNNER_REFRESH" ]; then
       image=$(microvm_resolve "$RUNNER_IMAGE")
