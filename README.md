@@ -151,15 +151,16 @@ cd "gh-runner-krunvm-$VERSION"
 
 ### In a container
 
-[orchestrator.dockerfile](./docker/orchestrator.dockerfile) builds an image with the [orchestrator], the [runner]
+[orchestrator.dockerfile][orchestrator-dockerfile] builds an image with the [orchestrator], the [runner]
 and [msb], which is then the only runtime.
-It is not one of the images that the microVMs boot, which the other dockerfiles under [docker](./docker/) build.
+It is not one of the images that the microVMs boot, which the other dockerfiles under [docker][docker-dir] build.
 `msb` runs each microVM as one of its processes, inside the container, and handles their network in userspace.
-The container only needs the KVM device of the host: no `--privileged`, no host network and no access to a container daemon.
+The container only needs the KVM device of the host:
+no `--privileged`, no host network and no access to a container daemon.
 The host must be Linux: Docker Desktop on macOS has no `/dev/kvm`.
 
-[compose.yml](./compose.yml) is an example that reads the [PAT](#github-token) from a file on the host,
-through a [Docker secret][docker-secrets] and `RUNNER_PAT_FILE` (see [Configuration Files](#configuration-files)):
+[compose.yml][compose] is an example that reads the [PAT][github-token] from a file on the host,
+through a [Docker secret][docker-secrets] and `RUNNER_PAT_FILE` (see [Configuration Files][config-files]):
 
 ```bash
 RUNNER_PAT_PATH=$HOME/.config/gh-runner-krunvm.pat \
@@ -168,8 +169,8 @@ RUNNER_PRINCIPAL=efrecon/gh-runner-krunvm \
 ```
 
 This pulls the image `ghcr.io/efrecon/runner-krunvm:latest`, the latest release.
-Releases are also tagged with their version, e.g. `v1.2.0` and `v1.2`,
-and `main` follows the main branch.
+Releases are also tagged with their version, e.g. `v1.2.0`, and `v1.2` follows the latest release of 1.2.
+`main` follows the main branch.
 Add `--build` to build the image from your clone instead.
 
 Without compose, the arguments of the container are those of the [orchestrator]:
@@ -191,6 +192,12 @@ docker run -d --device /dev/kvm -v msb:/var/lib/microsandbox \
   It has not been tested with another user, which would need access to `/dev/kvm`, e.g. with `--group-add`.
 - To build the image yourself, run `docker build -f docker/orchestrator.dockerfile -t runner-krunvm .`.
   Build arguments: `MSB_VERSION` picks the release of `msb`, `VERSION` is printed by `-V`.
+
+[orchestrator-dockerfile]: ./docker/orchestrator.dockerfile
+[docker-dir]: ./docker/
+[compose]: ./compose.yml
+[docker-secrets]: https://docs.docker.com/compose/how-tos/use-secrets/
+[config-files]: #configuration-files
 
 ### Version
 
@@ -299,7 +306,6 @@ RUNNER_PAT=ghp_XXXX
 - Reading files happens before options are parsed, so `-v` does not log which files are read.
   Set `ORCHESTRATOR_VERBOSE=1` in the environment for that.
 
-  [docker-secrets]: https://docs.docker.com/compose/how-tos/use-secrets/
 
 
 ## Breaking Changes

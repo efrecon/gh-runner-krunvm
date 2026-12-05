@@ -35,7 +35,8 @@ This image is for the host side only.
 It needs the KVM device of the host, and nothing else: `msb` runs each microVM as one of its own processes.
 See [In a container][container] for how to run it, and [compose.yml][compose] for an example.
 The [orchestrator workflow][workflow] publishes it as `ghcr.io/efrecon/runner-krunvm`, for amd64 and arm64.
-Each release gets its version tags, e.g. `v1.2.0` and `v1.2`, and `latest`.
+Each release gets its version tag, e.g. `v1.2.0`.
+`v1.2` follows the latest release of 1.2, and `latest` the latest release.
 Pushes to `main` that change what the image is built from get `main` and `main-<short commit>`.
 To build it locally:
 
