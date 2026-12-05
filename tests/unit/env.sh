@@ -171,6 +171,15 @@ test_unexport_keeps_value_but_not_export() {
   assert_eq "unset" "$(sh -c 'printf %s "${RUNNER_X-unset}"')"
 }
 
+test_unexport_keeps_multiline_values() {
+  RUNNER_X=$(printf 'first\nsecond')
+  export RUNNER_X
+  unexport RUNNER_X
+  assert_eq "$(printf 'first\nsecond')" "$RUNNER_X"
+  # shellcheck disable=SC2016 # Expanded by the child shell
+  assert_eq "unset" "$(sh -c 'printf %s "${RUNNER_X-unset}"')"
+}
+
 test_unexport_leaves_others_alone() {
   RUNNER_LOCAL=local
   unset RUNNER_UNSET

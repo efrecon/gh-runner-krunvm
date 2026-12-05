@@ -285,17 +285,13 @@ env_search() {
   unset _es_path _es_names _es_skip _es_private _es_glob _es_ifs _es_dir _es_name _es_file
 }
 
-# Keep the variables named $1... set, but stop exporting them, so the commands
-# run from here do not inherit them. Only single-line values are kept whole.
+# Keep the variables named $1..., valid names, set, but stop exporting them, so
+# the commands run from here do not inherit them. Trailing newlines are removed.
 unexport() {
   for _ue_name; do
     # printenv only sees exported variables, i.e. the ones to change.
     _ue_value=$(printenv "$_ue_name") || continue
-    unset "$_ue_name"
-    # shellcheck disable=SC2229 # reads into the variable named by $_ue_name
-    IFS= read -r "$_ue_name" <<EOF || true
-$_ue_value
-EOF
+    _env_set "$_ue_name" "$_ue_value" 1
   done
   unset _ue_name _ue_value
 }
