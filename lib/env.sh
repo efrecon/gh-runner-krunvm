@@ -218,11 +218,17 @@ EOF
 }
 
 # Print the space-separated names of set variables starting with one of the
-# prefixes in $1...
+# prefixes in $1..., each once.
 env_names() {
   _en_re=$(printf '%s|' "$@")
-  set | grep_lenient -oE "^(${_en_re%|})[A-Za-z0-9_]*=" | tr -d = | tr '\n' ' '
-  unset _en_re
+  # Some shells, e.g. dash, print multi-line values as is: a line of a value can
+  # look like an assignment, so keep only the names that are set.
+  for _en_name in $(set | grep_lenient -oE "^(${_en_re%|})[A-Za-z0-9_]*=" | tr -d = | LC_ALL=C sort -u); do
+    if eval "[ -n \"\${$_en_name+x}\" ]"; then
+      printf '%s ' "$_en_name"
+    fi
+  done
+  unset _en_re _en_name
 }
 
 # Print the variable named $1, a valid name, as an assignment that sh can

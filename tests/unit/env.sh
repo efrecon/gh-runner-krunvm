@@ -277,3 +277,10 @@ test_env_assign_round_trips_multiline_values() {
   assert_eq "" "$(get_env "$TEST_TMP/vars.env" RUNNER_EMPTY)"
   unset RUNNER_MULTI RUNNER_EMPTY
 }
+
+test_env_names_ignores_lines_of_multiline_values() {
+  # shellcheck disable=SC2034 # found by env_names through set
+  RUNNER_NOTES=$(printf 'first\nRUNNER_BOGUS_FILE=x\nRUNNER_NOTES=again')
+  assert_eq "RUNNER_NOTES" "$(env_names RUNNER_ | tr ' ' '\n' | grep -E '^RUNNER_(NOTES|BOGUS)')"
+  unset RUNNER_NOTES
+}
