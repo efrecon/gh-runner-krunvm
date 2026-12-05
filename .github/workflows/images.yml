@@ -28,6 +28,9 @@ on:
     # lib modules match the COPY lines of the Dockerfiles.
     paths:
       - docker/**
+      # Not the orchestrator image, built by orchestrator.yml.
+      - '!docker/orchestrator.dockerfile*'
+      - '!docker/orchestrator/**'
       - lib/common.sh
       - lib/env.sh
       - .github/workflows/images.yml
@@ -137,7 +140,7 @@ jobs:
         os: [ubuntu, fedora]
     with:
       image: ${{ needs.version.outputs.namespace }}/runner-krunvm-base-${{ matrix.os }}
-      file: docker/Dockerfile.base.${{ matrix.os }}
+      file: docker/base.${{ matrix.os }}.dockerfile
       tags: |
         type=raw,value=${{ needs.version.outputs.version }}
         type=raw,value=${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}
@@ -160,7 +163,7 @@ jobs:
         os: [ubuntu, fedora]
     with:
       image: ${{ needs.version.outputs.namespace }}/runner-krunvm-${{ matrix.os }}
-      file: docker/Dockerfile
+      file: docker/runner.dockerfile
       tags: |
         type=raw,value=${{ needs.version.outputs.version }}
         type=raw,value=${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}

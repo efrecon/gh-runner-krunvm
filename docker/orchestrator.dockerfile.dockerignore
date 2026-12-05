@@ -1,0 +1,7 @@
+# Only for orchestrator.dockerfile: the other images are built from the same
+# context. The image only needs the scripts that run on the host, and msb.sh.
+*
+!docker/orchestrator/
+!lib/
+!orchestrator.sh
+!runner.sh

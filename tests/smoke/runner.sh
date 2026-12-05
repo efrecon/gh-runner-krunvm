@@ -371,3 +371,20 @@ test_secrets_stay_away_from_podman_without_isolation() {
   assert_contains "$(grep '^run ' "$TEST_TMP/podman.log")" "-T $PAT"
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
 }
+
+test_pat_from_file_variable() {
+  mkdir -p "$TEST_TMP/env"
+  printf '%s\n' "$PAT" > "$TEST_TMP/pat"
+  # run_runner always sets RUNNER_PAT: run runner.sh by hand instead.
+  with_timeout 60 env \
+    RUNNER_PAT_FILE="$TEST_TMP/pat" \
+    RUNNER_PRINCIPAL=o/r \
+    RUNNER_RUNTIME=podman \
+    RUNNER_ENVIRONMENT="$TEST_TMP/env" \
+    FAKE_VM_MODE=ok \
+      "$REPO_ROOTDIR/runner.sh" -v -r 1 \
+        > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr" \
+          || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_eq "$PAT" "$(cat "$TEST_TMP/podman.envfile")"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.environ")" "podman should not inherit secrets"
+}

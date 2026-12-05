@@ -8,6 +8,9 @@ on:
     # lib modules match the COPY lines of the Dockerfiles.
     paths:
       - docker/**
+      # Not the orchestrator image, built by orchestrator.yml.
+      - '!docker/orchestrator.dockerfile*'
+      - '!docker/orchestrator/**'
       - lib/common.sh
       - lib/env.sh
       - .github/workflows/dev.yml
@@ -47,7 +50,7 @@ jobs:
         os: [ubuntu, fedora]
     with:
       image: ${{ needs.namespace.outputs.namespace }}/runner-krunvm-base-${{ matrix.os }}
-      file: docker/Dockerfile.base.${{ matrix.os }}
+      file: docker/base.${{ matrix.os }}.dockerfile
       platforms: linux/amd64
     secrets:
       username: ${{ github.actor }}
@@ -66,7 +69,7 @@ jobs:
         os: [ubuntu, fedora]
     with:
       image: ${{ needs.namespace.outputs.namespace }}/runner-krunvm-${{ matrix.os }}
-      file: docker/Dockerfile
+      file: docker/runner.dockerfile
       platforms: linux/amd64
       build-args: |
         VERSION=${{ needs.build-base.outputs.version }}

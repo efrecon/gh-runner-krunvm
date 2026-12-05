@@ -223,12 +223,12 @@ modules() {
   unset _m_expr
 }
 
-# The Dockerfiles copy, and the workflows watch, exactly the lib modules that
-# the scripts under docker/ load: a module missing from the images breaks them.
+# The runner dockerfiles copy, and the workflows watch, exactly the lib modules
+# that the scripts of their images load: a missing module breaks the images.
 test_images_copy_and_watch_their_modules() {
-  want=$(modules 's/^for module in \(.*\); do$/\1/p' "$REPO_ROOTDIR"/docker/*/*.sh)
+  want=$(modules 's/^for module in \(.*\); do$/\1/p' "$REPO_ROOTDIR"/docker/base/*.sh "$REPO_ROOTDIR"/docker/runner/*.sh)
   [ -n "$want" ] || fail "no modules loaded under docker/"
-  for f in Dockerfile Dockerfile.base.ubuntu Dockerfile.base.fedora; do
+  for f in runner.dockerfile base.ubuntu.dockerfile base.fedora.dockerfile; do
     assert_eq "$want" \
       "$(modules 's,^COPY \(lib/.*\) [^ ]*/lib/$,\1,p' "$REPO_ROOTDIR/docker/$f")" \
       "lib modules copied by docker/$f"
