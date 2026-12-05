@@ -25,7 +25,7 @@ BUILD_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 
 # Prefix of the image names. Main images are called <prefix>-<distro> and base
 # images <prefix>-base-<distro>.
-: "${BUILD_PREFIX:="runner-krunvm"}"
+: "${BUILD_PREFIX:="krumiru-runner"}"
 
 # Space separated list of distributions that images are built for
 : "${BUILD_DISTROS:="ubuntu fedora"}"

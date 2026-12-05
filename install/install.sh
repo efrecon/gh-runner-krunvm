@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Download, verify and extract a release of gh-runner-krunvm into a directory.
+# Download, verify and extract a release of krumiru into a directory.
 
 set -eu
 # shellcheck disable=SC3040 # now part of POSIX, but not everywhere yet!
@@ -10,7 +10,7 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 : "${INSTALL_VERSION=""}"
 
 # GitHub project to install from, owner/repo
-: "${INSTALL_PROJECT:="efrecon/gh-runner-krunvm"}"
+: "${INSTALL_PROJECT:="efrecon/krumiru"}"
 
 # GitHub host, e.g. github.com or github.example.com
 : "${INSTALL_GITHUB:="github.com"}"
@@ -25,8 +25,8 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 # a bin directory, TARGET then defaulting to a data directory
 : "${INSTALL_LINK:=0}"
 
-# Prefix of the linked commands, ghr gives ghr-orchestrator and ghr-runner
-: "${INSTALL_CMD_PREFIX:="ghr"}"
+# Prefix of the linked commands, krumiru gives krumiru-orchestrator and krumiru-runner
+: "${INSTALL_CMD_PREFIX:="krumiru"}"
 
 # Prefix of the data and bin directories when run as root
 : "${INSTALL_PREFIX:="/usr/local"}"
@@ -266,7 +266,7 @@ main() {
       _m_target=${1:-"$XDG_DATA_HOME/${INSTALL_PROJECT##*/}"}
     fi
   else
-    [ "$#" -ge 1 ] || error "No target directory given, e.g. ... | sh -s -- \"\$HOME/gh-runner-krunvm\", or -i"
+    [ "$#" -ge 1 ] || error "No target directory given, e.g. ... | sh -s -- \"\$HOME/krumiru\", or -i"
     _m_target=$1
   fi
 
@@ -296,7 +296,7 @@ main() {
   fi
 
   # Download to a temporary directory and verify the checksum.
-  _m_archive=gh-runner-krunvm-${_m_version}.tar.gz
+  _m_archive=krumiru-${_m_version}.tar.gz
   _m_url=https://${INSTALL_GITHUB}/${INSTALL_PROJECT}/releases/download/${_m_version}
   TMPDIR_DL=$(mktemp -d)
   trap cleanup EXIT

@@ -167,7 +167,7 @@ _msb_volume() {
 # microvm_run. msb stop powers the sandbox off right after signalling its
 # processes, so the entrypoint is signalled through this PID instead, and given
 # time to clean up, e.g. unregister the runner.
-_MSB_PIDFILE=/run/gh-runner-krunvm.pid
+_MSB_PIDFILE=/run/krumiru.pid
 
 # Succeed when the sandbox passed as an argument is running. msb exec boots
 # stopped sandboxes, so check this before executing anything in them. Use the

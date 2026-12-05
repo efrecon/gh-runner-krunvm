@@ -59,7 +59,7 @@ fi
 : "${RUNNER_EPHEMERAL:="0"}"
 
 # Root installation of the runner
-: "${RUNNER_INSTALL:="/opt/gh-runner-krunvm/share/runner"}"
+: "${RUNNER_INSTALL:="/opt/krumiru/share/runner"}"
 
 # Should the runner auto-update
 : "${RUNNER_UPDATE:="0"}"

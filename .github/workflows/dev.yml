@@ -49,7 +49,7 @@ jobs:
       matrix:
         os: [ubuntu, fedora]
     with:
-      image: ${{ needs.namespace.outputs.namespace }}/runner-krunvm-base-${{ matrix.os }}
+      image: ${{ needs.namespace.outputs.namespace }}/krumiru-runner-base-${{ matrix.os }}
       file: docker/base.${{ matrix.os }}.dockerfile
       platforms: linux/amd64
     secrets:
@@ -68,7 +68,7 @@ jobs:
       matrix:
         os: [ubuntu, fedora]
     with:
-      image: ${{ needs.namespace.outputs.namespace }}/runner-krunvm-${{ matrix.os }}
+      image: ${{ needs.namespace.outputs.namespace }}/krumiru-runner-${{ matrix.os }}
       file: docker/runner.dockerfile
       platforms: linux/amd64
       build-args: |

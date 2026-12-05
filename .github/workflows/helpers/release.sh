@@ -20,7 +20,7 @@ RELEASE_ROOTDIR=$(dirname -- "$(readlink -f "$0")")
 : "${RELEASE_DIR:="."}"
 
 # Name of the project, prefix of the archive and of its top directory
-: "${RELEASE_NAME:="gh-runner-krunvm"}"
+: "${RELEASE_NAME:="krumiru"}"
 
 # shellcheck disable=SC1090 # modules are checked on their own
 for module in common; do

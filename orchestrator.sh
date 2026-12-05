@@ -45,7 +45,7 @@ unexport RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
 
 # Space-separated names of the env files to look for in each directory, later
 # files override earlier ones. Environment only.
-: "${ORCHESTRATOR_ENVFILES:="gh-runner-krunvm.env .gh-runner-krunvm.env"}"
+: "${ORCHESTRATOR_ENVFILES:="krumiru.env .krumiru.env"}"
 
 # Read the env files before the defaults below, so these keep the values from
 # the files. Options are not parsed yet: log as per the environment.
@@ -76,7 +76,7 @@ env_search "$ORCHESTRATOR_PATH" "$ORCHESTRATOR_ENVFILES" \
 
 # Prefix to use for the VM name. The VM name will be $ORCHESTRATOR_PREFIX-xxx.
 # All VMs prefixed with this name will be deleted on exit.
-: "${ORCHESTRATOR_PREFIX:="GH-runner"}"
+: "${ORCHESTRATOR_PREFIX:="krumiru"}"
 
 # Should the runner be isolated in its own environment. This will pass all
 # configuration down to the runner starter script as an environment variable to

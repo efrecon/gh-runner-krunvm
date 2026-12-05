@@ -13,7 +13,7 @@ ARG UBUNTU_VERSION=26.04
 # Download msb and its libkrunfw, checked against the checksums of the release.
 FROM ubuntu:${UBUNTU_VERSION} AS msb
 
-ARG INSTALL_NAMESPACE=/opt/gh-runner-krunvm
+ARG INSTALL_NAMESPACE=/opt/krumiru
 # Release of msb to install, see msb.sh. Both reach msb.sh as environment.
 ARG MSB_VERSION=v0.8.4
 # Set by BuildKit, e.g. amd64 or arm64.
@@ -39,20 +39,20 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=msb /opt/microsandbox /opt/microsandbox
-COPY lib/ /opt/gh-runner-krunvm/lib/
-COPY orchestrator.sh runner.sh /opt/gh-runner-krunvm/
+COPY lib/ /opt/krumiru/lib/
+COPY orchestrator.sh runner.sh /opt/krumiru/
 
 # Version printed by -V, e.g. v1.2.0, as stamped in releases.
 ARG VERSION=dev
 RUN sed -i "s/^KRUMIRU_VERSION=.*/KRUMIRU_VERSION=\"$VERSION\"/" \
-      /opt/gh-runner-krunvm/lib/common.sh \
-    && grep -qxF "KRUMIRU_VERSION=\"$VERSION\"" /opt/gh-runner-krunvm/lib/common.sh
+      /opt/krumiru/lib/common.sh \
+    && grep -qxF "KRUMIRU_VERSION=\"$VERSION\"" /opt/krumiru/lib/common.sh
 
 # msb keeps its images, sandboxes and logs in MSB_HOME, apart from its binaries,
 # so a volume there keeps the cache of runner images across restarts. msb wants
 # this directory private.
 RUN mkdir -m 700 /var/lib/microsandbox
-ENV PATH=/opt/gh-runner-krunvm:/opt/microsandbox/bin:$PATH \
+ENV PATH=/opt/krumiru:/opt/microsandbox/bin:$PATH \
     MSB_LIBKRUNFW_PATH=/opt/microsandbox/lib/libkrunfw.so \
     MSB_HOME=/var/lib/microsandbox \
     ORCHESTRATOR_RUNTIME=msb
@@ -60,6 +60,6 @@ VOLUME /var/lib/microsandbox
 
 # Arguments are options to the orchestrator, then -- and options to the runners.
 # Configuration also comes from ORCHESTRATOR_ and RUNNER_ variables, and from
-# /etc/gh-runner-krunvm.env. Secrets can come from files, e.g. Docker secrets,
+# /etc/krumiru.env. Secrets can come from files, e.g. Docker secrets,
 # through RUNNER_PAT_FILE.
 ENTRYPOINT ["tini", "--", "orchestrator.sh"]

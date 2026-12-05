@@ -95,7 +95,7 @@ usage() {
   fi
   # This uses the comments behind the options to show the help. Not extremly
   # correct, but effective and simple.
-  echo "$0 $KRUMIRU_VERSION -- ${KRUMIRU_DESCR:-"Part of the gh-krunvm-runner project"}" && \
+  echo "$0 $KRUMIRU_VERSION -- ${KRUMIRU_DESCR:-"Part of the krumiru project"}" && \
     grep "[[:space:]].) #" "$0" |
     sed 's/#//' |
     sed -E 's/([a-zA-Z-])\)/-\1/'

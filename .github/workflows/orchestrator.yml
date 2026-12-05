@@ -1,7 +1,7 @@
 name: orchestrator
 
 # Build the image of docker/orchestrator.dockerfile, i.e. the orchestrator and
-# msb to run on the host, as ghcr.io/<owner>/runner-krunvm, and tag it with:
+# msb to run on the host, as ghcr.io/<owner>/krumiru, and tag it with:
 #   - the release, e.g. v1.2.0, from version tags;
 #   - its minor release, e.g. v1.2, and latest, from the highest release of the
 #     minor, and of all, only: neither pre-releases, e.g. v1.2.0-rc.1, nor
@@ -114,7 +114,7 @@ jobs:
       contents: read
       packages: write
     with:
-      image: ${{ needs.meta.outputs.namespace }}/runner-krunvm
+      image: ${{ needs.meta.outputs.namespace }}/krumiru
       file: docker/orchestrator.dockerfile
       # semver tags would also add latest, through the default latest=auto.
       flavor: |

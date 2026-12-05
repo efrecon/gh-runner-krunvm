@@ -29,8 +29,8 @@ build() {
 # Images that exist at the fake registry, for the version passed as an argument.
 all_images() {
   for distro in ubuntu fedora; do
-    printf 'ghcr.io/o/runner-krunvm-base-%s:%s\n' "$distro" "$1"
-    printf 'ghcr.io/o/runner-krunvm-%s:%s\n' "$distro" "$1"
+    printf 'ghcr.io/o/krumiru-runner-base-%s:%s\n' "$distro" "$1"
+    printf 'ghcr.io/o/krumiru-runner-%s:%s\n' "$distro" "$1"
   done > "$TEST_TMP/registry.images"
 }
 
@@ -90,7 +90,7 @@ test_build_not_needed_when_all_images_exist() {
 
 test_build_needed_when_one_image_is_missing() {
   all_images v2.400.0
-  grep -v 'runner-krunvm-fedora:' "$TEST_TMP/registry.images" > "$TEST_TMP/images"
+  grep -v 'krumiru-runner-fedora:' "$TEST_TMP/registry.images" > "$TEST_TMP/images"
   mv "$TEST_TMP/images" "$TEST_TMP/registry.images"
   build -n o v2.400.0 || fail "build.sh failed"
   assert_eq "build=true" "$(cat "$TEST_TMP/out")"
@@ -107,7 +107,7 @@ test_build_lowercases_namespace() {
   all_images v2.400.0
   GITHUB_REPOSITORY_OWNER=O build v2.400.0 || fail "build.sh failed"
   assert_eq "build=false" "$(cat "$TEST_TMP/out")"
-  assert_contains "$TEST_TMP/docker.log" "ghcr.io/o/runner-krunvm-base-ubuntu:v2.400.0"
+  assert_contains "$TEST_TMP/docker.log" "ghcr.io/o/krumiru-runner-base-ubuntu:v2.400.0"
 }
 
 # GHCR answers denied for packages that do not exist (yet), e.g. in forks.
@@ -135,7 +135,7 @@ test_build_falls_back_to_manifest_inspect() {
   export FAKE_DOCKER_NO_IMAGETOOLS
   build -n o v2.400.0 || { cat "$TEST_TMP/err" >&2; fail "build.sh failed"; }
   assert_eq "build=false" "$(cat "$TEST_TMP/out")"
-  assert_contains "$TEST_TMP/docker.log" "manifest inspect ghcr.io/o/runner-krunvm-fedora:v2.400.0"
+  assert_contains "$TEST_TMP/docker.log" "manifest inspect ghcr.io/o/krumiru-runner-fedora:v2.400.0"
 }
 
 test_build_requires_version_and_namespace() {
@@ -169,21 +169,21 @@ check_sums() {
 
 test_release_archive_content() {
   release v1.2.0 || { cat "$TEST_TMP/err" >&2; fail "release.sh failed"; }
-  assert_file "$TEST_TMP/dist/gh-runner-krunvm-v1.2.0.tar.gz"
-  assert_eq "gh-runner-krunvm-v1.2.0/LICENSE
-gh-runner-krunvm-v1.2.0/README.md
-gh-runner-krunvm-v1.2.0/lib/common.sh
-gh-runner-krunvm-v1.2.0/lib/env.sh
-gh-runner-krunvm-v1.2.0/lib/microvm.sh
-gh-runner-krunvm-v1.2.0/orchestrator.sh
-gh-runner-krunvm-v1.2.0/runner.sh" \
-    "$(tar -tzf "$TEST_TMP/dist/gh-runner-krunvm-v1.2.0.tar.gz" | grep -v '/$' | LC_ALL=C sort)"
+  assert_file "$TEST_TMP/dist/krumiru-v1.2.0.tar.gz"
+  assert_eq "krumiru-v1.2.0/LICENSE
+krumiru-v1.2.0/README.md
+krumiru-v1.2.0/lib/common.sh
+krumiru-v1.2.0/lib/env.sh
+krumiru-v1.2.0/lib/microvm.sh
+krumiru-v1.2.0/orchestrator.sh
+krumiru-v1.2.0/runner.sh" \
+    "$(tar -tzf "$TEST_TMP/dist/krumiru-v1.2.0.tar.gz" | grep -v '/$' | LC_ALL=C sort)"
 }
 
 test_release_scripts_report_version() {
   release v1.2.0-rc.1 || { cat "$TEST_TMP/err" >&2; fail "release.sh failed"; }
-  tar -xzf "$TEST_TMP/dist/gh-runner-krunvm-v1.2.0-rc.1.tar.gz" -C "$TEST_TMP"
-  dir=$TEST_TMP/gh-runner-krunvm-v1.2.0-rc.1
+  tar -xzf "$TEST_TMP/dist/krumiru-v1.2.0-rc.1.tar.gz" -C "$TEST_TMP"
+  dir=$TEST_TMP/krumiru-v1.2.0-rc.1
   [ -x "$dir/orchestrator.sh" ] || fail "orchestrator.sh is not executable"
   [ -x "$dir/runner.sh" ] || fail "runner.sh is not executable"
   assert_eq "v1.2.0-rc.1" "$("$dir/orchestrator.sh" -V)"
@@ -192,9 +192,9 @@ test_release_scripts_report_version() {
 
 test_release_checksums() {
   release v1.2.0 || { cat "$TEST_TMP/err" >&2; fail "release.sh failed"; }
-  assert_match "$(cat "$TEST_TMP/dist/SHA256SUMS")" '^[0-9a-f]{64}  gh-runner-krunvm-v1\.2\.0\.tar\.gz$'
+  assert_match "$(cat "$TEST_TMP/dist/SHA256SUMS")" '^[0-9a-f]{64}  krumiru-v1\.2\.0\.tar\.gz$'
   check_sums >/dev/null 2>&1 || fail "checksums do not match"
-  printf x >> "$TEST_TMP/dist/gh-runner-krunvm-v1.2.0.tar.gz"
+  printf x >> "$TEST_TMP/dist/krumiru-v1.2.0.tar.gz"
   if check_sums >/dev/null 2>&1; then fail "checksums should not match an altered archive"; fi
 }
 
@@ -210,7 +210,7 @@ test_release_rejects_invalid_versions() {
 test_release_writes_step_outputs() {
   GITHUB_OUTPUT=$TEST_TMP/github_output release v1.2.0 || fail "release.sh failed"
   dist=$(cd -P "$TEST_TMP/dist" && pwd -P)
-  assert_eq "archive=$dist/gh-runner-krunvm-v1.2.0.tar.gz
+  assert_eq "archive=$dist/krumiru-v1.2.0.tar.gz
 checksums=$dist/SHA256SUMS" "$(cat "$TEST_TMP/github_output")"
 }
 

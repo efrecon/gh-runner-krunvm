@@ -4,10 +4,10 @@ ARG BASE_REGISTRY=ghcr.io
 ARG BASE_NAMESPACE=efrecon
 ARG VERSION=main
 ARG DISTRO=fedora
-FROM ${BASE_REGISTRY}/${BASE_NAMESPACE}/runner-krunvm-base-${DISTRO}:${VERSION}
+FROM ${BASE_REGISTRY}/${BASE_NAMESPACE}/krumiru-runner-base-${DISTRO}:${VERSION}
 
 ARG INSTALL_VERSION=latest
-ARG INSTALL_NAMESPACE=/opt/gh-runner-krunvm
+ARG INSTALL_NAMESPACE=/opt/krumiru
 
 COPY docker/runner/*.sh ${INSTALL_NAMESPACE}/bin/
 # The modules loaded by docker/runner/*.sh, also the paths of images.yml and
@@ -18,5 +18,5 @@ RUN chmod a+x ${INSTALL_NAMESPACE}/bin/*.sh \
 
 # Exec form does not substitute variables, so the path is written out. It must
 # match the default of INSTALL_NAMESPACE, as used by runner.sh.
-ENTRYPOINT ["/opt/gh-runner-krunvm/bin/entrypoint.sh"]
+ENTRYPOINT ["/opt/krumiru/bin/entrypoint.sh"]
 CMD ["./bin/Runner.Listener", "run", "--startuptype", "service"]

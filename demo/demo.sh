@@ -20,5 +20,5 @@ pei "# A PAT is present in the environment variable RUNNER_PAT"
 pei "# Just for the demo, we will use two seldom used options to show teardown:"
 pei "#   -k 40: to run for 40 seconds only, the default is to run forever, until a job is picked"
 pei "#   -r 1: to run once only, the default is to create ephemeral runners forever"
-pei "./orchestrator.sh -v -- -r 1 -k 40 -p efrecon/gh-runner-krunvm"
+pei "./orchestrator.sh -v -- -r 1 -k 40 -p efrecon/krumiru"
 sleep 5
