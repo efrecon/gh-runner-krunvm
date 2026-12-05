@@ -293,7 +293,8 @@ RUNNER_PAT=ghp_XXXX
   It works both in the environment and in the files, where relative paths are relative to the file itself.
   The rules above apply to the name without the suffix: `RUNNER_PAT_FILE` reads a secret,
   and a `RUNNER_PAT` in the environment wins over a `RUNNER_PAT_FILE` in a file.
-  When both `RUNNER_PAT` and `RUNNER_PAT_FILE` are in the environment, `RUNNER_PAT` wins, with a warning.
+  When both `RUNNER_PAT` and `RUNNER_PAT_FILE` are in the environment, `RUNNER_PAT` wins, with a warning,
+  even when it is empty.
   [`runner.sh`][runner] also reads `RUNNER_` variables ending with `_FILE` from its environment.
 - Restrict access to files that hold a token, e.g. `chmod 600`.
   The [orchestrator] warns when a file sets `RUNNER_PAT`, `RUNNER_TOKEN` or `RUNNER_SECRET` and others can read it,
