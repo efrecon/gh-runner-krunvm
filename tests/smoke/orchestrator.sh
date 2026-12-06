@@ -312,6 +312,14 @@ test_pool_from_path() {
   assert_match "$(run_of krumiru-gpu-1-)" '--cpus 6 '
 }
 
+# A path given with -P is one pool, even when it holds spaces.
+test_pool_from_path_with_spaces() {
+  mkdir -p "$TEST_TMP/pool configs"
+  printf 'RUNNER_CPUS=7\n' > "$TEST_TMP/pool configs/gpu.env"
+  run_orchestrator -P "$TEST_TMP/pool configs/gpu.env" -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_match "$(run_of krumiru-gpu-1-)" '--cpus 7 '
+}
+
 # Later directories of ORCHESTRATOR_PATH override earlier ones, as for the env
 # files of the orchestrator.
 test_pool_files_precedence() {

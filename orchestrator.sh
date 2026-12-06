@@ -106,7 +106,8 @@ KRUMIRU_DESCR="Run libkrun-based GitHub runners on a single host, arguments afte
 # Names that the files of the pools cannot set: those of the environment, of
 # the options given, and the RUNNER_ variables that this script sets.
 poolskip="$envnames RUNNER_PREFIX RUNNER_VERBOSE RUNNER_LOG RUNNER_RUNTIME RUNNER_ENVIRONMENT RUNNER_POOL"
-_pools_opt=0
+# Pools given with -P, one per line: paths to env files can hold spaces.
+_pools=
 
 while getopts ":s:Il:n:p:P:R:Vvh" opt; do
   case "$opt" in
@@ -122,12 +123,8 @@ while getopts ":s:Il:n:p:P:R:Vvh" opt; do
     p) # Prefix to use for the VM name
       ORCHESTRATOR_PREFIX="$OPTARG";;
     P) # Pool of runners to create, a name or the path to its env file. Repeat for more pools
-      if [ "$_pools_opt" = 0 ]; then
-        ORCHESTRATOR_POOLS="$OPTARG"
-        _pools_opt=1
-      else
-        ORCHESTRATOR_POOLS="$ORCHESTRATOR_POOLS $OPTARG"
-      fi;;
+      _pools="$_pools$OPTARG
+";;
     R) # Runtime to use when managing microVMs, msb, podman+krun or krunvm. Empty==first available
       ORCHESTRATOR_RUNTIME="$OPTARG"
       poolskip="$poolskip ORCHESTRATOR_RUNTIME";;
@@ -246,9 +243,19 @@ pool_spec() {
 plan=
 runtimes=
 _seen=" "
-# Pools are words, never globbed against files.
+# Pools are never globbed against files. Without -P, they are the words of
+# ORCHESTRATOR_POOLS.
 set -f
-for pool in ${ORCHESTRATOR_POOLS:-"-"}; do
+if [ -z "$_pools" ]; then
+  for pool in $ORCHESTRATOR_POOLS; do
+    _pools="$_pools$pool
+"
+  done
+fi
+_ifs=$IFS; IFS='
+'
+for pool in ${_pools:-"-"}; do
+  IFS=$_ifs
   if [ "$pool" = "-" ]; then
     name=
   else
@@ -283,8 +290,9 @@ EOF
     runtimes="${runtimes:+"$runtimes "}$runtime"
   fi
 done
+IFS=$_ifs
 set +f
-unset _seen
+unset _seen _ifs _pools
 
 # Total number of runner loops, across pools.
 total=0
