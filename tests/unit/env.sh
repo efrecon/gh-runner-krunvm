@@ -141,6 +141,47 @@ test_env_check_warns_on_writable() {
   assert_contains "$TEST_TMP/err" "can be changed by other users"
 }
 
+test_env_check_secret_private_is_quiet() {
+  printf 'ghp_x\n' > "$TEST_TMP/pat"
+  chmod 600 "$TEST_TMP/pat"
+  env_check_secret "$TEST_TMP/pat" RUNNER_PAT 2> "$TEST_TMP/err"
+  assert_eq "" "$(cat "$TEST_TMP/err")"
+}
+
+test_env_check_secret_warns_on_others() {
+  printf 'ghp_x\n' > "$TEST_TMP/pat"
+  for mode in 640 604 620 602; do
+    chmod "$mode" "$TEST_TMP/pat"
+    env_check_secret "$TEST_TMP/pat" RUNNER_PAT 2> "$TEST_TMP/err"
+    assert_contains "$TEST_TMP/err" "holds RUNNER_PAT and can be read or changed by other users"
+  done
+}
+
+test_env_from_files_warns_on_readable_secret() {
+  printf 'ghp_x\n' > "$TEST_TMP/pat"
+  chmod 644 "$TEST_TMP/pat"
+  RUNNER_PAT_FILE=$TEST_TMP/pat
+  env_from_files RUNNER_PAT RUNNER_ 2> "$TEST_TMP/err"
+  assert_eq "ghp_x" "$RUNNER_PAT"
+  assert_contains "$TEST_TMP/err" "holds RUNNER_PAT and can be read or changed by other users"
+}
+
+test_env_from_files_quiet_on_readable_public() {
+  printf 'example.com/image:1\n' > "$TEST_TMP/image"
+  chmod 644 "$TEST_TMP/image"
+  RUNNER_IMAGE_FILE=$TEST_TMP/image
+  env_from_files RUNNER_PAT RUNNER_ 2> "$TEST_TMP/err"
+  assert_eq "" "$(cat "$TEST_TMP/err")"
+}
+
+test_env_load_warns_on_readable_secret_file() {
+  printf 'ghp_x\n' > "$TEST_TMP/pat"
+  chmod 644 "$TEST_TMP/pat"
+  printf 'RUNNER_PAT_FILE=pat\n' > "$TEST_TMP/test.env"
+  env_load "$TEST_TMP/test.env" "" RUNNER_PAT RUNNER_ 2> "$TEST_TMP/err"
+  assert_contains "$TEST_TMP/err" "holds RUNNER_PAT and can be read or changed by other users"
+}
+
 test_env_load_warns_on_bad_quotes() {
   printf '%s\n' \
     'RUNNER_OPEN="no end' \

@@ -28,8 +28,10 @@ services:
     stop_grace_period: 2m
     command: ["-v"]
     environment:
+      # For several pools of runners, set ORCHESTRATOR_POOLS instead, and give
+      # the files of the pools as configs, see Pools in the README.
       ORCHESTRATOR_RUNNERS: 2
-      RUNNER_PRINCIPAL: ${RUNNER_PRINCIPAL:?Set RUNNER_PRINCIPAL, e.g. owner/repo}
+      RUNNER_PRINCIPAL: ${RUNNER_PRINCIPAL:?Set RUNNER_PRINCIPAL, e.g. efrecon/krumiru}
       # Or org, or enterprise, with RUNNER_PRINCIPAL the organisation or
       # enterprise. The PAT needs the matching permissions, see the README.
       RUNNER_SCOPE: repo

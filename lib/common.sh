@@ -8,6 +8,10 @@ if set -o | grep -q 'pipefail'; then set -o pipefail; fi
 # Version of the project, replaced in release archives.
 KRUMIRU_VERSION="dev"
 
+# A newline, to split or build lists with one element per line. Command
+# substitution removes trailing newlines: the x keeps it, then goes.
+KRUMIRU_NL=$(printf '\nx'); KRUMIRU_NL=${KRUMIRU_NL%x}
+
 
 # Find the executable passed as an argument in the PATH variable and print it.
 find_exec() {
@@ -32,6 +36,14 @@ to_lower() {
   else
     printf %s\\n "$1" | to_lower
   fi
+}
+
+# Append the line $2 to the variable named $1, a valid name, and end it with a
+# newline: the variable holds a list, one element per line, e.g. paths that
+# can contain spaces. The variable needs not be set beforehand.
+line_append() {
+  # Only $1 is expanded before eval, $2 is expanded by eval: it is never code.
+  eval "$1=\"\${$1-}\$2\$KRUMIRU_NL\""
 }
 
 # Succeed when the string $1 matches at least one of the glob patterns in $2...
@@ -299,6 +311,8 @@ check_positive_number() {
 
 # PML: Poor Man's Logging
 _log() {
+  # - as the destination drops all logs, e.g. to keep a function quiet.
+  if [ "$KRUMIRU_LOG" = - ]; then return 0; fi
   # Capture level and shift it away, rest will be passed blindly to printf
   _lvl=${1:-LOG}; shift
   if [ -z "${KRUMIRU_BIN:-}" ]; then
@@ -321,6 +335,7 @@ warn() { _log WRN "$@"; }
 error() { _log ERR "$@" && exit 1; }
 
 sublog() {
+  if [ "$KRUMIRU_LOG" = - ]; then return 0; fi
   # Eagerly wait for the log file to exist
   while ! [ -f "${1-0}" ]; do sleep 0.1; done
   debug "$1 now present on disk"

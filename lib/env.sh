@@ -136,6 +136,9 @@ env_load() {
         warn "%s:%d: Cannot read %s from %s, ignored" "$_el_file" "$_el_lineno" "$_el_from" "$_el_path"
         continue
       fi
+      if glob_match "$_el_private" "* $_el_name *"; then
+        env_check_secret "$_el_path" "$_el_name"
+      fi
       trace "%s:%d: Setting %s from the file in %s" "$_el_file" "$_el_lineno" "$_el_name" "$_el_from"
     else
       trace "%s:%d: Setting %s" "$_el_file" "$_el_lineno" "$_el_name"
@@ -189,6 +192,9 @@ env_from_files() {
       warn "Cannot read %s from %s, ignored" "$_ef_from" "$_ef_path"
       continue
     fi
+    if glob_match "$_ef_private" "* $_ef_name *"; then
+      env_check_secret "$_ef_path" "$_ef_name"
+    fi
     trace "Setting %s from the file in %s" "$_ef_name" "$_ef_from"
     if glob_match "$_ef_private" "* $_ef_name *"; then
       _env_set "$_ef_name" "$_ef_value" 1
@@ -226,6 +232,21 @@ EOF
   unset _ec_file _ec_mode _ec_links _ec_uid _ec_rest _ec_me _ec_name
 }
 
+# Warn when other users can read or change the file at $1, which holds the
+# secret variable $2, e.g. through RUNNER_PAT_FILE. Its owner is not checked:
+# Docker secrets are bind mounts, owned by a user of the host.
+env_check_secret() {
+  # ls output is POSIX, stat options are not. -L checks what is actually read.
+  read -r _ecs_mode _ecs_rest <<EOF
+$(ls -lnL -- "$1")
+EOF
+  # Drop the type and the permissions of the owner, keep those of the others.
+  if glob_match "${_ecs_mode#????}" '*[rw]*'; then
+    warn "%s holds %s and can be read or changed by other users, chmod 600" "$1" "$2"
+  fi
+  unset _ecs_mode _ecs_rest
+}
+
 # Print the space-separated names of set variables starting with one of the
 # prefixes in $1..., each once.
 env_names() {
@@ -249,40 +270,52 @@ env_assign() {
   unset _ea_value
 }
 
-# Check and load the env files named in the space-separated list $2 from each
-# directory of the colon-separated list $1, in order. $3, $4 and $5... are the
-# skip list, the private names and the prefixes, as for env_load.
-env_search() {
-  _es_path=$1; _es_names=$2; _es_skip=$3; _es_private=$4
-  shift 4
-
+# Print the paths of the files named in the space-separated list $2 found in
+# the directories of the colon-separated list $1, one per line, in the order to
+# read them: by directory, then by name. Names can hold a /, e.g. sub/my.env.
+env_find() {
   # Remember the current state of filename expansion (glob) option.
   if glob_match "$-" '*f*'; then
-    _es_glob=-f
+    _efi_glob=-f
   else
-    _es_glob=+f
+    _efi_glob=+f
   fi
   set -f
 
   # Split on colons and spaces only: directory and file names are never globbed.
-  _es_ifs=$IFS; IFS=:
-  for _es_dir in $_es_path; do
-    IFS=$_es_ifs
-    [ -n "$_es_dir" ] && [ -d "$_es_dir" ] || continue
-    for _es_name in $_es_names; do
-      _es_file=${_es_dir%/}/$_es_name
-      [ -f "$_es_file" ] || continue
-      verbose "Reading env file: $_es_file"
-      # shellcheck disable=SC2086 # private names are a space-separated list
-      env_check "$_es_file" $_es_private
-      env_load "$_es_file" "$_es_skip" "$_es_private" "$@"
+  _efi_ifs=$IFS; IFS=:
+  for _efi_dir in $1; do
+    IFS=$_efi_ifs
+    [ -n "$_efi_dir" ] && [ -d "$_efi_dir" ] || continue
+    for _efi_name in $2; do
+      _efi_file=${_efi_dir%/}/$_efi_name
+      if [ -f "$_efi_file" ]; then printf %s\\n "$_efi_file"; fi
     done
   done
 
   # Restore field splitting and glob option.
-  IFS=$_es_ifs
-  set "$_es_glob"
-  unset _es_path _es_names _es_skip _es_private _es_glob _es_ifs _es_dir _es_name _es_file
+  IFS=$_efi_ifs
+  set "$_efi_glob"
+  unset _efi_glob _efi_ifs _efi_dir _efi_name _efi_file
+}
+
+# Check and load the env files named in the space-separated list $2 from each
+# directory of the colon-separated list $1, in order. $3, $4 and $5... are the
+# skip list, the private names and the prefixes, as for env_load.
+env_search() {
+  _es_files=$(env_find "$1" "$2")
+  _es_skip=$3; _es_private=$4
+  shift 4
+  while IFS= read -r _es_file; do
+    [ -n "$_es_file" ] || continue
+    verbose "Reading env file: $_es_file"
+    # shellcheck disable=SC2086 # private names are a space-separated list
+    env_check "$_es_file" $_es_private
+    env_load "$_es_file" "$_es_skip" "$_es_private" "$@"
+  done <<EOF
+$_es_files
+EOF
+  unset _es_files _es_skip _es_private _es_file
 }
 
 # Keep the variables named $1..., valid names, set, but stop exporting them, so

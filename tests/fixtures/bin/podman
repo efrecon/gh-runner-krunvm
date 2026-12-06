@@ -12,6 +12,8 @@
 #   podman.environ  RUNNER_PAT, RUNNER_TOKEN and RUNNER_SECRET as podman
 #                   inherited them, one line per call that had any
 #   podman.envfile  RUNNER_PAT as read from each .env file
+#   podman.pools    name of the container and RUNNER_POOL, as read from each
+#                   .env file
 #
 # Behaviour of "podman run" is controlled by $FAKE_VM_MODE:
 #   ok      (default) read and remove the .env file, write the .tkn file
@@ -142,6 +144,8 @@ case "$cmd" in
         secret=$( . "$envfile" && printf %s "${RUNNER_SECRET:-}" )
         # shellcheck disable=SC1090 # Written by runner.sh
         ( . "$envfile" && printf '%s\n' "${RUNNER_PAT:-}" ) >> "$FAKE_DIR/podman.envfile"
+        # shellcheck disable=SC1090 # Written by runner.sh
+        ( . "$envfile" && printf '%s %s\n' "$name" "${RUNNER_POOL:-}" ) >> "$FAKE_DIR/podman.pools"
         rm -f "$envfile"
       fi
       if [ -n "$tkn" ]; then

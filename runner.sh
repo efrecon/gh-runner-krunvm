@@ -95,6 +95,10 @@ env_from_files "RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET" RUNNER_
 # Comma separated list of labels to attach to the runner (good defaults will be used if empty)
 : "${RUNNER_LABELS:=""}"
 
+# Pool of the runner, added to its labels: lowercase letters and digits only.
+# Set by the orchestrator, from the name of the pool, see ORCHESTRATOR_POOLS.
+: "${RUNNER_POOL:=""}"
+
 # Name of the user to run the runner as, defaults to root. User must exist.
 : "${RUNNER_USER:="runner"}"
 
@@ -216,6 +220,9 @@ check_number "$RUNNER_KEEP" "Number of images to keep"
 if [ -n "$RUNNER_TERMINATE" ]; then
   check_positive_number "$RUNNER_TERMINATE" "Runner lifetime (in seconds)"
 fi
+if glob_match "$RUNNER_POOL" '*[!a-z0-9]*'; then
+  error "Invalid pool name '%s', only lowercase letters and digits are allowed" "$RUNNER_POOL"
+fi
 
 # Decide which runner.sh implementation (this is the "entrypoint" of the
 # microVM) to use: the one from the mount point, or the built-in one.
@@ -268,6 +275,9 @@ vm_run() {
         -S "$RUNNER_SECRET" \
         -T "$RUNNER_PAT" \
         -u "$RUNNER_USER"
+    if [ -n "$RUNNER_POOL" ]; then
+      set -- -P "$RUNNER_POOL" "$@"
+    fi
     if is_true "$RUNNER_EPHEMERAL"; then
       set -- -e "$@"
     fi

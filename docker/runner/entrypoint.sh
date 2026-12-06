@@ -34,6 +34,9 @@ done
 # Comma separated list of labels to attach to the runner (good defaults will be used if empty)
 : "${RUNNER_LABELS:=""}"
 
+# Pool of the runner, added to its labels so workflows can target the pool
+: "${RUNNER_POOL:=""}"
+
 # Name of the user to run the runner as, defaults to root. User must exist.
 : "${RUNNER_USER:="runner"}"
 
@@ -89,7 +92,7 @@ RUNNER_CONTAINERS_CONF="${RUNNER_CONTAINERS_CONFDIR%/}/containers.conf"
 KRUMIRU_DESCR="Configure and run the installed GitHub runner, or the command after --, as the relevant user"
 
 
-while getopts ":eE:g:G:i:k:l:L:n:p:s:S:t:T:u:Uvh" opt; do
+while getopts ":eE:g:G:i:k:l:L:n:p:P:s:S:t:T:u:Uvh" opt; do
   case "$opt" in
     e) # Ephemeral runner
       RUNNER_EPHEMERAL=1;;
@@ -111,6 +114,8 @@ while getopts ":eE:g:G:i:k:l:L:n:p:s:S:t:T:u:Uvh" opt; do
       RUNNER_NAME="$OPTARG";;
     p) # Principal to authorise the runner for, name of repo, org or enterprise
       RUNNER_PRINCIPAL="$OPTARG";;
+    P) # Pool of the runner, added to its labels
+      RUNNER_POOL="$OPTARG";;
     s) # Scope of the runner, one of repo, org or enterprise
       RUNNER_SCOPE="$OPTARG";;
     S) # Secret used to verify loop end (break and termination) requests
@@ -440,6 +445,10 @@ if [ -n "${distro:-}" ]; then
   RUNNER_LABELS=${RUNNER_LABELS:-"${RUNNER_DEFAULT_LABELS%,},${RUNNER_DISTRO}"}
 else
   RUNNER_LABELS=${RUNNER_LABELS:-"${RUNNER_DEFAULT_LABELS%,}"}
+fi
+# Runners of a pool carry its name as a label, whichever the other labels.
+if [ -n "$RUNNER_POOL" ] && ! glob_match ",${RUNNER_LABELS}," "*,${RUNNER_POOL},*"; then
+  RUNNER_LABELS="${RUNNER_LABELS%,},${RUNNER_POOL}"
 fi
 
 # Find the (versioned) directory containing the full installation of the runner
