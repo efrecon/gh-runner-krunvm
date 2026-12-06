@@ -106,6 +106,7 @@ KRUMIRU_DESCR="Run libkrun-based GitHub runners on a single host, arguments afte
 # Names that the files of the pools cannot set: those of the environment, of
 # the options given, and the RUNNER_ variables that this script sets.
 poolskip="$envnames RUNNER_PREFIX RUNNER_VERBOSE RUNNER_LOG RUNNER_RUNTIME RUNNER_ENVIRONMENT RUNNER_POOL"
+
 # Pools given with -P, one per line: paths to env files can hold spaces.
 _pools=
 
@@ -123,8 +124,7 @@ while getopts ":s:Il:n:p:P:R:Vvh" opt; do
     p) # Prefix to use for the VM name
       ORCHESTRATOR_PREFIX="$OPTARG";;
     P) # Pool of runners to create, a name or the path to its env file. Repeat for more pools
-      _pools="$_pools$OPTARG
-";;
+      line_append _pools "$OPTARG";;
     R) # Runtime to use when managing microVMs, msb, podman+krun or krunvm. Empty==first available
       ORCHESTRATOR_RUNTIME="$OPTARG"
       poolskip="$poolskip ORCHESTRATOR_RUNTIME";;
@@ -199,12 +199,13 @@ pool_name() {
 # the file at $1 when it is a path, i.e. contains a /, otherwise the
 # krumiru.d/$1.env files found in the directories of ORCHESTRATOR_PATH.
 pool_files() {
-  case "$1" in
-    */*)
-      if [ -f "$1" ]; then printf %s\\n "$1"; fi;;
-    *)
-      env_find "$ORCHESTRATOR_PATH" "krumiru.d/$1.env";;
-  esac
+  if glob_match "$1" '*/*'; then
+    if [ -f "$1" ]; then
+      printf %s\\n "$1"
+    fi
+  else
+    env_find "$ORCHESTRATOR_PATH" "krumiru.d/$1.env"
+  fi
 }
 
 # Load the env files of the pool $1 into the current shell, later files
@@ -240,71 +241,85 @@ pool_spec() {
   printf '%s %s\n' "$ORCHESTRATOR_RUNNERS" "$KRUMIRU_RUNTIME" >&3
 }
 
-# Collect the pools to create into the plan variable, one per line: number of
-# runners, runtime, then the pool as given, a name or the path to its env file,
-# or - for the single pool without a name. Collect the runtimes in use into the
-# runtimes variable.
-plan=
-runtimes=
-_seen=" "
-# Pools are never globbed against files. Without -P, they are the words of
-# ORCHESTRATOR_POOLS.
-set -f
-if [ -z "$_pools" ]; then
-  for pool in $ORCHESTRATOR_POOLS; do
-    _pools="$_pools$pool
-"
-  done
-fi
-_ifs=$IFS; IFS='
-'
-for pool in ${_pools:-"-"}; do
-  IFS=$_ifs
-  if [ "$pool" = "-" ]; then
-    name=
-  else
-    name=$(pool_name "$pool")
-    if glob_match "$name" '' '*[!a-z0-9]*'; then
-      error "Invalid pool name '%s', only lowercase letters and digits are allowed" "$name"
-    fi
-    if glob_match "$_seen" "* $name *"; then
-      error "Pool %s is given more than once" "$name"
-    fi
-    _seen="$_seen$name "
-    files=$(pool_files "$pool")
-    if [ -z "$files" ]; then
-      case "$pool" in
-        */*) error "No env file for pool %s at %s" "$name" "$pool";;
-        *) error "No env file for pool %s, looked for krumiru.d/%s.env in %s" "$name" "$name" "$ORCHESTRATOR_PATH";;
-      esac
-    fi
-    while IFS= read -r file; do
-      verbose "Reading env file of pool %s: %s" "$name" "$file"
-      env_check "$file" RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
-    done <<EOF
-$files
-EOF
+# Decide which runner loops to create, pool after pool, into the
+# _ORCHESTRATOR_PLAN variable, one line per pool: number of runners, runtime,
+# then the pool as given, a name or the path to its env file, or - for the
+# single pool without a name. $1 holds the pools given with -P, one per line.
+pools_plan() {
+  _ORCHESTRATOR_PLAN=
+  _pp_pools=$1
+  _pp_seen=" "
+
+  # Pools are never globbed against files.
+  if glob_match "$-" '*f*'; then _pp_glob=-f; else _pp_glob=+f; fi
+  set -f
+  if [ -z "$_pp_pools" ]; then
+    for _pp_pool in $ORCHESTRATOR_POOLS; do
+      line_append _pp_pools "$_pp_pool"
+    done
   fi
-  # Logs of the subshell go to the stderr, its result to the descriptor 3.
-  spec=$(pool_spec "$pool" "$name" 3>&1 >&2) || exit 1
-  plan="${plan}${spec} ${pool}
-"
-  runtime=${spec#* }
+
+  _pp_ifs=$IFS; IFS=$KRUMIRU_NL
+  for _pp_pool in ${_pp_pools:-"-"}; do
+    IFS=$_pp_ifs
+    if [ "$_pp_pool" = "-" ]; then
+      _pp_name=
+    else
+      _pp_name=$(pool_name "$_pp_pool")
+      if glob_match "$_pp_name" '' '*[!a-z0-9]*'; then
+        error "Invalid pool name '%s', only lowercase letters and digits are allowed" "$_pp_name"
+      fi
+      if glob_match "$_pp_seen" "* $_pp_name *"; then
+        error "Pool %s is given more than once" "$_pp_name"
+      fi
+      _pp_seen="$_pp_seen$_pp_name "
+      _pp_files=$(pool_files "$_pp_pool")
+      if [ -z "$_pp_files" ]; then
+        if glob_match "$_pp_pool" '*/*'; then
+          error "No env file for pool %s at %s" "$_pp_name" "$_pp_pool"
+        else
+          error "No env file for pool %s, looked for krumiru.d/%s.env in %s" "$_pp_name" "$_pp_name" "$ORCHESTRATOR_PATH"
+        fi
+      fi
+      while IFS= read -r _pp_file; do
+        verbose "Reading env file of pool %s: %s" "$_pp_name" "$_pp_file"
+        env_check "$_pp_file" RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET
+      done <<EOF
+$_pp_files
+EOF
+    fi
+    # Logs of the subshell go to the stderr, its result to the descriptor 3.
+    _pp_spec=$(pool_spec "$_pp_pool" "$_pp_name" 3>&1 >&2) || exit 1
+    if [ -n "$_pp_name" ]; then
+      debug "Plan: pool %s, from %s: %s runner(s), runtime %s" "$_pp_name" "$_pp_pool" "${_pp_spec%% *}" "${_pp_spec#* }"
+    else
+      debug "Plan: no pool: %s runner(s), runtime %s" "${_pp_spec%% *}" "${_pp_spec#* }"
+    fi
+    line_append _ORCHESTRATOR_PLAN "$_pp_spec $_pp_pool"
+  done
+
+  IFS=$_pp_ifs
+  set "$_pp_glob"
+  unset _pp_pools _pp_seen _pp_glob _pp_ifs _pp_pool _pp_name _pp_files _pp_file _pp_spec
+}
+
+pools_plan "$_pools"
+unset _pools
+
+# Total number of runner loops, across pools, and the runtimes in use, each
+# once, for the cleanup.
+total=0
+runtimes=
+while read -r count runtime _; do
+  [ -n "$count" ] || continue
+  total=$((total+count))
   if ! glob_match " $runtimes " "* $runtime *"; then
     runtimes="${runtimes:+"$runtimes "}$runtime"
   fi
-done
-IFS=$_ifs
-set +f
-unset _seen _ifs _pools
-
-# Total number of runner loops, across pools.
-total=0
-while read -r count _; do
-  [ -n "$count" ] && total=$((total+count))
 done <<EOF
-$plan
+$_ORCHESTRATOR_PLAN
 EOF
+debug "Plan: %d runner loop(s) in all, runtimes: %s" "$total" "$runtimes"
 
 # Create isolation mount point
 if [ "$ORCHESTRATOR_ISOLATION" = 1 ]; then
@@ -329,12 +344,15 @@ export RUNNER_PREFIX RUNNER_ENVIRONMENT RUNNER_VERBOSE RUNNER_LOG RUNNER_RUNTIME
 
 # Create runner loops in the background, pool after pool. Each loop will
 # indefinitely create ephemeral runners. Looping is implemented in runner.sh,
-# in the same directory as this script. The plan is read from descriptor 4, so
-# loops do not inherit it as their input.
+# in the same directory as this script.
 ORCHESTRATOR_PIDS=
 n=0
-while IFS= read -r line <&4; do
-  [ -n "$line" ] || continue
+# One plan line per pool, never globbed. Splitting happens once, before the
+# loop: its body runs with the usual field splitting.
+set -f
+_ifs=$IFS; IFS=$KRUMIRU_NL
+for line in $_ORCHESTRATOR_PLAN; do
+  IFS=$_ifs
   # Split on the first two spaces only: the pool can be a path with spaces.
   count=${line%% *}; line=${line#* }
   runtime=${line%% *}; pool=${line#* }
@@ -376,15 +394,13 @@ while IFS= read -r line <&4; do
     (
       if [ -n "$name" ]; then
         _log=$KRUMIRU_LOG
-        exec 9>/dev/null
-        KRUMIRU_LOG=9
+        KRUMIRU_LOG=-
         pool_load "$pool"
         KRUMIRU_LOG=$_log
-        exec 9>&-
       fi
       exec_exported RUNNER_PAT RUNNER_TOKEN RUNNER_SECRET -- \
         "$ORCHESTRATOR_ROOTDIR/runner.sh" "$@" -- "$id"
-    ) 4<&- &
+    ) &
     ORCHESTRATOR_PIDS="${ORCHESTRATOR_PIDS:+"$ORCHESTRATOR_PIDS "}$!"
 
     # Wait for runner to be ready or have progressed somewhat before starting
@@ -403,9 +419,10 @@ while IFS= read -r line <&4; do
       fi
     fi
   done
-done 4<<EOF
-$plan
-EOF
+done
+IFS=$_ifs
+set +f
+unset _ifs
 
 # shellcheck disable=SC2086 # We want to wait for all pids
 waitpid $ORCHESTRATOR_PIDS

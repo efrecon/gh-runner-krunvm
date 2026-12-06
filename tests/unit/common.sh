@@ -289,3 +289,21 @@ test_kill_background_spares_other_processes() {
   kill -0 "$other" 2>/dev/null || fail "process that is not a child was killed"
   kill "$other"
 }
+
+test_line_append_builds_a_list() {
+  unset LIST
+  line_append LIST "first"
+  line_append LIST "with  spaces "
+  # shellcheck disable=SC2016 # nothing must expand
+  line_append LIST '$HOME `id` "quoted"'
+  # The x keeps the trailing newline, which command substitution removes.
+  # shellcheck disable=SC2016 # nothing must expand
+  assert_eq "$(printf '%s\n' first 'with  spaces ' '$HOME `id` "quoted"' x)" "${LIST}x"
+}
+
+test_log_to_dash_drops_logs() {
+  # shellcheck disable=SC2034 # read by warn
+  KRUMIRU_LOG=-
+  warn "dropped" 2> "$TEST_TMP/err" > "$TEST_TMP/out"
+  assert_eq "" "$(cat "$TEST_TMP/err" "$TEST_TMP/out")"
+}
