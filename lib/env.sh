@@ -249,40 +249,52 @@ env_assign() {
   unset _ea_value
 }
 
-# Check and load the env files named in the space-separated list $2 from each
-# directory of the colon-separated list $1, in order. $3, $4 and $5... are the
-# skip list, the private names and the prefixes, as for env_load.
-env_search() {
-  _es_path=$1; _es_names=$2; _es_skip=$3; _es_private=$4
-  shift 4
-
+# Print the paths of the files named in the space-separated list $2 found in
+# the directories of the colon-separated list $1, one per line, in the order to
+# read them: by directory, then by name. Names can hold a /, e.g. sub/my.env.
+env_find() {
   # Remember the current state of filename expansion (glob) option.
   if glob_match "$-" '*f*'; then
-    _es_glob=-f
+    _efi_glob=-f
   else
-    _es_glob=+f
+    _efi_glob=+f
   fi
   set -f
 
   # Split on colons and spaces only: directory and file names are never globbed.
-  _es_ifs=$IFS; IFS=:
-  for _es_dir in $_es_path; do
-    IFS=$_es_ifs
-    [ -n "$_es_dir" ] && [ -d "$_es_dir" ] || continue
-    for _es_name in $_es_names; do
-      _es_file=${_es_dir%/}/$_es_name
-      [ -f "$_es_file" ] || continue
-      verbose "Reading env file: $_es_file"
-      # shellcheck disable=SC2086 # private names are a space-separated list
-      env_check "$_es_file" $_es_private
-      env_load "$_es_file" "$_es_skip" "$_es_private" "$@"
+  _efi_ifs=$IFS; IFS=:
+  for _efi_dir in $1; do
+    IFS=$_efi_ifs
+    [ -n "$_efi_dir" ] && [ -d "$_efi_dir" ] || continue
+    for _efi_name in $2; do
+      _efi_file=${_efi_dir%/}/$_efi_name
+      if [ -f "$_efi_file" ]; then printf %s\\n "$_efi_file"; fi
     done
   done
 
   # Restore field splitting and glob option.
-  IFS=$_es_ifs
-  set "$_es_glob"
-  unset _es_path _es_names _es_skip _es_private _es_glob _es_ifs _es_dir _es_name _es_file
+  IFS=$_efi_ifs
+  set "$_efi_glob"
+  unset _efi_glob _efi_ifs _efi_dir _efi_name _efi_file
+}
+
+# Check and load the env files named in the space-separated list $2 from each
+# directory of the colon-separated list $1, in order. $3, $4 and $5... are the
+# skip list, the private names and the prefixes, as for env_load.
+env_search() {
+  _es_files=$(env_find "$1" "$2")
+  _es_skip=$3; _es_private=$4
+  shift 4
+  while IFS= read -r _es_file; do
+    [ -n "$_es_file" ] || continue
+    verbose "Reading env file: $_es_file"
+    # shellcheck disable=SC2086 # private names are a space-separated list
+    env_check "$_es_file" $_es_private
+    env_load "$_es_file" "$_es_skip" "$_es_private" "$@"
+  done <<EOF
+$_es_files
+EOF
+  unset _es_files _es_skip _es_private _es_file
 }
 
 # Keep the variables named $1..., valid names, set, but stop exporting them, so

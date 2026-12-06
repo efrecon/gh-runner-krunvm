@@ -203,19 +203,7 @@ pool_files() {
     */*)
       if [ -f "$1" ]; then printf %s\\n "$1"; fi;;
     *)
-      # Split on colons only: directory names are never globbed.
-      if glob_match "$-" '*f*'; then _pf_glob=-f; else _pf_glob=+f; fi
-      set -f
-      _pf_ifs=$IFS; IFS=:
-      for _pf_dir in $ORCHESTRATOR_PATH; do
-        IFS=$_pf_ifs
-        [ -n "$_pf_dir" ] || continue
-        _pf_file=${_pf_dir%/}/krumiru.d/$1.env
-        if [ -f "$_pf_file" ]; then printf %s\\n "$_pf_file"; fi
-      done
-      IFS=$_pf_ifs
-      set "$_pf_glob"
-      unset _pf_ifs _pf_dir _pf_file _pf_glob;;
+      env_find "$ORCHESTRATOR_PATH" "krumiru.d/$1.env";;
   esac
 }
 
