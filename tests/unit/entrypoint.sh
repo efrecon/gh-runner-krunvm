@@ -109,6 +109,19 @@ test_entrypoint_uses_runner_token_without_pat() {
   assert_no_file "$TEST_TMP/curl.log"
 }
 
+# Runners of a pool carry its name as a label, after the default labels or
+# those given, once.
+test_entrypoint_adds_pool_label() {
+  run_entrypoint -p o/r -t mytoken -i id1 -P big || { cat "$TEST_TMP/stderr" >&2; fail "entrypoint failed"; }
+  assert_contains "$(sed -n 1p "$TEST_TMP/config.log")" "--labels krun,testos,big "
+  : > "$TEST_TMP/config.log"
+  run_entrypoint -p o/r -t mytoken -i id1 -P big -L a,b || { cat "$TEST_TMP/stderr" >&2; fail "entrypoint failed"; }
+  assert_contains "$(sed -n 1p "$TEST_TMP/config.log")" "--labels a,b,big "
+  : > "$TEST_TMP/config.log"
+  run_entrypoint -p o/r -t mytoken -i id1 -P big -L a,big || { cat "$TEST_TMP/stderr" >&2; fail "entrypoint failed"; }
+  assert_contains "$(sed -n 1p "$TEST_TMP/config.log")" "--labels a,big "
+}
+
 test_entrypoint_falls_back_to_registration_token() {
   FAKE_CURL_FAIL_URL=remove-token run_entrypoint -p o/r -T ghp_x -i id1 || fail "entrypoint failed"
   assert_contains "$TEST_TMP/stderr" "Could not acquire a runner remove token"

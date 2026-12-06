@@ -120,6 +120,18 @@ test_no_isolation_passes_flags() {
   assert_contains "$line" "-p o/r"
   assert_contains "$line" " -e "
   assert_not_contains "$line" "/_environment"
+  assert_not_contains "$line" " -P "
+}
+
+test_no_isolation_passes_pool() {
+  RUNNER_ENVIRONMENT='' RUNNER_POOL=big run_runner -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "runner.sh failed"; }
+  assert_contains "$(run_lines)" " -P big "
+}
+
+test_rejects_invalid_pool() {
+  if RUNNER_POOL=Big run_runner -r 1; then fail "runner.sh should reject an invalid pool name"; fi
+  assert_contains "$TEST_TMP/stderr" "Invalid pool name 'Big'"
+  assert_eq 0 "$(count_lines "$TEST_TMP/podman.runs")"
 }
 
 test_vm_resources() {
