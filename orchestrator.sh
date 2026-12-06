@@ -124,6 +124,11 @@ while getopts ":s:Il:n:p:P:R:Vvh" opt; do
     p) # Prefix to use for the VM name
       ORCHESTRATOR_PREFIX="$OPTARG";;
     P) # Pool of runners to create, a name or the path to its env file. Repeat for more pools
+      # The list holds one pool per line: an empty pool or a newline would
+      # silently drop pools or add some.
+      if glob_match "$OPTARG" '' "*$KRUMIRU_NL*"; then
+        error "Invalid pool '%s' given with -P, it must not be empty nor span lines" "$OPTARG"
+      fi
       line_append _pools "$OPTARG";;
     R) # Runtime to use when managing microVMs, msb, podman+krun or krunvm. Empty==first available
       ORCHESTRATOR_RUNTIME="$OPTARG"

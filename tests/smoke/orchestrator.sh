@@ -361,6 +361,11 @@ test_pool_errors() {
   pool_file zero ORCHESTRATOR_RUNNERS=0
   if run_orchestrator -P a -P zero; then fail "orchestrator.sh should reject a pool without runners"; fi
   assert_contains "$TEST_TMP/stderr" "Number of runners in pool zero must be a positive number"
+  if run_orchestrator -P ""; then fail "orchestrator.sh should reject an empty pool"; fi
+  assert_contains "$TEST_TMP/stderr" "Invalid pool '' given with -P"
+  if run_orchestrator -P "a
+b"; then fail "orchestrator.sh should reject a pool spanning lines"; fi
+  assert_contains "$TEST_TMP/stderr" "it must not be empty nor span lines"
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.runs")" "no loop should start"
 }
 
