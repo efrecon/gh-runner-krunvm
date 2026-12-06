@@ -333,8 +333,11 @@ export RUNNER_PREFIX RUNNER_ENVIRONMENT RUNNER_VERBOSE RUNNER_LOG RUNNER_RUNTIME
 # loops do not inherit it as their input.
 ORCHESTRATOR_PIDS=
 n=0
-while read -r count runtime pool <&4; do
-  [ -n "$count" ] || continue
+while IFS= read -r line <&4; do
+  [ -n "$line" ] || continue
+  # Split on the first two spaces only: the pool can be a path with spaces.
+  count=${line%% *}; line=${line#* }
+  runtime=${line%% *}; pool=${line#* }
   if [ "$pool" = "-" ]; then
     name=
   else

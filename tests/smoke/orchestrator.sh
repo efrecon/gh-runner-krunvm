@@ -318,6 +318,11 @@ test_pool_from_path_with_spaces() {
   printf 'RUNNER_CPUS=7\n' > "$TEST_TMP/pool configs/gpu.env"
   run_orchestrator -P "$TEST_TMP/pool configs/gpu.env" -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
   assert_match "$(run_of krumiru-gpu-1-)" '--cpus 7 '
+  # A leading space is kept too, e.g. in a relative path.
+  mkdir -p "$TEST_TMP/ confs"
+  printf 'RUNNER_CPUS=5\n' > "$TEST_TMP/ confs/tpu.env"
+  ( cd "$TEST_TMP" && run_orchestrator -P " confs/tpu.env" -- -r 1 ) || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
+  assert_match "$(run_of krumiru-tpu-1-)" '--cpus 5 '
 }
 
 # Later directories of ORCHESTRATOR_PATH override earlier ones, as for the env
