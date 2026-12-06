@@ -231,6 +231,10 @@ pool_spec() {
     pool_load "$1"
   fi
   check_positive_number "$ORCHESTRATOR_RUNNERS" "Number of runners${2:+" in pool $2"}"
+  # Probe with storage of its own: the cleanup below removes it, never one
+  # inherited from the environment, which the loops use.
+  # shellcheck disable=SC2034 # read by microvm_runtime, in lib/microvm.sh
+  KRUMIRU_STORAGE=
   microvm_runtime "$ORCHESTRATOR_RUNTIME"
   microvm_cleanup
   printf '%s %s\n' "$ORCHESTRATOR_RUNNERS" "$KRUMIRU_RUNTIME" >&3
