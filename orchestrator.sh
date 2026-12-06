@@ -155,15 +155,18 @@ cleanup_microvms() {
   for _cm_runtime in ${runtimes:-}; do
     (
       microvm_runtime "$_cm_runtime"
+      # set -e is off on the left of ||: record failures, try all microVMs.
+      _cm_failed=0
       while IFS= read -r vm; do
         if [ -n "$vm" ]; then
           verbose "Removing microVM $vm"
-          microvm_delete "$vm"
+          microvm_delete "$vm" || _cm_failed=1
         fi
       done <<EOF
 $(microvm_list | grep -E "^${ORCHESTRATOR_PREFIX}-")
 EOF
-      microvm_cleanup
+      microvm_cleanup || _cm_failed=1
+      [ "$_cm_failed" = 0 ]
     ) || warn "Could not remove all microVMs of the %s runtime" "$_cm_runtime"
   done
 }
