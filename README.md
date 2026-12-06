@@ -89,6 +89,8 @@ while variables starting with `RUNNER_` will affect the behaviour of each [runne
 - [Follows][packages] the release pace of the main [runner][gh-runner] project.
   The `latest` images (the default) will be the latest release of the runner.
 - Reads [configuration](#configuration-files) to store configuration in `git` and/or hide secrets.
+- Several [pools](#pools) of runners from a single orchestrator,
+  e.g. with different images, runtimes, vCPUs or memory, each with a label to target it.
 - Prevents secrets to leak into sub-processes.
 - [Automated](.github/workflows/release.yml) [releases] with download checksums.
 - Comes with an [installer](#installation), user- or host- level.
@@ -315,9 +317,97 @@ RUNNER_PAT=ghp_XXXX
   They cannot be set from the files.
 - The [orchestrator] sets `RUNNER_PREFIX`, `RUNNER_VERBOSE`, `RUNNER_LOG` and `RUNNER_RUNTIME`
   from their `ORCHESTRATOR_` counterparts: set those instead.
+  It also sets `RUNNER_POOL`, see [Pools](#pools).
 - Reading files happens before options are parsed, so `-v` does not log which files are read.
   Set `ORCHESTRATOR_VERBOSE=1` in the environment for that.
 
+
+## Pools
+
+By default, all runner loops are alike.
+To run different types of runners on the same host, e.g. small and large ones,
+or some with another image or runtime, list *pools* in `ORCHESTRATOR_POOLS`, or with the repeatable `-P` option,
+which replaces the pools of the files and the environment.
+Each pool is configured by its own env file, `krumiru.d/<pool>.env`,
+looked up in the same directories as `krumiru.env`.
+A pool can also be given as the path to its env file, e.g. `-P ./gpu.env`: the pool is then called `gpu`.
+Pool names are made of lowercase letters and digits only.
+
+```bash
+# /etc/krumiru.env: common to all pools
+RUNNER_SCOPE=org
+RUNNER_PRINCIPAL=acme
+RUNNER_PAT_FILE=/etc/krumiru.pat
+ORCHESTRATOR_POOLS="small large fedora"
+
+# /etc/krumiru.d/small.env
+ORCHESTRATOR_RUNNERS=4
+RUNNER_CPUS=2
+RUNNER_MEMORY=2048
+
+# /etc/krumiru.d/large.env
+ORCHESTRATOR_RUNNERS=1
+RUNNER_CPUS=8
+RUNNER_MEMORY=16384
+
+# /etc/krumiru.d/fedora.env
+ORCHESTRATOR_RUNNERS=2
+ORCHESTRATOR_RUNTIME=podman+krun
+RUNNER_IMAGE=ghcr.io/efrecon/krumiru-runner-fedora:latest
+```
+
+Runners carry the name of their pool as an additional label, whichever their other labels,
+so workflows can pick a pool, e.g. `runs-on: [self-hosted, large]`.
+Loops, their microVMs and their runners are named after their pool, e.g. `krumiru-large1-xxxx`.
+Loops of all pools are started one after the other, in the order of the pools.
+
+- The files of a pool follow the format and rules of the [configuration files](#configuration-files),
+  and can set `ORCHESTRATOR_RUNNERS`, `ORCHESTRATOR_RUNTIME` and `RUNNER_` variables only.
+  Other `ORCHESTRATOR_` variables apply to all pools: they are ignored, with a warning.
+- They override `krumiru.env`, but not the environment, nor options, which apply to all pools:
+  `-n` sets the number of runners of every pool, and options after `--` are given to every [runner] loop.
+  Keep what differs between pools out of the environment, e.g. out of the `environment` of compose.
+  The same goes for secrets: a pool can have a `RUNNER_PAT` of its own, e.g. for another principal,
+  unless `RUNNER_PAT` is in the environment.
+- Pools can use different runtimes. When stopped, the [orchestrator] removes the microVMs of all of them.
+- Pools are not checked against the resources of the host:
+  the sum of the vCPUs and memory of all runners can exceed what the host has.
+- With `msb`, every loop removes old images of its repository, keeping `RUNNER_KEEP`, see [runner].
+  Pools that run different tags of the same repository can remove each other's images, which are then pulled again.
+  Images in use are never removed.
+  Increase `RUNNER_KEEP` for these pools, or use different repositories.
+- The pool label is added by the `entrypoint.sh` of the runner images,
+  starting with the images built from the version that introduced pools.
+  Older images ignore it, unless `-I` is used, where they fail on the unknown `-P` option.
+
+In a container, [compose.yml][compose] can carry the files of the pools as [configs][compose-configs]:
+
+```yaml
+services:
+  orchestrator:
+    environment:
+      ORCHESTRATOR_POOLS: small large
+    configs:
+      - source: small
+        target: /etc/krumiru.d/small.env
+      - source: large
+        target: /etc/krumiru.d/large.env
+
+configs:
+  small:
+    content: |
+      ORCHESTRATOR_RUNNERS=2
+      RUNNER_CPUS=2
+  large:
+    content: |
+      ORCHESTRATOR_RUNNERS=1
+      RUNNER_CPUS=8
+      RUNNER_MEMORY=16384
+```
+
+Remove `ORCHESTRATOR_RUNNERS` from the `environment` of the example then: it would win over the files of the pools.
+
+  [compose-configs]: https://docs.docker.com/reference/compose-file/configs/
 
 
 ## Breaking Changes
@@ -417,7 +507,7 @@ To migrate to `msb`, check the following:
 
 ## Architecture and Design
 
-The [orchestrator] creates as many loops of ephemeral runners as requested.
+The [orchestrator] creates as many loops of ephemeral runners as requested, in one or several [pools](#pools).
 These loops are implemented as part of the [runner.sh][runner] script:
 the script will create a microVM based on the default image (see below), memory and vCPU requirement.
 It will then start that microVM using `msb`, `krunvm` or `podman`

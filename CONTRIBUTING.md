@@ -20,7 +20,15 @@ and that directory is mounted into the microVM at `/_environment`.
 This provides isolation between the different running loops.
 
 Runners are identified using a loop iteration, e.g. `1`, `2`, etc. followed by a random string
-(and separated by a `-` (dash sign))
+(and separated by a `-` (dash sign)).
+When [pools](./README.md#pools) are used, the loop iteration is prefixed with the name of the pool,
+e.g. `large1`, and counts from 1 in each pool.
+This is why pool names cannot contain dashes.
+
+The orchestrator loads the env files of each pool twice:
+once in a subshell when starting, to check them, report their problems and read the number of runners and runtime;
+then in the subshell of each loop, quietly, right before it is replaced by `runner.sh`, so that `$!` is its PID.
+Loading files into the subshell keeps the settings of one pool away from the orchestrator and from other pools.
 
 The orchestrator will wait for a file with the `.tkn` extension and named after the loop iteration,
 i.e. independently of the random string.
