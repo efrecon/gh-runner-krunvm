@@ -136,6 +136,9 @@ env_load() {
         warn "%s:%d: Cannot read %s from %s, ignored" "$_el_file" "$_el_lineno" "$_el_from" "$_el_path"
         continue
       fi
+      if glob_match "$_el_private" "* $_el_name *"; then
+        env_check_secret "$_el_path" "$_el_name"
+      fi
       trace "%s:%d: Setting %s from the file in %s" "$_el_file" "$_el_lineno" "$_el_name" "$_el_from"
     else
       trace "%s:%d: Setting %s" "$_el_file" "$_el_lineno" "$_el_name"
@@ -189,6 +192,9 @@ env_from_files() {
       warn "Cannot read %s from %s, ignored" "$_ef_from" "$_ef_path"
       continue
     fi
+    if glob_match "$_ef_private" "* $_ef_name *"; then
+      env_check_secret "$_ef_path" "$_ef_name"
+    fi
     trace "Setting %s from the file in %s" "$_ef_name" "$_ef_from"
     if glob_match "$_ef_private" "* $_ef_name *"; then
       _env_set "$_ef_name" "$_ef_value" 1
@@ -224,6 +230,21 @@ EOF
     done
   fi
   unset _ec_file _ec_mode _ec_links _ec_uid _ec_rest _ec_me _ec_name
+}
+
+# Warn when other users can read or change the file at $1, which holds the
+# secret variable $2, e.g. through RUNNER_PAT_FILE. Its owner is not checked:
+# Docker secrets are bind mounts, owned by a user of the host.
+env_check_secret() {
+  # ls output is POSIX, stat options are not. -L checks what is actually read.
+  read -r _ecs_mode _ecs_rest <<EOF
+$(ls -lnL -- "$1")
+EOF
+  # Drop the type and the permissions of the owner, keep those of the others.
+  if glob_match "${_ecs_mode#????}" '*[rw]*'; then
+    warn "%s holds %s and can be read or changed by other users, chmod 600" "$1" "$2"
+  fi
+  unset _ecs_mode _ecs_rest
 }
 
 # Print the space-separated names of set variables starting with one of the
