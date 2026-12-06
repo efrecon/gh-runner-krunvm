@@ -262,17 +262,17 @@ test_pools_from_env_files() {
   pool_file large RUNNER_CPUS=8 RUNNER_MEMORY=4096 RUNNER_IMAGE=example.com/large:1
   run_orchestrator -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
   assert_eq 3 "$(count_lines "$TEST_TMP/podman.runs")"
-  assert_eq 1 "$(grep -c '^krumiru-small1-' "$TEST_TMP/podman.runs")" "one runner from small1"
-  assert_eq 1 "$(grep -c '^krumiru-small2-' "$TEST_TMP/podman.runs")" "one runner from small2"
-  assert_eq 1 "$(grep -c '^krumiru-large1-' "$TEST_TMP/podman.runs")" "one runner from large1"
+  assert_eq 1 "$(grep -c '^krumiru-small-1-' "$TEST_TMP/podman.runs")" "one runner from small-1"
+  assert_eq 1 "$(grep -c '^krumiru-small-2-' "$TEST_TMP/podman.runs")" "one runner from small-2"
+  assert_eq 1 "$(grep -c '^krumiru-large-1-' "$TEST_TMP/podman.runs")" "one runner from large-1"
   # Pools override the env files of the orchestrator, and keep what they do
   # not set from them.
-  assert_match "$(run_of krumiru-small1-)" '--cpus 1 --memory 2048m '
-  assert_match "$(run_of krumiru-large1-)" '--cpus 8 --memory 4096m .* example.com/large:1 '
-  assert_match "$(run_of krumiru-small2-)" ' ghcr.io/efrecon/krumiru-runner-ubuntu:latest '
+  assert_match "$(run_of krumiru-small-1-)" '--cpus 1 --memory 2048m '
+  assert_match "$(run_of krumiru-large-1-)" '--cpus 8 --memory 4096m .* example.com/large:1 '
+  assert_match "$(run_of krumiru-small-2-)" ' ghcr.io/efrecon/krumiru-runner-ubuntu:latest '
   # The pool reaches the microVM, for the labels of its runner.
-  assert_match "$(cat "$TEST_TMP/podman.pools")" '^krumiru-large1-[a-zA-Z0-9]+ large$'
-  assert_match "$(cat "$TEST_TMP/podman.pools")" '^krumiru-small2-[a-zA-Z0-9]+ small$'
+  assert_match "$(cat "$TEST_TMP/podman.pools")" '^krumiru-large-1-[a-zA-Z0-9]+ large$'
+  assert_match "$(cat "$TEST_TMP/podman.pools")" '^krumiru-small-2-[a-zA-Z0-9]+ small$'
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "all microVMs should be removed"
   assert_eq "" "$(ls -A "$TEST_TMP/tmp")" "isolation directory should be removed"
 }
@@ -291,8 +291,8 @@ test_pools_options_win() {
   pool_file b ORCHESTRATOR_RUNNERS=2
   run_orchestrator -n 1 -P a -P b -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
   assert_eq "2" "$(count_lines "$TEST_TMP/podman.runs")"
-  assert_eq 1 "$(grep -c '^krumiru-a1-' "$TEST_TMP/podman.runs")"
-  assert_eq 1 "$(grep -c '^krumiru-b1-' "$TEST_TMP/podman.runs")"
+  assert_eq 1 "$(grep -c '^krumiru-a-1-' "$TEST_TMP/podman.runs")"
+  assert_eq 1 "$(grep -c '^krumiru-b-1-' "$TEST_TMP/podman.runs")"
 }
 
 # The environment wins over the files of the pools, and runner options win over
@@ -302,14 +302,14 @@ test_pools_environment_and_runner_options_win() {
   pool_file b RUNNER_MEMORY=8192
   RUNNER_MEMORY=512 \
     run_orchestrator -P a -P b -- -r 1 -c 3 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
-  assert_match "$(run_of krumiru-a1-)" '--cpus 3 --memory 512m '
-  assert_match "$(run_of krumiru-b1-)" '--cpus 3 --memory 512m '
+  assert_match "$(run_of krumiru-a-1-)" '--cpus 3 --memory 512m '
+  assert_match "$(run_of krumiru-b-1-)" '--cpus 3 --memory 512m '
 }
 
 test_pool_from_path() {
   printf 'RUNNER_CPUS=6\n' > "$TEST_TMP/gpu.env"
   run_orchestrator -P "$TEST_TMP/gpu.env" -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
-  assert_match "$(run_of krumiru-gpu1-)" '--cpus 6 '
+  assert_match "$(run_of krumiru-gpu-1-)" '--cpus 6 '
 }
 
 # Later directories of ORCHESTRATOR_PATH override earlier ones, as for the env
@@ -320,7 +320,7 @@ test_pool_files_precedence() {
   printf 'RUNNER_CPUS=5\n' > "$TEST_TMP/etc2/krumiru.d/a.env"
   ORCHESTRATOR_PATH="$TEST_TMP/etc:$TEST_TMP/etc2" \
     run_orchestrator -P a -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
-  assert_match "$(run_of krumiru-a1-)" '--cpus 5 --memory 4096m '
+  assert_match "$(run_of krumiru-a-1-)" '--cpus 5 --memory 4096m '
 }
 
 # The files of the pools set the number of runners, the runtime and RUNNER_
@@ -328,7 +328,7 @@ test_pool_files_precedence() {
 test_pool_files_cannot_set_orchestrator_variables() {
   pool_file a ORCHESTRATOR_PREFIX=Nope RUNNER_PREFIX=Nope RUNNER_POOL=nope
   run_orchestrator -P a -- -r 1 || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
-  assert_match "$(cat "$TEST_TMP/podman.pools")" '^krumiru-a1-[a-zA-Z0-9]+ a$'
+  assert_match "$(cat "$TEST_TMP/podman.pools")" '^krumiru-a-1-[a-zA-Z0-9]+ a$'
   assert_contains "$TEST_TMP/stderr" "ORCHESTRATOR_PREFIX does not start with any of"
   # Problems are reported once, not once per loop.
   assert_eq 1 "$(grep -c 'ORCHESTRATOR_PREFIX does not start' "$TEST_TMP/stderr")"
@@ -401,8 +401,8 @@ test_pools_with_different_runtimes() {
       "$REPO_ROOTDIR/orchestrator.sh" -v -P pod -P vm -- -r 1 \
         > "$TEST_TMP/stdout" 2> "$TEST_TMP/stderr" \
           || { cat "$TEST_TMP/stderr" >&2; fail "orchestrator.sh failed"; }
-  assert_match "$(cat "$TEST_TMP/podman.runs")" '^krumiru-pod1-[a-zA-Z0-9]+$'
-  assert_match "$(cat "$TEST_TMP/msb.log")" '^create --name krumiru-vm1-'
+  assert_match "$(cat "$TEST_TMP/podman.runs")" '^krumiru-pod-1-[a-zA-Z0-9]+$'
+  assert_match "$(cat "$TEST_TMP/msb.log")" '^create --name krumiru-vm-1-'
   assert_contains "$TEST_TMP/msb.log" "remove -f krumiru-stale"
   assert_eq 0 "$(count_lines "$TEST_TMP/msb.state")" "all sandboxes should be removed"
   assert_eq 0 "$(count_lines "$TEST_TMP/podman.state")" "all microVMs should be removed"

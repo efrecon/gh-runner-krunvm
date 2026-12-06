@@ -21,8 +21,8 @@ This provides isolation between the different running loops.
 
 Runners are identified using a loop iteration, e.g. `1`, `2`, etc. followed by a random string
 (and separated by a `-` (dash sign)).
-When [pools](./README.md#pools) are used, the loop iteration is prefixed with the name of the pool,
-e.g. `large1`, and counts from 1 in each pool.
+When [pools](./README.md#pools) are used, the loop iteration is prefixed with the name of the pool and a dash,
+e.g. `large-1`, and counts from 1 in each pool.
 This is why pool names cannot contain dashes.
 
 The orchestrator loads the env files of each pool twice:

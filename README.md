@@ -358,7 +358,7 @@ RUNNER_IMAGE=ghcr.io/efrecon/krumiru-runner-fedora:latest
 
 Runners carry the name of their pool as an additional label, whichever their other labels,
 so workflows can pick a pool, e.g. `runs-on: [self-hosted, large]`.
-Loops, their microVMs and their runners are named after their pool, e.g. `krumiru-large1-xxxx`.
+Loops, their microVMs and their runners are named after their pool, e.g. `krumiru-large-1-xxxx`.
 Loops of all pools are started one after the other, in the order of the pools.
 
 - The files of a pool follow the format and rules of the [configuration files](#configuration-files),

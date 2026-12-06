@@ -331,9 +331,10 @@ while read -r count runtime pool <&4; do
   fi
   for i in $(seq 1 "$count"); do
     n=$((n+1))
-    # Identifier of the loop: its number, after the name of its pool, if any.
+    # Identifier of the loop: its number, after the name of its pool and a dash,
+    # if any. Pool names hold no dash, so identifiers never collide across pools.
     # The single pool keeps the identifiers, and names, of older versions.
-    id=${name}${i}
+    id=${name:+"${name}-"}${i}
 
     # Create a separate environment for each runner loop, to further isolate
     # runners from one another.
